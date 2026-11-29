@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>META ENGLISH - 성적 현황</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap">
+<style>
+/* 성적 현황(2026-11-30) — 오다비 성적표를 반별로 모아 보기. 데이터 = Edge Function odabi_reports(관리자만) */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0D132B;--coral:#EE8B67;--muted:#5A6474;--red:#B23A1A;--green:#1B7A4D}
+body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#F3F4F6;color:#111;min-height:100vh;word-break:keep-all}
+.mono{font-family:'IBM Plex Mono','IBM Plex Sans KR',monospace}
+.header{position:sticky;top:0;z-index:20;background:#fff;border-bottom:2px solid #111;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.logo{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:20px;letter-spacing:-.02em;color:#111;text-decoration:none}
+.logo::after{content:'.';color:var(--coral)}
+.btn{border:2px solid #111;background:#fff;color:#111;padding:7px 12px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:#111;color:#fff}
+.btn.on{background:#111;color:#fff}
+.band{background:var(--navy);color:#fff}
+.band-in{max-width:1400px;margin:0 auto;padding:22px 24px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px}
+.band h1{font-size:30px;font-weight:700}
+.ctabs{display:flex;gap:8px;flex-wrap:wrap}
+.ctab{border:2px solid #fff;background:transparent;color:#fff;padding:7px 14px;font-weight:700;font-size:15px;font-family:inherit;cursor:pointer}
+.ctab.on{background:#fff;color:#111}
+.wrap{max-width:1400px;margin:0 auto;padding:22px 24px 80px;display:flex;flex-direction:column;gap:20px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.bar label{font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px}
+select,input[type=search]{height:38px;border:2px solid #111;background:#fff;padding:0 8px;font-size:14px;font-family:inherit;border-radius:0}
+.note{font-size:13px;color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.card{background:#fff;border:2px solid #111;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.card.main{background:var(--navy);color:#fff;border-color:var(--navy)}
+.card .k{font-size:13px;font-weight:700}
+.card.main .k{color:#C9CFE3}
+.card .v{font-family:'IBM Plex Mono',monospace;font-size:30px;font-weight:700;line-height:1.1}
+.card .s{font-size:12px;color:var(--muted)}
+.card.main .s{color:#C9CFE3}
+.card .v.bad{color:var(--red)}
+.two{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}
+.panel{background:#fff;border:2px solid #111;padding:14px 16px}
+.panel h2{font-size:16px;font-weight:700;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:10px;display:flex;justify-content:space-between;gap:8px}
+.chart{display:flex;align-items:flex-end;gap:10px;height:170px;padding-top:18px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0}
+.col .bv{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700}
+.col .b{width:100%;max-width:56px;background:#C9CFE3}
+.col.on .b{background:var(--navy)}
+.col .bl{font-size:12px;font-family:'IBM Plex Mono',monospace}
+.hist{display:flex;flex-direction:column;gap:6px}
+.hrow{display:flex;align-items:center;gap:8px;font-size:13px}
+.hrow .hl{width:58px;font-family:'IBM Plex Mono',monospace}
+.hrow .hb{height:18px;background:var(--navy)}
+.hrow .hn{font-family:'IBM Plex Mono',monospace;font-weight:700}
+.tablewrap{overflow:auto;background:#fff;border:2px solid #111;max-height:70vh}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid #DDD;padding:7px 9px;text-align:center;white-space:nowrap}
+th{position:sticky;top:0;background:#111;color:#fff;font-weight:700;z-index:2;cursor:pointer;user-select:none}
+th.nosort{cursor:default}
+td.name{text-align:left;position:sticky;left:0;background:#fff;z-index:1;font-weight:700}
+th.name{position:sticky;left:0;z-index:3;text-align:left}
+td.name a{color:#111}
+td.memo{text-align:left;white-space:normal;min-width:200px;max-width:340px;font-size:13px;color:#333}
+.sc{font-family:'IBM Plex Mono',monospace;font-weight:700}
+.g90{background:#DDE8FF}.g80{background:#EEF3FF}.g70{background:#FFF7E0}.g60{background:#FFE9DC}.g0{background:#FFD6D0;color:var(--red)}
+.cur{outline:2px solid var(--coral);outline-offset:-2px}
+.ok{color:var(--green);font-weight:700}.no{color:var(--red);font-weight:700}
+.miss{color:#999}
+.unlinked{background:#fff;border:2px dashed #9A9A9A;padding:12px 16px;font-size:14px}
+.loading{background:#fff;border:2px dashed #9A9A9A;padding:40px;text-align:center;font-size:16px;color:var(--muted)}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="header">
+  <a class="logo" href="admin.html">META ENGLISH</a>
+  <div style="display:flex;gap:8px"><a class="btn" href="admin.html">← 관리자</a></div>
+</div>
+<section class="band"><div class="band-in"><h1>성적 현황</h1><div class="ctabs" id="ctabs"></div></div></section>
+
+<div class="wrap" id="wrap"><div class="loading">반을 고르세요.</div></div>
+
+<script>
+const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
+const token = sessionStorage.getItem('qhub_token');
+const user = JSON.parse(sessionStorage.getItem('qhub_user') || 'null');
+if (!user || !token) location.replace('index.html');
+else if (user.role !== 'admin') location.replace('dashboard.html');
+const HDR = {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'};
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+const $ = id => document.getElementById(id);
+async function api(path, opt){
+  const r = await fetch(SUPA_URL + path, Object.assign({headers: HDR}, opt || {}));
+  if (r.status === 401) { sessionStorage.clear(); location.replace('index.html'); throw new Error('401'); }
+  return r;
+}
+function num(v){ const n = parseFloat(v); return isNaN(n) ? null : n; }
+function band(s){ return s == null ? '' : s >= 90 ? 'g90' : s >= 80 ? 'g80' : s >= 70 ? 'g70' : s >= 60 ? 'g60' : 'g0'; }
+function fmtDate(d){ if (!d) return ''; const t = new Date(d); return isNaN(t) ? String(d).slice(5, 10) : (t.getMonth()+1) + '.' + String(t.getDate()).padStart(2,'0'); }
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const med = a => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y), m = Math.floor(b.length / 2); return b.length % 2 ? b[m] : (b[m-1] + b[m]) / 2; };
+const f1 = v => v == null ? '–' : (Math.round(v * 10) / 10).toString();
+
+let classes = [], curClass = null, data = null, st = {seq: null, group: '', sort: 'name', dir: 1, q: '', scoreItem: null};
+const cache = {};
+
+async function loadClasses(){
+  const r = await api('/rest/v1/classes?select=id,name,odabi_class_id&odabi_class_id=not.is.null&order=name');
+  classes = r.ok ? await r.json() : [];
+  $('ctabs').innerHTML = classes.map(c => '<button class="ctab" data-id="' + esc(c.id) + '">' + esc(c.name) + '</button>').join('');
+  document.querySelectorAll('.ctab').forEach(b => b.onclick = () => openClass(b.dataset.id));
+  const last = sessionStorage.getItem('rep_class');
+  if (classes.length) openClass((classes.find(c => c.id === last) || classes[0]).id);
+  else $('wrap').innerHTML = '<div class="loading">오다비와 연결된 반이 없어요.</div>';
+}
+
+async function openClass(id, force){
+  curClass = id; sessionStorage.setItem('rep_class', id);
+  document.querySelectorAll('.ctab').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  if (cache[id] && !force) { data = cache[id]; initState(); render(); return; }
+  $('wrap').innerHTML = '<div class="loading">오다비에서 성적을 불러오는 중… (반 학생 수만큼 걸려요, 10~20초)</div>';
+  try {
+    const r = await api('/functions/v1/odabi_reports', {method: 'POST', body: JSON.stringify({class_id: id})});
+    if (!r.ok) throw new Error(r.status + ' ' + await r.text());
+    data = await r.json(); cache[id] = data; initState(); render();
+  } catch (e) { $('wrap').innerHTML = '<div class="loading">불러오지 못했어요: ' + esc(e.message) + '</div>'; }
+}
+
+function scoreOf(s, seq){ const row = s.rows && s.rows[seq]; return row ? num(row[st.scoreItem]) : null; }
+function initState(){
+  const scoreItems = data.items.filter(i => i.type === 'SCORE').map(i => i.name);
+  st.scoreItem = scoreItems.includes(st.scoreItem) ? st.scoreItem : (scoreItems[0] || null);
+  const seqs = data.sessions.map(s => s.seq);
+  const withScore = seqs.filter(q => data.students.some(s => scoreOf(s, q) != null));
+  st.seq = withScore.length ? withScore[withScore.length - 1] : (seqs[seqs.length - 1] || null);
+  st.group = '';
+}
+
+function render(){
+  const seqs = data.sessions.map(s => s.seq);
+  const listItems = data.items.filter(i => i.type === 'LIST').map(i => i.name);
+  const textItems = data.items.filter(i => i.type === 'TEXT').map(i => i.name);
+  const scoreItems = data.items.filter(i => i.type === 'SCORE').map(i => i.name);
+  const groups = [...new Set(data.students.map(s => s.group).filter(Boolean))].sort();
+  const linked = data.students.filter(s => s.linked && !s.error);
+  const pool = linked.filter(s => !st.group || s.group === st.group);
+  const scores = pool.map(s => scoreOf(s, st.seq)).filter(v => v != null);
+  const prevSeq = seqs[seqs.indexOf(st.seq) - 1];
+  const prevScores = prevSeq != null ? pool.map(s => scoreOf(s, prevSeq)).filter(v => v != null) : [];
+  const diff = prevScores.length && scores.length ? avg(scores) - avg(prevScores) : null;
+  const sessDate = (data.sessions.find(x => x.seq === st.seq) || {}).date;
+
+  // 항목별 통과율(선택 회차)
+  const listCards = listItems.map(name => {
+    let ok = 0, no = 0; const fails = [];
+    pool.forEach(s => { const v = (s.rows[st.seq] || {})[name]; if (v === '통과') ok++; else if (v === '불통과') { no++; fails.push(s.name); } });
+    const tot = ok + no;
+    return '<div class="card" title="' + esc(fails.length ? '불통과: ' + fails.join(', ') : '') + '"><span class="k">' + esc(name) + ' 통과율</span>'
+      + '<span class="v' + (tot && ok / tot < 0.7 ? ' bad' : '') + '">' + (tot ? Math.round(ok / tot * 100) + '%' : '–') + '</span>'
+      + '<span class="s">통과 ' + ok + ' · 불통과 ' + no + (fails.length ? ' (이름: 카드에 마우스)' : '') + '</span></div>';
+  }).join('');
+
+  // 회차별 반 평균 막대
+  const avgs = seqs.map(q => ({q, a: avg(pool.map(s => scoreOf(s, q)).filter(v => v != null))}));
+  const maxA = 100;
+  const chart = avgs.map(x => '<div class="col' + (x.q === st.seq ? ' on' : '') + '" data-seq="' + x.q + '" style="cursor:pointer"><span class="bv">' + f1(x.a) + '</span><div class="b" style="height:' + (x.a == null ? 2 : Math.max(4, x.a / maxA * 120)) + 'px"></div><span class="bl">' + x.q + '회</span></div>').join('');
+
+  // 점수 분포(선택 회차)
+  const bands = [['90~', s => s >= 90], ['80~89', s => s >= 80 && s < 90], ['70~79', s => s >= 70 && s < 80], ['60~69', s => s >= 60 && s < 70], ['~59', s => s < 60]];
+  const hmax = Math.max(1, ...bands.map(b => scores.filter(b[1]).length));
+  const hist = bands.map(b => { const n = scores.filter(b[1]).length; return '<div class="hrow"><span class="hl">' + b[0] + '</span><span class="hb" style="width:' + (n / hmax * 70) + '%"></span><span class="hn">' + n + '</span></div>'; }).join('');
+
+  // 표
+  let rows = pool.filter(s => !st.q || s.name.includes(st.q)).map(s => {
+    const sc = seqs.map(q => scoreOf(s, q));
+    const valid = sc.filter(v => v != null);
+    return {s, sc, avg: avg(valid), cur: scoreOf(s, st.seq)};
+  });
+  const key = {name: r => r.s.name, group: r => r.s.group || '', avg: r => r.avg ?? -1, cur: r => r.cur ?? -1};
+  rows.sort((a, b) => { const x = (key[st.sort] || key.name)(a), y = (key[st.sort] || key.name)(b); return (x > y ? 1 : x < y ? -1 : 0) * st.dir; });
+  const head = '<tr><th class="name" data-sort="name">이름 ↕</th>' + (groups.length ? '<th data-sort="group">분반</th>' : '')
+    + seqs.map(q => '<th class="nosort' + (q === st.seq ? ' cur' : '') + '" data-seq="' + q + '">' + q + '회<br><span style="font-weight:400;font-size:11px">' + fmtDate((data.sessions.find(x => x.seq === q) || {}).date) + '</span></th>').join('')
+    + '<th data-sort="avg">평균 ↕</th><th data-sort="cur">' + st.seq + '회 ↕</th>'
+    + listItems.map(n => '<th class="nosort">' + esc(n) + '<br><span style="font-weight:400;font-size:11px">' + st.seq + '회</span></th>').join('')
+    + textItems.map(n => '<th class="nosort">' + esc(n) + '</th>').join('') + '</tr>';
+  const body = rows.map(r => '<tr><td class="name"><a href="' + esc(r.s.url) + '" target="_blank" rel="noopener" title="오다비 성적표 열기">' + esc(r.s.name) + '</a></td>'
+    + (groups.length ? '<td>' + esc(r.s.group || '') + '</td>' : '')
+    + r.sc.map((v, i) => '<td class="sc ' + band(v) + (seqs[i] === st.seq ? ' cur' : '') + '">' + (v == null ? '<span class="miss">–</span>' : f1(v)) + '</td>').join('')
+    + '<td class="sc">' + f1(r.avg) + '</td><td class="sc ' + band(r.cur) + '">' + (r.cur == null ? '<span class="miss">–</span>' : f1(r.cur)) + '</td>'
+    + listItems.map(n => { const v = (r.s.rows[st.seq] || {})[n]; return '<td>' + (v === '통과' ? '<span class="ok">✓</span>' : v === '불통과' ? '<span class="no">✗</span>' : '<span class="miss">–</span>') + '</td>'; }).join('')
+    + textItems.map(n => '<td class="memo">' + esc((r.s.rows[st.seq] || {})[n] || '') + '</td>').join('') + '</tr>').join('');
+
+  const notLinked = data.students.filter(s => !s.linked).map(s => s.name);
+  const errs = data.students.filter(s => s.error).map(s => s.name);
+
+  $('wrap').innerHTML =
+    '<div class="bar">'
+    + '<label>회차 <select id="fSeq">' + seqs.map(q => '<option value="' + q + '"' + (q === st.seq ? ' selected' : '') + '>' + q + '회 ' + fmtDate((data.sessions.find(x => x.seq === q) || {}).date) + '</option>').join('') + '</select></label>'
+    + (groups.length ? '<label>분반 <select id="fGroup"><option value="">전체</option>' + groups.map(g => '<option' + (g === st.group ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></label>' : '')
+    + (scoreItems.length > 1 ? '<label>점수 항목 <select id="fItem">' + scoreItems.map(n => '<option' + (n === st.scoreItem ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' : '')
+    + '<label>이름 <input type="search" id="fQ" value="' + esc(st.q) + '" placeholder="검색" style="width:120px"></label>'
+    + '<button class="btn" id="bCsv" type="button">CSV 받기</button><button class="btn" id="bReload" type="button">새로 불러오기</button>'
+    + '<span class="note">오다비 기준 ' + new Date(data.fetched_at).toLocaleTimeString('ko-KR', {hour: '2-digit', minute: '2-digit'}) + ' · ' + esc(data.class.name) + ' · 학생 ' + data.students.length + '명</span></div>'
+    + '<div class="cards">'
+    + '<div class="card main"><span class="k">' + st.seq + '회 ' + esc(st.scoreItem || '') + ' 평균 ' + (sessDate ? '· ' + fmtDate(sessDate) : '') + '</span><span class="v">' + f1(avg(scores)) + '</span><span class="s">' + (diff == null ? '' : (diff >= 0 ? '▲ ' : '▼ ') + f1(Math.abs(diff)) + ' (지난 회차보다)') + '</span></div>'
+    + '<div class="card"><span class="k">응시</span><span class="v">' + scores.length + '<span style="font-size:16px">/' + pool.length + '</span></span><span class="s">미응시 ' + (pool.length - scores.length) + '명</span></div>'
+    + '<div class="card"><span class="k">최고 · 최저</span><span class="v" style="font-size:24px">' + f1(scores.length ? Math.max(...scores) : null) + ' · ' + f1(scores.length ? Math.min(...scores) : null) + '</span><span class="s">중앙값 ' + f1(med(scores)) + '</span></div>'
+    + listCards + '</div>'
+    + '<div class="two"><div class="panel"><h2><span>회차별 반 평균 (' + esc(st.scoreItem || '') + ')</span><span class="note">막대를 누르면 그 회차</span></h2><div class="chart">' + chart + '</div></div>'
+    + '<div class="panel"><h2><span>' + st.seq + '회 점수 분포</span><span class="note">' + scores.length + '명</span></h2><div class="hist">' + hist + '</div></div></div>'
+    + '<div class="tablewrap"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>'
+    + (notLinked.length ? '<div class="unlinked"><b>오다비와 연결 안 된 학생 ' + notLinked.length + '명</b> — ' + esc(notLinked.join(', ')) + '<br><span class="note">오다비 이름·보호자번호가 홈페이지와 다르거나 오다비에 없는 학생입니다. 말씀해 주시면 연결해 드려요.</span></div>' : '')
+    + (errs.length ? '<div class="unlinked"><b>불러오기 실패 ' + errs.length + '명</b> — ' + esc(errs.join(', ')) + '</div>' : '');
+
+  $('fSeq').onchange = e => { st.seq = +e.target.value; render(); };
+  if ($('fGroup')) $('fGroup').onchange = e => { st.group = e.target.value; render(); };
+  if ($('fItem')) $('fItem').onchange = e => { st.scoreItem = e.target.value; render(); };
+  $('fQ').oninput = e => { st.q = e.target.value.trim(); const p = e.target.selectionStart; render(); $('fQ').focus(); $('fQ').setSelectionRange(p, p); };
+  $('bReload').onclick = () => openClass(curClass, true);
+  $('bCsv').onclick = () => csv(seqs, listItems, textItems, groups.length > 0);
+  document.querySelectorAll('.col[data-seq], th[data-seq]').forEach(el => el.onclick = () => { st.seq = +el.dataset.seq; render(); });
+  document.querySelectorAll('th[data-sort]').forEach(el => el.onclick = () => { const k = el.dataset.sort; if (st.sort === k) st.dir *= -1; else { st.sort = k; st.dir = (k === 'name' || k === 'group') ? 1 : -1; } render(); });
+}
+
+function csv(seqs, listItems, textItems, hasGroup){
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [['이름'].concat(hasGroup ? ['분반'] : [], seqs.map(x => x + '회 ' + (st.scoreItem || '')), ['평균'], listItems.map(n => st.seq + '회 ' + n), textItems.map(n => st.seq + '회 ' + n)).map(q).join(',')];
+  data.students.filter(s => s.linked && !s.error && (!st.group || s.group === st.group)).forEach(s => {
+    const sc = seqs.map(x => scoreOf(s, x)); const a = avg(sc.filter(v => v != null));
+    lines.push([s.name].concat(hasGroup ? [s.group || ''] : [], sc.map(v => v == null ? '' : v), [a == null ? '' : Math.round(a * 10) / 10], listItems.map(n => (s.rows[st.seq] || {})[n] || ''), textItems.map(n => (s.rows[st.seq] || {})[n] || '')).map(q).join(','));
+  });
+  const blob = new Blob(['﻿' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = data.class.name + ' 성적 ' + new Date().toISOString().slice(0, 10) + '.csv'; a.click();
+}
+
+loadClasses();
+</script>
+</body>
+</html>
