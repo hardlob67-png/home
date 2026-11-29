@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>META ENGLISH - 질의응답</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -55,41 +57,88 @@ h1{font-size:24px;font-weight:800;margin:6px 0 4px}
 .zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
 .zoom img{max-width:100%;max-height:100%}
 .zoom.on{display:flex}
+
+/* ===== B안 테마(2026-11-30 사용자 «B안 질의응답으로 가자») — 네모·굵은 선·설명 최소. 위 규칙을 덮어쓴다 ===== */
+:root{--navy:#0D132B;--bg:#F3F4F6;--card:#FFFFFF;--border:#111111;--accent:#111111;--accent2:#111111;--text:#111111;--muted:#5A6474;--radius:0px;--coral:#EE8B67}
+body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;letter-spacing:0}
+.header{border-bottom:2px solid #111;padding:12px 20px}
+.logo{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:20px;letter-spacing:-.02em;color:#111;text-decoration:none}
+.logo::after{content:'.';color:var(--coral)}
+.btn-sm{border-radius:0;border:2px solid #111;background:#fff;color:#111;font-size:15px;font-weight:700}
+.btn-sm:hover{background:#111;color:#fff;border-color:#111}
+.band{background:var(--navy);color:#fff}
+.band-in{max-width:1200px;margin:0 auto;padding:26px 24px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px}
+.band h1{font-size:34px;font-weight:700;margin:0;color:#fff}
+.band .tabs{margin:0}
+.tab{border-radius:0;border:2px solid #fff;background:transparent;color:#fff;font-weight:700;font-size:15px}
+.tab.on{background:#fff;color:#111;border-color:#fff}
+.wrap{max-width:1200px;padding:28px 24px 80px}
+.layout{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.card{border-radius:0;border:2px solid #111;padding:0;margin-bottom:20px}
+.write{flex:1 1 340px;min-width:0;padding:20px;box-shadow:6px 6px 0 #111;display:flex;flex-direction:column;gap:12px;margin:0}
+.write-title{font-size:20px;font-weight:700;border-bottom:2px solid #111;padding-bottom:10px}
+.notice{background:none;border:none;padding:0;margin:0;font-size:14px;color:var(--muted);line-height:1.5}
+.write textarea{border:none;border-bottom:2px solid #111;border-radius:0;padding:6px 2px;min-height:120px;background:transparent}
+.write textarea:focus{border-bottom-color:var(--coral)}
+.row{margin:0}
+.file-btn{border:2px dashed #111;border-radius:0;background:#fff;color:#111;font-weight:700;font-size:15px;min-height:44px}
+.preview{border-radius:0;border:2px solid #111}
+.btn-primary{margin:0;width:100%;height:54px;border-radius:0;background:#111;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:17px}
+.btn-primary .arr{font-family:'IBM Plex Mono',monospace;color:var(--coral)}
+#list{flex:999 1 520px;min-width:0}
+.q-head{margin:0;padding:11px 16px;border-bottom:1px solid #111;color:#111}
+.q-head > span:not(.badge){font-family:'IBM Plex Mono','IBM Plex Sans KR',monospace;font-size:14px}
+.q-body{padding:14px 16px}
+.q-img{margin:0 16px 14px;border-radius:0;border:2px solid #111;max-width:calc(100% - 32px)}
+.badge{border-radius:0;font-size:13px}
+.b-ans{background:#111;color:#fff}
+.b-open{background:#fff;color:#111;border:2px dashed #111;padding:1px 7px}
+.b-dec{background:#E4E4E4;color:#444}
+.b-mine{background:#fff;color:#111;border:2px solid #111;padding:1px 7px}
+.answer{margin:0;border-top:2px solid #111;background:#F7F7F7;padding:14px 16px}
+.answer .lbl{font-family:'IBM Plex Mono','IBM Plex Sans KR',monospace;color:#111;font-size:14px;display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.answer .lbl .chk{border-radius:0;background:var(--coral);color:#111;border:2px solid #111;margin-left:4px;font-family:'IBM Plex Sans KR',sans-serif}
+.answer .lbl .unchk{font-family:'IBM Plex Sans KR',sans-serif}
+.del{color:#111}
+.empty{border:2px dashed #9A9A9A;background:#fff}
+@media(min-width:900px){.write{position:sticky;top:88px}}
+@media(max-width:640px){.band-in{padding:20px 16px}.band h1{font-size:26px}.wrap{padding:18px 14px 60px}.write{box-shadow:4px 4px 0 #111;padding:16px}.write textarea{min-height:80px}}
 </style>
 </head>
 <body>
 <div class="header">
-  <div class="logo">META ENGLISH</div>
+  <a class="logo" href="dashboard.html">META ENGLISH</a>
   <div style="display:flex;gap:8px">
     <a class="btn-sm" id="admin-link" href="qna-admin.html" style="display:none">답변 화면</a>
     <a class="btn-sm" href="dashboard.html">← 대시보드</a>
   </div>
 </div>
 
+<section class="band">
+  <div class="band-in">
+    <h1>질의응답</h1>
+    <div class="tabs" id="tabs"></div>
+  </div>
+</section>
+
 <div class="wrap">
-  <h1>질의응답</h1>
-  <p class="sub">같은 반 친구들과 질문·답변을 함께 봐요. 글쓴이 이름은 보이지 않아요.</p>
-
-  <div class="notice">
-    <b>영어 공부에 관한 질문만 받아요.</b> 문법·어휘·해석·지문 내용·문제 풀이·수업·과제·시험 문제 등.<br>
-    그 밖의 질문(잡담·개인적인 일·학원 일정·다른 과목 등)에는 답하지 않아요. 문제 사진은 1장까지 붙일 수 있어요.
-  </div>
-
-  <div class="tabs" id="tabs"></div>
-
-  <div class="card write" id="write">
-    <textarea id="body" maxlength="2000" placeholder="궁금한 점을 적어 주세요. 몇 번 문제·어느 문장인지 함께 적으면 더 정확히 답할 수 있어요."></textarea>
-    <div class="row">
-      <label class="file-btn">📷 사진 붙이기<input type="file" id="file" accept="image/*"></label>
-      <img class="preview" id="preview" alt="">
-      <button class="btn-sm" id="clear-img" style="display:none">사진 빼기</button>
-      <span class="count" id="count">0 / 2000</span>
-      <button class="btn-primary" id="send">질문 올리기</button>
+  <div class="layout">
+    <div class="card write" id="write">
+      <label for="body" class="write-title">질문하기</label>
+      <p class="notice">영어 공부 질문만 받아요 · 이름은 안 보여요 · 사진 1장</p>
+      <textarea id="body" maxlength="2000" placeholder="몇 번·어느 문장인지 함께 적어 주세요"></textarea>
+      <div class="row">
+        <label class="file-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>사진<input type="file" id="file" accept="image/*"></label>
+        <img class="preview" id="preview" alt="">
+        <button class="btn-sm" id="clear-img" style="display:none">사진 빼기</button>
+        <span class="count" id="count">0 / 2000</span>
+      </div>
+      <button class="btn-primary" id="send">질문 올리기<span class="arr">→</span></button>
+      <div class="msg" id="msg"></div>
     </div>
-    <div class="msg" id="msg"></div>
-  </div>
 
-  <div id="list"><div class="empty">불러오는 중…</div></div>
+    <div id="list"><div class="empty">불러오는 중…</div></div>
+  </div>
 </div>
 
 <div class="zoom" id="zoom"><img id="zoom-img" alt=""></div>
