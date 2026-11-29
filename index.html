@@ -59,8 +59,13 @@ input::placeholder{color:#9A9A9A;font-size:15px}
 const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
 
-const me = JSON.parse(sessionStorage.getItem('qhub_user')||'null');
-if(me) location.href = me.role==='admin' ? 'admin.html' : 'dashboard.html';
+function goIfLoggedIn(){
+  const me = JSON.parse(sessionStorage.getItem('qhub_user')||'null');
+  if(me) location.replace(me.role==='admin' ? 'admin.html' : 'dashboard.html');
+}
+goIfLoggedIn();
+// «뒤로»로 돌아와 브라우저가 저장해 둔 화면을 그대로 보여 줄 때도 다시 확인(2026-11-30)
+window.addEventListener('pageshow', e => { if(e.persisted) goIfLoggedIn(); });
 
 function showMsg(text){ const el=document.getElementById('msg'); el.textContent=text; el.className='msg error' }
 
@@ -88,7 +93,7 @@ async function doLogin(){
     const {token, user} = await res.json();
     sessionStorage.setItem('qhub_token', token);
     sessionStorage.setItem('qhub_user', JSON.stringify(user));
-    location.href = user.role==='admin' ? 'admin.html' : 'dashboard.html';
+    location.replace(user.role==='admin' ? 'admin.html' : 'dashboard.html');   // 기록에서 로그인 화면을 빼 «뒤로»로 돌아오지 않게(2026-11-30)
   } catch(e){ showMsg('서버 연결 오류가 발생했어요. 잠시 후 다시 시도해주세요.'); btn.disabled=false; btn.innerHTML='입장하기<span class="arr">→</span>' }
 }
 </script>
