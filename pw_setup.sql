@@ -23,7 +23,8 @@ language sql stable security definer set search_path = '' as $$
   )
   select m.id, m.name, m.phone, m.student_phone, m.role
   from public.members m, c
-  where m.name = p_name and c.raw <> ''
+  -- 이름: 글자 그대로 같거나, 이름 끝 접미((*)·영문·숫자)를 뗀 것이 같으면 통과(11-30 — 학생은 이름만 친다. 번호·비밀번호가 따로 맞아야 함)
+  where (m.name = btrim(p_name) or regexp_replace(m.name, '(\(\*\)|[A-Za-z]+|[0-9]+)$', '') = btrim(p_name)) and c.raw <> ''
     and case when m.pw_hash is not null
              then m.pw_hash = extensions.crypt(c.raw, m.pw_hash)
              else c.cred <> '' and (m.phone = c.cred or m.password = c.cred)

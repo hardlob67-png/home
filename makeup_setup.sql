@@ -29,23 +29,30 @@ drop policy if exists "makeup_access_admin" on public.makeup_video_access;
 create policy "makeup_access_admin" on public.makeup_video_access for all using (public.is_admin()) with check (public.is_admin());
 -- 학생용 정책은 일부러 없다 — 학생은 아래 함수로만 읽는다.
 
--- 내 보강 영상 목록(영상 번호 없음)
+-- 내 보강 영상 목록(영상 번호 없음). 관리자는 전부(미리보기, 11-30)
 create or replace function public.my_makeup_videos()
 returns table (id bigint, title text, note text, created_at timestamptz, last_viewed_at timestamptz)
 language sql stable security definer set search_path = '' as $$
   select v.id, v.title, v.note, v.created_at, a.last_viewed_at
   from public.makeup_video_access a
   join public.makeup_videos v on v.id = a.video_id
-  where a.member_id = public.user_id() and v.active
-  order by v.created_at desc
+  where a.member_id = public.user_id() and v.active and not public.is_admin()
+  union all
+  select v.id, v.title, v.note, v.created_at, null::timestamptz
+  from public.makeup_videos v where public.is_admin()
+  order by created_at desc
 $$;
 
--- 재생: 지정된 학생이면 영상 번호를 돌려주고 본 기록을 남긴다, 아니면 null
+-- 재생: 지정된 학생이면 영상 번호를 돌려주고 본 기록을 남긴다, 아니면 null. 관리자는 기록 없이 미리보기
 create or replace function public.makeup_video_play(p_id bigint)
 returns text
 language plpgsql security definer set search_path = '' as $$
 declare v_yt text;
 begin
+  if public.is_admin() then
+    select youtube_id into v_yt from public.makeup_videos where id = p_id;
+    return v_yt;
+  end if;
   select v.youtube_id into v_yt
   from public.makeup_video_access a
   join public.makeup_videos v on v.id = a.video_id
