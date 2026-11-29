@@ -30,15 +30,18 @@ create policy "makeup_access_admin" on public.makeup_video_access for all using 
 -- 학생용 정책은 일부러 없다 — 학생은 아래 함수로만 읽는다.
 
 -- 내 보강 영상 목록(영상 번호 없음). 관리자는 전부(미리보기, 11-30)
-create or replace function public.my_makeup_videos()
-returns table (id bigint, title text, note text, created_at timestamptz, last_viewed_at timestamptz)
+-- 11-30: 목록에 본 비율(watched_pct)도 — 돌려주는 칸이 바뀌어 지우고 다시 만듦(아래 progress 칸은 이 파일 뒤쪽 alter 로 생김 → 처음 실행이면 그 alter 를 먼저)
+alter table public.makeup_video_access add column if not exists watched_pct integer not null default 0;
+drop function if exists public.my_makeup_videos();
+create function public.my_makeup_videos()
+returns table (id bigint, title text, note text, created_at timestamptz, last_viewed_at timestamptz, watched_pct integer)
 language sql stable security definer set search_path = '' as $$
-  select v.id, v.title, v.note, v.created_at, a.last_viewed_at
+  select v.id, v.title, v.note, v.created_at, a.last_viewed_at, a.watched_pct
   from public.makeup_video_access a
   join public.makeup_videos v on v.id = a.video_id
   where a.member_id = public.user_id() and v.active and not public.is_admin()
   union all
-  select v.id, v.title, v.note, v.created_at, null::timestamptz
+  select v.id, v.title, v.note, v.created_at, null::timestamptz, null::integer
   from public.makeup_videos v where public.is_admin()
   order by created_at desc
 $$;

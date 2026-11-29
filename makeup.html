@@ -125,13 +125,21 @@ document.addEventListener('keydown', e => {
 
 let videos = [], cur = null, yt = null, ytReady = false, tick = null, pendingId = null;
 
+// 목록 표시: 안 열어 봄 = 새 영상 · 보다 만 것 = n% 봄 · 90% 이상 = 다 봤어요(11-30 사용자)
+function watchTag(v){
+  if (user && user.role === 'admin') return '<span class="seen" style="border-style:dashed">미리보기</span>';
+  const p = v.watched_pct || 0;
+  if (p >= 90) return '<span class="seen">다 봤어요</span>';
+  if (p > 0) return '<span class="seen" style="border-style:dashed">' + p + '% 봄</span>';
+  return '<span class="new">새 영상</span>';
+}
 async function loadList(){
   try { videos = await rpc('my_makeup_videos'); }
   catch (e) { $('list').innerHTML = '<div class="empty">불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>'; return; }
   if (!videos.length) { $('list').innerHTML = '<div class="empty">볼 수 있는 보강 영상이 없어요.</div>'; return; }
   $('list').innerHTML = videos.map(v => '<button type="button" class="vcard' + (cur === v.id ? ' on' : '') + '" data-id="' + v.id + '">'
     + '<span class="t">' + esc(v.title) + '</span>'
-    + '<span class="m"><span>' + fmtD(v.created_at) + '</span>' + (v.last_viewed_at ? '<span class="seen">봤어요</span>' : '<span class="new">새 영상</span>') + '</span>'
+    + '<span class="m"><span>' + fmtD(v.created_at) + '</span>' + watchTag(v) + '</span>'
     + '</button>').join('');
   document.querySelectorAll('.vcard').forEach(b => b.onclick = () => openVideo(+b.dataset.id));
 }
@@ -238,7 +246,7 @@ $('bFs').onclick = () => {
   if (w.requestFullscreen) w.requestFullscreen().catch(() => w.classList.add('fake-fs'));
   else w.classList.add('fake-fs');   // 아이폰 등 — 화면 가득 채우기
 };
-$('pclose').onclick = () => { sendPct(true); if (yt && ytReady) yt.stopVideo(); $('player').classList.remove('show'); cur = null; loadList(); };
+$('pclose').onclick = async () => { if (yt && ytReady) yt.pauseVideo(); await sendPct(true); if (yt && ytReady) yt.stopVideo(); $('player').classList.remove('show'); cur = null; loadList(); };
 
 // 이름 워터마크: 이름 + 학생번호 끝 4자리 + 날짜 — 화면 가운데는 피하고 네 구석을 12초마다 옮겨 다님(11-30 사용자)
 (function(){
