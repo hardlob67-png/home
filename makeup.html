@@ -42,7 +42,7 @@ a{color:#111}
 .cover.paused .big{display:flex}
 .cover .msg{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;font-size:15px;display:none}
 /* 이름 워터마크 — 화면 녹화·유출 억제(누가 봤는지 남음) */
-.wm{position:absolute;z-index:3;pointer-events:none;color:rgba(255,255,255,.28);font-size:clamp(12px,2.2vw,20px);font-weight:700;text-shadow:0 0 2px rgba(0,0,0,.35);white-space:nowrap;transition:left 1.2s,top 1.2s}
+.wm{position:absolute;z-index:3;pointer-events:none;color:rgba(255,255,255,.16);font-size:clamp(11px,1.8vw,17px);font-weight:700;text-shadow:0 0 2px rgba(0,0,0,.2);white-space:nowrap;transition:opacity .8s}
 .cover.paused .msg{display:block}
 .bar{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#111;color:#fff;flex-wrap:wrap}
 .bar button{height:40px;min-width:44px;padding:0 10px;background:#111;color:#fff;border:2px solid #fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
@@ -222,12 +222,20 @@ $('bFs').onclick = () => {
 };
 $('pclose').onclick = () => { sendPct(true); if (yt && ytReady) yt.stopVideo(); $('player').classList.remove('show'); cur = null; loadList(); };
 
-// 이름 워터마크: 이름 + 학생번호 끝 4자리 + 날짜, 12초마다 자리 옮김
+// 이름 워터마크: 이름 + 학생번호 끝 4자리 + 날짜 — 화면 가운데는 피하고 네 구석을 12초마다 옮겨 다님(11-30 사용자)
 (function(){
   const d = new Date(), tail = String((user && (user.student_phone || user.phone)) || '').replace(/\D/g, '').slice(-4);
-  $('wm').textContent = (user ? user.name : '') + (tail ? ' ' + tail : '') + ' · ' + (d.getMonth()+1) + '.' + d.getDate();
-  const move = () => { $('wm').style.left = (5 + Math.random() * 60) + '%'; $('wm').style.top = (8 + Math.random() * 72) + '%'; };
-  move(); setInterval(move, 12000);
+  const wm = $('wm');
+  wm.textContent = (user ? user.name : '') + (tail ? ' ' + tail : '') + ' · ' + (d.getMonth()+1) + '.' + d.getDate();
+  const corners = [{top:'4%', right:'3%'}, {bottom:'5%', right:'3%'}, {top:'4%', left:'3%'}, {bottom:'5%', left:'3%'}];
+  let at = 0;
+  const place = c => { wm.style.top = c.top || 'auto'; wm.style.bottom = c.bottom || 'auto'; wm.style.left = c.left || 'auto'; wm.style.right = c.right || 'auto'; };
+  place(corners[0]);
+  setInterval(() => {
+    let n; do { n = Math.floor(Math.random() * corners.length); } while (n === at);
+    at = n; wm.style.opacity = '0';
+    setTimeout(() => { place(corners[at]); wm.style.opacity = '1'; }, 800);
+  }, 12000);
 })();
 
 loadList();
