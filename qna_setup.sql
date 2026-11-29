@@ -16,6 +16,8 @@ create table if not exists public.qna_posts (
   answered_at timestamptz,
   status      text not null default 'open' check (status in ('open', 'answered', 'declined'))
 );
+-- 선생님 확인(11-29 추가): 답변은 «메타봇 답변», 선생님이 확인하면 시각이 찍힌다. 관리자만 바꾼다(아래 qna_admin_all).
+alter table public.qna_posts add column if not exists checked_at timestamptz;
 create index if not exists qna_posts_class_created on public.qna_posts (class_id, created_at desc);
 create index if not exists qna_posts_status on public.qna_posts (status, created_at);
 
@@ -42,16 +44,18 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- 반 질문 목록(최신순 200개) — 작성자 정보 없음, mine 만
-create or replace function public.qna_list(p_class uuid)
+-- 돌려주는 칸이 바뀌면 create or replace 가 안 되므로 지우고 다시 만든다(권한은 아래 grant 가 다시 준다)
+drop function if exists public.qna_list(uuid);
+create function public.qna_list(p_class uuid)
 returns table (id bigint, body text, image_path text, created_at timestamptz,
-               answer text, answered_at timestamptz, status text, mine boolean)
+               answer text, answered_at timestamptz, checked_at timestamptz, status text, mine boolean)
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if not (public.is_admin() or public.qna_in_class(p_class)) then
     raise exception 'not a member' using errcode = '42501';
   end if;
   return query
-    select q.id, q.body, q.image_path, q.created_at, q.answer, q.answered_at, q.status,
+    select q.id, q.body, q.image_path, q.created_at, q.answer, q.answered_at, q.checked_at, q.status,
            (q.author_id = public.user_id())
     from public.qna_posts q
     where q.class_id = p_class
