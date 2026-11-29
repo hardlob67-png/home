@@ -199,11 +199,11 @@ function toggle(){
   if (st === YT.PlayerState.PLAYING) yt.pauseVideo();
   else { if (st === YT.PlayerState.ENDED) yt.seekTo(0, true); yt.playVideo(); }
 }
-// ---- 본 비율: 실제로 재생된 10초 구간만 센다(건너뛴 부분 제외), 이 기기에 모아 두고 큰 값만 서버로 ----
+// ---- 본 비율: 실제로 재생된 1초 구간만 센다(건너뛴 부분 제외, 11-30 10초→1초), 이 기기에 모아 두고 큰 값만 서버로 ----
 let buckets = {}, sentPct = -1, lastSend = 0;
-function bKey(){ return 'mk_b_' + (user ? user.id : '') + '_' + cur; }
+function bKey(){ return 'mk_s_' + (user ? user.id : '') + '_' + cur; }
 function loadBuckets(){ try { buckets = JSON.parse(localStorage.getItem(bKey()) || '{}'); } catch (e) { buckets = {}; } sentPct = -1; }
-function pctNow(){ const d = yt && yt.getDuration ? yt.getDuration() : 0; if (!d) return 0; const n = Math.ceil(d / 10); return Math.min(100, Math.round(Object.keys(buckets).length / n * 100)); }
+function pctNow(){ const d = yt && yt.getDuration ? yt.getDuration() : 0; if (!d) return 0; const n = Math.max(1, Math.floor(d)); return Math.min(100, Math.floor(Object.keys(buckets).length / n * 100)); }
 async function sendPct(force){
   if (!cur) return;
   const p = pctNow();
@@ -219,7 +219,7 @@ function startTick(){
     if (!seeking) $('seek').value = d ? Math.round(t / d * 1000) : 0;
     $('time').textContent = fmtT(t) + ' / ' + fmtT(d);
     if (cur && yt.getPlayerState() === YT.PlayerState.PLAYING) {
-      const k = Math.floor(t / 10);
+      const k = Math.floor(t);
       if (!buckets[k]) { buckets[k] = 1; try { localStorage.setItem(bKey(), JSON.stringify(buckets)); } catch (e) {} }
       sendPct(false);
     }
