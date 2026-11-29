@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>META ENGLISH - 질의응답</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#0D132B;--indigo:#6776D3;--bg:#F2F4F7;--surface:#EAEDF3;--card:#FFFFFF;--border:#DDE2EC;
+  --accent:#6776D3;--accent2:#4C5BC4;--accent-light:rgba(103,118,211,.12);
+  --text:#191F28;--muted:#5A6474;--green:#22A06B;--red:#E5484D;--radius:10px;
+}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;word-break:keep-all;letter-spacing:-0.02em;-webkit-font-smoothing:antialiased}
+.header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border);background:var(--card);position:sticky;top:0;z-index:5}
+.logo{font-size:18px;font-weight:800;color:var(--navy)}
+.btn-sm{background:var(--surface);border:1px solid var(--border);color:var(--muted);padding:8px 12px;border-radius:8px;font-size:14px;font-family:inherit;cursor:pointer;text-decoration:none}
+.btn-sm:hover{color:var(--text);border-color:var(--accent)}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:22px;font-weight:800;margin:6px 0 4px}
+.sub{color:var(--muted);font-size:14px;margin-bottom:14px}
+.notice{background:var(--accent-light);border:1px solid rgba(103,118,211,.3);border-radius:var(--radius);padding:12px 14px;font-size:14px;line-height:1.6;margin-bottom:16px}
+.notice b{color:var(--accent2)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tab{padding:8px 14px;border-radius:999px;border:1px solid var(--border);background:var(--card);font-family:inherit;font-size:14px;cursor:pointer;color:var(--muted)}
+.tab.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.write textarea{width:100%;min-height:110px;border:1px solid var(--border);border-radius:8px;padding:12px;font-family:inherit;font-size:15px;line-height:1.6;resize:vertical}
+.write textarea:focus{outline:none;border-color:var(--accent)}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.file-btn{display:inline-flex;align-items:center;gap:6px;padding:9px 12px;border:1px dashed var(--border);border-radius:8px;cursor:pointer;font-size:14px;color:var(--muted);background:var(--bg)}
+.file-btn input{display:none}
+.preview{max-width:120px;max-height:120px;border-radius:6px;border:1px solid var(--border);display:none}
+.btn-primary{margin-left:auto;background:var(--accent);color:#fff;border:none;border-radius:8px;padding:10px 18px;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.btn-primary:disabled{opacity:.5;cursor:default}
+.count{font-size:12px;color:var(--muted)}
+.msg{font-size:14px;margin-top:8px;min-height:18px}
+.msg.err{color:var(--red)}.msg.ok{color:var(--green)}
+.q-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:13px;color:var(--muted)}
+.badge{font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px}
+.b-open{background:#FFF4E5;color:#B25E00}
+.b-ans{background:#E6F6EE;color:var(--green)}
+.b-dec{background:var(--surface);color:var(--muted)}
+.b-mine{background:var(--accent-light);color:var(--accent2)}
+.q-body{font-size:15px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.q-img{margin-top:10px;max-width:100%;max-height:420px;border-radius:8px;border:1px solid var(--border);cursor:zoom-in;display:block}
+.answer{margin-top:12px;border-top:1px solid var(--border);padding-top:12px}
+.answer .lbl{font-size:13px;font-weight:700;color:var(--accent2);margin-bottom:6px}
+.answer .txt{font-size:15px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.del{margin-left:auto;background:none;border:none;color:var(--muted);font-family:inherit;font-size:13px;cursor:pointer;text-decoration:underline}
+.empty{text-align:center;color:var(--muted);padding:40px 0;font-size:15px}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+.zoom img{max-width:100%;max-height:100%}
+.zoom.on{display:flex}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="logo">META ENGLISH</div>
+  <div style="display:flex;gap:8px">
+    <a class="btn-sm" id="admin-link" href="qna-admin.html" style="display:none">답변 화면</a>
+    <a class="btn-sm" href="dashboard.html">← 대시보드</a>
+  </div>
+</div>
+
+<div class="wrap">
+  <h1>질의응답</h1>
+  <p class="sub">같은 반 친구들과 질문·답변을 함께 봐요. 글쓴이 이름은 보이지 않아요.</p>
+
+  <div class="notice">
+    <b>영어 공부에 관한 질문만 받아요.</b> 문법·어휘·해석·지문 내용·문제 풀이·수업·과제·시험 문제 등.<br>
+    그 밖의 질문(잡담·개인적인 일·학원 일정·다른 과목 등)에는 답하지 않아요. 문제 사진은 1장까지 붙일 수 있어요.
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="card write" id="write">
+    <textarea id="body" maxlength="2000" placeholder="궁금한 점을 적어 주세요. 몇 번 문제·어느 문장인지 함께 적으면 더 정확히 답할 수 있어요."></textarea>
+    <div class="row">
+      <label class="file-btn">📷 사진 붙이기<input type="file" id="file" accept="image/*"></label>
+      <img class="preview" id="preview" alt="">
+      <button class="btn-sm" id="clear-img" style="display:none">사진 빼기</button>
+      <span class="count" id="count">0 / 2000</span>
+      <button class="btn-primary" id="send">질문 올리기</button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div id="list"><div class="empty">불러오는 중…</div></div>
+</div>
+
+<div class="zoom" id="zoom"><img id="zoom-img" alt=""></div>
+
+<script>
+const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
+const BUCKET = 'qna-images';
+const token = sessionStorage.getItem('qhub_token');
+const user = JSON.parse(sessionStorage.getItem('qhub_user') || 'null');
+if (!user || !token) location.href = 'index.html';
+const HDR = {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'};
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+async function api(path, opt){
+  const r = await fetch(SUPA_URL + path, Object.assign({headers: HDR}, opt || {}));
+  if (r.status === 401) { sessionStorage.clear(); location.href = 'index.html'; throw new Error('401'); }
+  return r;
+}
+async function rpc(fn, args){
+  const r = await api('/rest/v1/rpc/' + fn, {method: 'POST', body: JSON.stringify(args)});
+  if (!r.ok) throw new Error(fn + ' ' + r.status + ' ' + await r.text());
+  return r.json();
+}
+function fmt(t){
+  const d = new Date(t), now = new Date();
+  const p = n => String(n).padStart(2, '0');
+  const same = d.toDateString() === now.toDateString();
+  return (same ? '오늘 ' : (d.getMonth()+1) + '/' + d.getDate() + ' ') + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+let classes = [], cur = null, pickedBlob = null;
+if (user && user.role === 'admin') document.getElementById('admin-link').style.display = '';
+
+async function loadClasses(){
+  let rows;
+  if (user.role === 'admin') {
+    const r = await api('/rest/v1/classes?select=id,name&order=name');
+    rows = (await r.json()).map(c => ({id: c.id, name: c.name}));
+  } else {
+    const r = await api('/rest/v1/class_members?member_id=eq.' + encodeURIComponent(user.id) + '&select=class_id,classes(id,name)');
+    rows = (await r.json()).filter(x => x.classes).map(x => ({id: x.classes.id, name: x.classes.name}));
+  }
+  classes = rows;
+  const saved = sessionStorage.getItem('qna_class');
+  cur = (classes.find(c => c.id === saved) || classes[0] || {}).id || null;
+  renderTabs();
+  if (!cur) {
+    document.getElementById('write').style.display = 'none';
+    document.getElementById('list').innerHTML = '<div class="empty">아직 반이 배정되지 않았어요. 선생님께 말씀해 주세요.</div>';
+    return;
+  }
+  loadList();
+}
+function renderTabs(){
+  const el = document.getElementById('tabs');
+  if (classes.length < 2) { el.innerHTML = ''; return; }
+  el.innerHTML = classes.map(c => '<button class="tab' + (c.id === cur ? ' on' : '') + '" data-id="' + esc(c.id) + '">' + esc(c.name) + '</button>').join('');
+  el.querySelectorAll('.tab').forEach(b => b.onclick = () => { cur = b.dataset.id; sessionStorage.setItem('qna_class', cur); renderTabs(); loadList(); });
+}
+
+async function signUrls(paths){
+  if (!paths.length) return {};
+  const r = await api('/storage/v1/object/sign/' + BUCKET, {method: 'POST', body: JSON.stringify({expiresIn: 3600, paths})});
+  if (!r.ok) return {};
+  const out = {};
+  (await r.json()).forEach(x => { if (x.signedURL) out[x.path] = SUPA_URL + '/storage/v1' + x.signedURL; });
+  return out;
+}
+
+async function loadList(){
+  const list = document.getElementById('list');
+  list.innerHTML = '<div class="empty">불러오는 중…</div>';
+  let rows;
+  try { rows = await rpc('qna_list', {p_class: cur}); }
+  catch (e) { list.innerHTML = '<div class="empty">목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>'; return; }
+  if (!rows.length) { list.innerHTML = '<div class="empty">아직 질문이 없어요. 첫 질문을 올려 보세요!</div>'; return; }
+  const urls = await signUrls(rows.filter(r => r.image_path).map(r => r.image_path));
+  list.innerHTML = rows.map(q => {
+    const st = q.status === 'answered' ? '<span class="badge b-ans">답변 완료</span>'
+             : q.status === 'declined' ? '<span class="badge b-dec">답변 안 함</span>'
+             : '<span class="badge b-open">답변 대기</span>';
+    const mine = q.mine ? '<span class="badge b-mine">내 질문</span>' : '';
+    const del = (q.mine && q.status === 'open') ? '<button class="del" data-del="' + q.id + '">지우기</button>' : '';
+    const img = (q.image_path && urls[q.image_path]) ? '<img class="q-img" src="' + esc(urls[q.image_path]) + '" alt="질문 사진">' : '';
+    let ans = '';
+    if (q.status === 'answered' && q.answer) ans = '<div class="answer"><div class="lbl">선생님 답변 · ' + esc(fmt(q.answered_at)) + '</div><div class="txt">' + esc(q.answer) + '</div></div>';
+    if (q.status === 'declined') ans = '<div class="answer"><div class="txt" style="color:var(--muted)">' + esc(q.answer || '영어 공부와 관련된 질문에만 답하고 있어요.') + '</div></div>';
+    return '<div class="card"><div class="q-head">' + st + mine + '<span>' + esc(fmt(q.created_at)) + '</span>' + del + '</div>'
+         + '<div class="q-body">' + esc(q.body) + '</div>' + img + ans + '</div>';
+  }).join('');
+  list.querySelectorAll('.q-img').forEach(i => i.onclick = () => { document.getElementById('zoom-img').src = i.src; document.getElementById('zoom').classList.add('on'); });
+  list.querySelectorAll('[data-del]').forEach(b => b.onclick = () => delQ(+b.dataset.del));
+}
+document.getElementById('zoom').onclick = () => document.getElementById('zoom').classList.remove('on');
+
+async function delQ(id){
+  if (!confirm('이 질문을 지울까요?')) return;
+  try {
+    const res = await rpc('qna_delete', {p_id: id});
+    if (typeof res === 'string' && res.startsWith('ok:')) {
+      const p = res.slice(3);
+      if (p) await api('/storage/v1/object/' + BUCKET, {method: 'DELETE', body: JSON.stringify({prefixes: [p]})});
+    }
+  } catch (e) {}
+  loadList();
+}
+
+// 사진: 긴 변 1600px JPEG 로 줄여 올린다(폰 사진 4~8MB → 수백 KB)
+function shrink(file){
+  return new Promise((ok, no) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => b ? ok(b) : no(new Error('blob')), 'image/jpeg', 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); no(new Error('img')); };
+    img.src = url;
+  });
+}
+const fileIn = document.getElementById('file'), prev = document.getElementById('preview'), clr = document.getElementById('clear-img');
+fileIn.onchange = async () => {
+  const f = fileIn.files[0];
+  if (!f) return;
+  try { pickedBlob = await shrink(f); } catch (e) { setMsg('이 사진은 열 수 없어요. 다른 사진으로 해 주세요.', 'err'); pickedBlob = null; return; }
+  if (pickedBlob.size > 2 * 1024 * 1024) { setMsg('사진이 너무 커요.', 'err'); pickedBlob = null; return; }
+  prev.src = URL.createObjectURL(pickedBlob); prev.style.display = 'block'; clr.style.display = '';
+};
+clr.onclick = () => { pickedBlob = null; fileIn.value = ''; prev.style.display = 'none'; clr.style.display = 'none'; };
+
+const bodyEl = document.getElementById('body');
+bodyEl.oninput = () => document.getElementById('count').textContent = bodyEl.value.length + ' / 2000';
+function setMsg(t, k){ const m = document.getElementById('msg'); m.textContent = t; m.className = 'msg ' + (k || ''); }
+
+document.getElementById('send').onclick = async () => {
+  const body = bodyEl.value.trim();
+  if (body.length < 2) { setMsg('질문을 적어 주세요.', 'err'); return; }
+  const btn = document.getElementById('send'); btn.disabled = true; setMsg('올리는 중…');
+  let path = null;
+  try {
+    if (pickedBlob) {
+      path = cur + '/' + user.id + '/' + Date.now() + '.jpg';
+      const r = await api('/storage/v1/object/' + BUCKET + '/' + path, {method: 'POST', headers: {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token, 'Content-Type': 'image/jpeg', 'x-upsert': 'false'}, body: pickedBlob});
+      if (!r.ok) throw new Error('upload ' + r.status);
+    }
+    const res = await rpc('qna_post', {p_class: cur, p_body: body, p_image: path});
+    const why = {not_member: '이 반의 학생만 질문할 수 있어요.', bad_body: '질문은 2~2000자로 적어 주세요.', bad_image: '사진을 다시 붙여 주세요.', too_many: '질문은 하루 10개까지 올릴 수 있어요.'};
+    if (res !== 'ok') { setMsg(why[res] || '올리지 못했어요.', 'err'); btn.disabled = false; return; }
+    bodyEl.value = ''; bodyEl.oninput(); clr.onclick();
+    setMsg('질문을 올렸어요. 답변이 달리면 여기에서 볼 수 있어요.', 'ok');
+    loadList();
+  } catch (e) {
+    setMsg('올리지 못했어요. 잠시 뒤 다시 해 주세요.', 'err');
+  }
+  btn.disabled = false;
+};
+
+loadClasses().catch(() => { document.getElementById('list').innerHTML = '<div class="empty">불러오지 못했어요. 다시 로그인해 주세요.</div>'; });
+</script>
+</body>
+</html>
