@@ -333,6 +333,14 @@ body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun 
         <svg class="mc-svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 4h16v12H9l-5 4z"></path><path d="M10 8.5a2 2 0 1 1 2.5 2c-.4.2-.5.5-.5 1"></path><path d="M12 14h.01"></path></svg>
         <span class="mc-row"><span class="mc-title">질의응답</span><span class="mc-arr">→</span></span>
       </button>
+      <!-- 보강 영상(2026-11-30): 지정된 영상이 있는 학생에게만 보임 -->
+      <button type="button" class="menu-card" id="makeup-card" style="display:none" onclick="location.href='makeup.html'">
+        <span style="display:flex;justify-content:space-between;align-items:flex-start">
+          <svg class="mc-svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M3 5h18v14H3z"></path><path d="M10 9l5 3-5 3z"></path></svg>
+          <span id="makeup-new" style="display:none;background:#EE8B67;border:2px solid #111;font-size:13px;font-weight:700;padding:1px 7px">새 영상</span>
+        </span>
+        <span class="mc-row"><span class="mc-title">보강 영상</span><span class="mc-arr">→</span></span>
+      </button>
     </div>
   </div>
 
@@ -405,6 +413,19 @@ if(user.role==='admin') document.getElementById('admin-btn').style.display='';
 if((user.role||'user')==='user') document.getElementById('pw-btn').style.display='';
 document.getElementById('hero-name').textContent = user.name;
 (function(){ const d = new Date(), wd = ['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()]; const el = document.getElementById('hero-date'); if(el) el.textContent = (d.getMonth()+1) + '.' + String(d.getDate()).padStart(2,'0') + ' ' + wd; })();
+
+// ---- 보강 영상 카드(2026-11-30): my_makeup_videos 가 1개 이상이면 보이기 ----
+(async function(){
+  try{
+    const r = await fetch(SUPA_URL + '/rest/v1/rpc/my_makeup_videos', {method:'POST', headers:HDR, body:'{}'});
+    if(!r.ok) return;
+    const rows = await r.json();
+    if(Array.isArray(rows) && rows.length){
+      document.getElementById('makeup-card').style.display = '';
+      if(rows.some(x => !x.last_viewed_at)) document.getElementById('makeup-new').style.display = '';
+    }
+  }catch(e){}
+})();
 
 // ---- 성적표 = 오다비 성적표(2026-11-30) ----
 async function openOdabiReport(){

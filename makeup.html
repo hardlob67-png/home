@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>META ENGLISH - 보강 영상</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap">
+<style>
+/* 보강 영상(2026-11-30) — B안 모양. 유튜브 일부공개 영상을 지정 학생에게만, 투명 덮개 + 자체 조작 버튼 */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0D132B;--coral:#EE8B67;--muted:#5A6474}
+body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#F3F4F6;color:#111;min-height:100vh;word-break:keep-all;-webkit-user-select:none;user-select:none}
+a{color:#111}
+.header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:2px solid #111;padding:12px 20px;display:flex;align-items:center;justify-content:space-between}
+.logo{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:20px;letter-spacing:-.02em;text-decoration:none}
+.logo::after{content:'.';color:var(--coral)}
+.btn-sm{border:2px solid #111;background:#fff;color:#111;padding:7px 12px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;text-decoration:none}
+.btn-sm:hover{background:#111;color:#fff}
+.band{background:var(--navy);color:#fff}
+.band-in{max-width:1100px;margin:0 auto;padding:26px 24px}
+.band h1{font-size:34px;font-weight:700}
+.wrap{max-width:1100px;margin:0 auto;padding:28px 24px 80px;display:flex;flex-direction:column;gap:24px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px}
+.vcard{background:#fff;border:2px solid #111;box-shadow:6px 6px 0 #111;padding:20px;display:flex;flex-direction:column;gap:14px;text-align:left;font-family:inherit;color:#111;cursor:pointer;transition:transform .08s,box-shadow .08s;min-height:140px}
+.vcard:hover{transform:translate(2px,2px);box-shadow:4px 4px 0 #111}
+.vcard.on{background:#FFF4EF}
+.vcard .t{font-size:20px;font-weight:700;line-height:1.4}
+.vcard .m{display:flex;justify-content:space-between;align-items:center;font-family:'IBM Plex Mono','IBM Plex Sans KR',monospace;font-size:14px}
+.seen{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;font-weight:700;border:2px solid #111;padding:1px 7px}
+.new{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;font-weight:700;background:var(--coral);border:2px solid #111;padding:1px 7px}
+.empty{background:#fff;border:2px dashed #9A9A9A;padding:40px;text-align:center;font-size:17px;color:var(--muted)}
+/* 플레이어 */
+.player{background:#fff;border:2px solid #111;display:none}
+.player.show{display:block}
+.ptitle{padding:12px 16px;border-bottom:2px solid #111;font-size:18px;font-weight:700;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}
+.stage > div, .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.cover{position:absolute;inset:0;z-index:2;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.cover.paused{background:rgba(13,19,43,.82)}
+.cover .big{width:84px;height:84px;background:#fff;border:2px solid #111;box-shadow:5px 5px 0 var(--coral);display:none;align-items:center;justify-content:center}
+.cover.paused .big{display:flex}
+.cover .msg{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;font-size:15px;display:none}
+/* 이름 워터마크 — 화면 녹화·유출 억제(누가 봤는지 남음) */
+.wm{position:absolute;z-index:3;pointer-events:none;color:rgba(255,255,255,.28);font-size:clamp(12px,2.2vw,20px);font-weight:700;text-shadow:0 0 2px rgba(0,0,0,.35);white-space:nowrap;transition:left 1.2s,top 1.2s}
+.cover.paused .msg{display:block}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#111;color:#fff;flex-wrap:wrap}
+.bar button{height:40px;min-width:44px;padding:0 10px;background:#111;color:#fff;border:2px solid #fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.bar button.on{background:var(--coral);color:#111;border-color:var(--coral)}
+.bar .time{font-family:'IBM Plex Mono',monospace;font-size:14px;min-width:110px}
+.bar input[type=range]{flex:1 1 160px;accent-color:var(--coral);height:28px}
+.stage-wrap.fake-fs{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;justify-content:center}
+.stage-wrap.fake-fs .stage{aspect-ratio:auto;flex:1}
+.stage-wrap:fullscreen{display:flex;flex-direction:column;background:#000}
+.stage-wrap:fullscreen .stage{aspect-ratio:auto;flex:1}
+@media(max-width:640px){.band-in{padding:20px 16px}.band h1{font-size:26px}.wrap{padding:18px 14px 60px}.vcard{box-shadow:4px 4px 0 #111}.bar .time{min-width:0}}
+</style>
+</head>
+<body>
+<div class="header">
+  <a class="logo" href="dashboard.html">META ENGLISH</a>
+  <a class="btn-sm" href="dashboard.html">← 대시보드</a>
+</div>
+<section class="band"><div class="band-in"><h1>보강 영상</h1></div></section>
+
+<div class="wrap">
+  <div class="player" id="player">
+    <div class="ptitle"><span id="ptitle"></span><button class="btn-sm" id="pclose" type="button">닫기</button></div>
+    <div class="stage-wrap" id="stageWrap">
+      <div class="stage">
+        <div id="yt"></div>
+        <div class="cover paused" id="cover">
+          <div class="big"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="#111"></path></svg></div>
+          <div class="msg" id="coverMsg">누르면 재생</div>
+        </div>
+        <div class="wm" id="wm"></div>
+      </div>
+      <div class="bar">
+        <button type="button" id="bPlay" aria-label="재생">▶</button>
+        <button type="button" id="bBack" aria-label="10초 뒤로">-10</button>
+        <button type="button" id="bFwd" aria-label="10초 앞으로">+10</button>
+        <input type="range" id="seek" min="0" max="1000" value="0" aria-label="재생 위치">
+        <span class="time" id="time">0:00 / 0:00</span>
+        <button type="button" class="spd on" data-r="1">1×</button>
+        <button type="button" class="spd" data-r="1.25">1.25×</button>
+        <button type="button" class="spd" data-r="1.5">1.5×</button>
+        <button type="button" id="bFs" aria-label="전체 화면">전체</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="list" id="list"><div class="empty">불러오는 중…</div></div>
+</div>
+
+<script>
+const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
+const token = sessionStorage.getItem('qhub_token');
+const user = JSON.parse(sessionStorage.getItem('qhub_user') || 'null');
+if (!user || !token) location.replace('index.html');
+const HDR = {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'};
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+async function rpc(fn, args){
+  const r = await fetch(SUPA_URL + '/rest/v1/rpc/' + fn, {method: 'POST', headers: HDR, body: JSON.stringify(args || {})});
+  if (r.status === 401) { sessionStorage.clear(); location.replace('index.html'); throw new Error('401'); }
+  if (!r.ok) throw new Error(fn + ' ' + r.status);
+  return r.json();
+}
+const $ = id => document.getElementById(id);
+function fmtD(t){ const d = new Date(t); return (d.getMonth()+1) + '.' + String(d.getDate()).padStart(2,'0'); }
+function fmtT(s){ s = Math.max(0, Math.floor(s||0)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0'); }
+
+// ---- 걸림돌: 오른쪽 클릭·개발자 도구 단축키·소스 보기·저장 막기(완전한 차단은 아님) ----
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('dragstart', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+  const k = (e.key || '').toLowerCase();
+  if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['i','j','c','k'].includes(k)) || (e.metaKey && e.altKey && ['i','j','c'].includes(k)) || ((e.ctrlKey || e.metaKey) && ['u','s','p'].includes(k))) { e.preventDefault(); e.stopPropagation(); return; }
+  if (e.target.tagName !== 'INPUT' && k === ' ' && $('player').classList.contains('show')) { e.preventDefault(); toggle(); }
+}, true);
+
+let videos = [], cur = null, yt = null, ytReady = false, tick = null, pendingId = null;
+
+async function loadList(){
+  try { videos = await rpc('my_makeup_videos'); }
+  catch (e) { $('list').innerHTML = '<div class="empty">불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>'; return; }
+  if (!videos.length) { $('list').innerHTML = '<div class="empty">볼 수 있는 보강 영상이 없어요.</div>'; return; }
+  $('list').innerHTML = videos.map(v => '<button type="button" class="vcard' + (cur === v.id ? ' on' : '') + '" data-id="' + v.id + '">'
+    + '<span class="t">' + esc(v.title) + '</span>'
+    + '<span class="m"><span>' + fmtD(v.created_at) + '</span>' + (v.last_viewed_at ? '<span class="seen">봤어요</span>' : '<span class="new">새 영상</span>') + '</span>'
+    + '</button>').join('');
+  document.querySelectorAll('.vcard').forEach(b => b.onclick = () => openVideo(+b.dataset.id));
+}
+
+async function openVideo(id){
+  const v = videos.find(x => x.id === id); if (!v) return;
+  let vid = null;
+  try { vid = await rpc('makeup_video_play', {p_id: id}); } catch (e) {}
+  if (!vid) { alert('이 영상은 볼 수 없어요. 선생님께 말씀해 주세요.'); return; }
+  if (cur && cur !== id) sendPct(true);
+  cur = id; loadBuckets(); $('ptitle').textContent = v.title; $('player').classList.add('show');
+  setPaused(true, '누르면 재생');
+  if (ytReady && yt) yt.cueVideoById(vid); else pendingId = vid;
+  window.scrollTo({top: 0, behavior: 'smooth'});
+  loadList();
+}
+
+// ---- 유튜브 플레이어(조작 버튼 끔 · 투명 덮개) ----
+window.onYouTubeIframeAPIReady = function(){
+  yt = new YT.Player('yt', {
+    host: 'https://www.youtube-nocookie.com',
+    playerVars: {controls: 0, disablekb: 1, fs: 0, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, cc_load_policy: 0, origin: location.origin},
+    events: {
+      onReady: () => { ytReady = true; if (pendingId) { yt.cueVideoById(pendingId); pendingId = null; } },
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.PLAYING) { setPaused(false); startTick(); }
+        else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED) { setPaused(true, '누르면 재생'); if (e.data === YT.PlayerState.PAUSED) sendPct(true); }
+        else if (e.data === YT.PlayerState.ENDED) { setPaused(true, '다 봤어요 · 누르면 처음부터'); sendPct(true); }
+      }
+    }
+  });
+};
+(function(){ const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s); })();
+
+function setPaused(p, msg){
+  $('cover').classList.toggle('paused', p);
+  if (msg) $('coverMsg').textContent = msg;
+  $('bPlay').textContent = p ? '▶' : '❚❚';
+}
+function toggle(){
+  if (!yt || !ytReady) return;
+  const st = yt.getPlayerState();
+  if (st === YT.PlayerState.PLAYING) yt.pauseVideo();
+  else { if (st === YT.PlayerState.ENDED) yt.seekTo(0, true); yt.playVideo(); }
+}
+// ---- 본 비율: 실제로 재생된 10초 구간만 센다(건너뛴 부분 제외), 이 기기에 모아 두고 큰 값만 서버로 ----
+let buckets = {}, sentPct = -1, lastSend = 0;
+function bKey(){ return 'mk_b_' + (user ? user.id : '') + '_' + cur; }
+function loadBuckets(){ try { buckets = JSON.parse(localStorage.getItem(bKey()) || '{}'); } catch (e) { buckets = {}; } sentPct = -1; }
+function pctNow(){ const d = yt && yt.getDuration ? yt.getDuration() : 0; if (!d) return 0; const n = Math.ceil(d / 10); return Math.min(100, Math.round(Object.keys(buckets).length / n * 100)); }
+async function sendPct(force){
+  if (!cur) return;
+  const p = pctNow();
+  if (p <= sentPct || (!force && Date.now() - lastSend < 15000)) return;
+  sentPct = p; lastSend = Date.now();
+  try { await rpc('makeup_video_progress', {p_id: cur, p_pct: p}); } catch (e) {}
+}
+function startTick(){
+  if (tick) return;
+  tick = setInterval(() => {
+    if (!yt || !ytReady || !yt.getDuration) return;
+    const d = yt.getDuration() || 0, t = yt.getCurrentTime() || 0;
+    if (!seeking) $('seek').value = d ? Math.round(t / d * 1000) : 0;
+    $('time').textContent = fmtT(t) + ' / ' + fmtT(d);
+    if (cur && yt.getPlayerState() === YT.PlayerState.PLAYING) {
+      const k = Math.floor(t / 10);
+      if (!buckets[k]) { buckets[k] = 1; try { localStorage.setItem(bKey(), JSON.stringify(buckets)); } catch (e) {} }
+      sendPct(false);
+    }
+  }, 500);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) sendPct(true); });
+window.addEventListener('pagehide', () => sendPct(true));
+let seeking = false;
+$('seek').addEventListener('input', () => { seeking = true; const d = yt && yt.getDuration ? yt.getDuration() : 0; $('time').textContent = fmtT($('seek').value / 1000 * d) + ' / ' + fmtT(d); });
+$('seek').addEventListener('change', () => { const d = yt.getDuration() || 0; yt.seekTo($('seek').value / 1000 * d, true); seeking = false; });
+$('cover').onclick = toggle;
+$('bPlay').onclick = toggle;
+$('bBack').onclick = () => { if (yt && ytReady) yt.seekTo(Math.max(0, yt.getCurrentTime() - 10), true); };
+$('bFwd').onclick = () => { if (yt && ytReady) yt.seekTo(yt.getCurrentTime() + 10, true); };
+document.querySelectorAll('.spd').forEach(b => b.onclick = () => {
+  if (!yt || !ytReady) return;
+  yt.setPlaybackRate(+b.dataset.r);
+  document.querySelectorAll('.spd').forEach(x => x.classList.toggle('on', x === b));
+});
+$('bFs').onclick = () => {
+  const w = $('stageWrap');
+  if (document.fullscreenElement) { document.exitFullscreen(); return; }
+  if (w.classList.contains('fake-fs')) { w.classList.remove('fake-fs'); return; }
+  if (w.requestFullscreen) w.requestFullscreen().catch(() => w.classList.add('fake-fs'));
+  else w.classList.add('fake-fs');   // 아이폰 등 — 화면 가득 채우기
+};
+$('pclose').onclick = () => { sendPct(true); if (yt && ytReady) yt.stopVideo(); $('player').classList.remove('show'); cur = null; loadList(); };
+
+// 이름 워터마크: 이름 + 학생번호 끝 4자리 + 날짜, 12초마다 자리 옮김
+(function(){
+  const d = new Date(), tail = String((user && (user.student_phone || user.phone)) || '').replace(/\D/g, '').slice(-4);
+  $('wm').textContent = (user ? user.name : '') + (tail ? ' ' + tail : '') + ' · ' + (d.getMonth()+1) + '.' + d.getDate();
+  const move = () => { $('wm').style.left = (5 + Math.random() * 60) + '%'; $('wm').style.top = (8 + Math.random() * 72) + '%'; };
+  move(); setInterval(move, 12000);
+})();
+
+loadList();
+</script>
+</body>
+</html>

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>META ENGLISH - 보강 영상 관리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap">
+<style>
+/* 보강 영상 관리(2026-11-30) — 영상 등록 · 볼 학생 체크 · 본 기록. 표 쓰기는 관리자 RLS(makeup_setup.sql) */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0D132B;--coral:#EE8B67;--muted:#5A6474}
+body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#F3F4F6;color:#111;min-height:100vh;word-break:keep-all}
+.header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:2px solid #111;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.logo{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:20px;letter-spacing:-.02em;color:#111;text-decoration:none}
+.logo::after{content:'.';color:var(--coral)}
+.btn{border:2px solid #111;background:#fff;color:#111;padding:8px 14px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:#111;color:#fff}
+.btn.dark{background:#111;color:#fff}
+.btn.dark:hover{background:#2a2a2a}
+.btn.small{padding:5px 10px;font-size:14px}
+.band{background:var(--navy);color:#fff}
+.band-in{max-width:1100px;margin:0 auto;padding:24px}
+.band h1{font-size:32px;font-weight:700}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 24px 80px;display:flex;flex-direction:column;gap:24px}
+.box{background:#fff;border:2px solid #111;padding:20px}
+.box.add{box-shadow:6px 6px 0 #111}
+.box h2{font-size:19px;font-weight:700;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700}
+input[type=text],select{height:44px;border:none;border-bottom:2px solid #111;padding:0 4px;font-size:16px;font-family:inherit;background:transparent;border-radius:0}
+input[type=text]:focus{outline:none;border-bottom-color:var(--coral)}
+.note{font-size:14px;color:var(--muted)}
+.note.ok{color:#1B7A4D}.note.err{color:#B23A1A}
+.vid{background:#fff;border:2px solid #111}
+.vid-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px}
+.vid-head .t{font-size:18px;font-weight:700;flex:1 1 220px}
+.vid-head .meta{font-family:'IBM Plex Mono','IBM Plex Sans KR',monospace;font-size:14px}
+.tag{font-size:13px;font-weight:700;border:2px solid #111;padding:1px 7px}
+.tag.off{border-style:dashed;color:#666}
+.pick{border-top:2px solid #111;background:#F7F7F7;padding:14px 16px;display:none;flex-direction:column;gap:12px}
+.pick.show{display:flex}
+.pick-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px}
+.m{display:flex;flex-direction:row;align-items:center;gap:8px;background:#fff;border:1px solid #111;padding:8px 10px;font-size:15px;font-weight:500;cursor:pointer}
+.m input{width:18px;height:18px;accent-color:#111}
+.m .seen{margin-left:auto;font-family:'IBM Plex Mono','IBM Plex Sans KR',monospace;font-size:12px;color:#1B7A4D;font-weight:700}
+.m.other{opacity:.55}
+.empty{border:2px dashed #9A9A9A;background:#fff;padding:30px;text-align:center;color:var(--muted)}
+@media(max-width:640px){.grid{grid-template-columns:1fr}.band h1{font-size:26px}.wrap{padding:16px 14px 60px}}
+</style>
+</head>
+<body>
+<div class="header">
+  <a class="logo" href="admin.html">META ENGLISH</a>
+  <div style="display:flex;gap:8px"><a class="btn small" href="makeup.html">학생 화면</a><a class="btn small" href="admin.html">← 관리자</a></div>
+</div>
+<section class="band"><div class="band-in"><h1>보강 영상</h1></div></section>
+
+<div class="wrap">
+  <div class="box add">
+    <h2>영상 등록</h2>
+    <div class="grid">
+      <label>제목<input type="text" id="aTitle" maxlength="200" placeholder="예: 단대1 12-03 보강 (파워업 8회 33-40)"></label>
+      <label>유튜브 링크<input type="text" id="aUrl" placeholder="https://youtu.be/…  (일부공개)"></label>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap">
+      <button class="btn dark" id="aSave" type="button">등록</button>
+      <span class="note" id="aNote">등록한 뒤 «볼 학생 고르기»에서 학생을 체크하세요. 체크한 학생에게만 보입니다.</span>
+    </div>
+  </div>
+
+  <div id="list"><div class="empty">불러오는 중…</div></div>
+</div>
+
+<script>
+const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
+const token = sessionStorage.getItem('qhub_token');
+const user = JSON.parse(sessionStorage.getItem('qhub_user') || 'null');
+if (!user || !token) location.replace('index.html');
+else if (user.role !== 'admin') location.replace('dashboard.html');
+const HDR = {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'};
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+async function api(path, opt){
+  const r = await fetch(SUPA_URL + path, Object.assign({headers: HDR}, opt || {}));
+  if (r.status === 401) { sessionStorage.clear(); location.replace('index.html'); throw new Error('401'); }
+  return r;
+}
+const $ = id => document.getElementById(id);
+function fmtD(t){ if(!t) return ''; const d = new Date(t); return (d.getMonth()+1) + '.' + String(d.getDate()).padStart(2,'0'); }
+function ytId(s){
+  s = String(s || '').trim();
+  const m = s.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_-]{11}$/.test(s) ? s : null;
+}
+function note(el, t, k){ el.textContent = t; el.className = 'note' + (k ? ' ' + k : ''); }
+
+let videos = [], classes = [], openId = null;
+
+async function loadAll(){
+  const [vr, cr] = await Promise.all([
+    api('/rest/v1/makeup_videos?select=id,title,youtube_id,active,created_at,makeup_video_access(member_id,last_viewed_at,view_count,watched_pct)&order=created_at.desc'),
+    api('/rest/v1/classes?select=id,name&order=name')
+  ]);
+  if (!vr.ok) { $('list').innerHTML = '<div class="empty">불러오지 못했어요(' + vr.status + ').</div>'; return; }
+  videos = await vr.json(); classes = cr.ok ? await cr.json() : [];
+  render();
+}
+
+function render(){
+  if (!videos.length) { $('list').innerHTML = '<div class="empty">아직 등록한 보강 영상이 없어요.</div>'; return; }
+  $('list').innerHTML = videos.map(v => {
+    const acc = v.makeup_video_access || [], seen = acc.filter(a => a.last_viewed_at).length, full = acc.filter(a => (a.watched_pct || 0) >= 90).length;
+    return '<div class="vid" data-id="' + v.id + '" style="margin-bottom:16px">'
+      + '<div class="vid-head"><span class="t">' + esc(v.title) + '</span>'
+      + '<span class="meta">' + fmtD(v.created_at) + ' · 지정 ' + acc.length + '명 · 연 학생 ' + seen + '명 · 끝까지(90%+) ' + full + '명</span>'
+      + (v.active ? '' : '<span class="tag off">숨김</span>')
+      + '<button class="btn small" data-act="pick" type="button">볼 학생 고르기</button>'
+      + '<button class="btn small" data-act="toggle" type="button">' + (v.active ? '숨기기' : '보이기') + '</button>'
+      + '<button class="btn small" data-act="del" type="button">삭제</button></div>'
+      + '<div class="pick' + (openId === v.id ? ' show' : '') + '" id="pick-' + v.id + '">'
+      + '<div class="pick-bar"><select class="cls"><option value="">반 고르기</option>' + classes.map(c => '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>').join('') + '</select>'
+      + '<button class="btn small" data-act="all" type="button">모두 체크</button><button class="btn small" data-act="none" type="button">모두 해제</button>'
+      + '<button class="btn small dark" data-act="save" type="button">저장</button><span class="note pnote"></span></div>'
+      + '<div class="mlist"><div class="note">반을 고르면 학생이 나옵니다. 지금 지정된 학생은 체크돼 있고, 옆에 «마지막 날짜 · 본 비율»(건너뛴 부분 제외)이 나와요.</div></div>'
+      + '</div></div>';
+  }).join('');
+  document.querySelectorAll('.vid').forEach(el => {
+    const id = +el.dataset.id, v = videos.find(x => x.id === id);
+    el.querySelector('[data-act=pick]').onclick = () => { openId = openId === id ? null : id; el.querySelector('.pick').classList.toggle('show', openId === id); };
+    el.querySelector('[data-act=toggle]').onclick = async () => {
+      const r = await api('/rest/v1/makeup_videos?id=eq.' + id, {method: 'PATCH', headers: Object.assign({}, HDR, {'Prefer': 'return=minimal'}), body: JSON.stringify({active: !v.active})});
+      if (r.ok) loadAll(); else alert('바꾸지 못했어요(' + r.status + ')');
+    };
+    el.querySelector('[data-act=del]').onclick = async () => {
+      if (!confirm('«' + v.title + '» 영상을 삭제할까요? 학생 지정·본 기록도 같이 지워지고 되돌릴 수 없습니다. (유튜브 영상 자체는 그대로)')) return;
+      const r = await api('/rest/v1/makeup_videos?id=eq.' + id, {method: 'DELETE', headers: Object.assign({}, HDR, {'Prefer': 'return=minimal'})});
+      if (r.ok) { if (openId === id) openId = null; loadAll(); } else alert('삭제하지 못했어요(' + r.status + ')');
+    };
+    el.querySelector('.cls').onchange = e => loadMembers(el, v, e.target.value);
+    el.querySelector('[data-act=all]').onclick = () => el.querySelectorAll('.mlist input').forEach(i => i.checked = true);
+    el.querySelector('[data-act=none]').onclick = () => el.querySelectorAll('.mlist input').forEach(i => i.checked = false);
+    el.querySelector('[data-act=save]').onclick = () => saveAccess(el, v);
+  });
+}
+
+async function loadMembers(el, v, classId){
+  const box = el.querySelector('.mlist');
+  if (!classId) { box.innerHTML = '<div class="note">반을 고르세요.</div>'; return; }
+  box.innerHTML = '<div class="note">불러오는 중…</div>';
+  const r = await api('/rest/v1/class_members?class_id=eq.' + encodeURIComponent(classId) + '&select=member_id,members(id,name,role)');
+  const rows = r.ok ? await r.json() : [];
+  const acc = {}; (v.makeup_video_access || []).forEach(a => acc[a.member_id] = a);
+  const ms = rows.map(x => x.members).filter(m => m && (m.role || 'user') === 'user').sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  if (!ms.length) { box.innerHTML = '<div class="note">이 반에 학생이 없어요.</div>'; return; }
+  box.innerHTML = ms.map(m => {
+    const a = acc[m.id];
+    return '<label class="m"><input type="checkbox" data-mid="' + esc(m.id) + '"' + (a ? ' checked' : '') + '>' + esc(m.name)
+      + (a && a.last_viewed_at ? '<span class="seen"' + ((a.watched_pct || 0) < 90 ? ' style="color:#B25E00"' : '') + '>' + fmtD(a.last_viewed_at) + ' · ' + (a.watched_pct || 0) + '%</span>' : (a ? '<span class="seen" style="color:#888">안 봄</span>' : '')) + '</label>';
+  }).join('');
+}
+
+async function saveAccess(el, v){
+  const pn = el.querySelector('.pnote');
+  const boxes = [...el.querySelectorAll('.mlist input[data-mid]')];
+  if (!boxes.length) { note(pn, '반을 먼저 고르세요.', 'err'); return; }
+  const had = new Set((v.makeup_video_access || []).map(a => a.member_id));
+  const add = boxes.filter(b => b.checked && !had.has(b.dataset.mid)).map(b => b.dataset.mid);
+  const del = boxes.filter(b => !b.checked && had.has(b.dataset.mid)).map(b => b.dataset.mid);   // 이 반 화면에 보이는 학생만 해제(다른 반 지정은 그대로)
+  note(pn, '저장 중…');
+  try {
+    if (add.length) {
+      const r = await api('/rest/v1/makeup_video_access', {method: 'POST', headers: Object.assign({}, HDR, {'Prefer': 'resolution=ignore-duplicates,return=minimal'}), body: JSON.stringify(add.map(mid => ({video_id: v.id, member_id: mid})))});
+      if (!r.ok) throw new Error('add ' + r.status);
+    }
+    if (del.length) {
+      const r = await api('/rest/v1/makeup_video_access?video_id=eq.' + v.id + '&member_id=in.(' + del.map(encodeURIComponent).join(',') + ')', {method: 'DELETE', headers: Object.assign({}, HDR, {'Prefer': 'return=minimal'})});
+      if (!r.ok) throw new Error('del ' + r.status);
+    }
+    openId = v.id;
+    const cls = el.querySelector('.cls').value;
+    await loadAll();
+    const nel = document.querySelector('.vid[data-id="' + v.id + '"]');
+    if (nel && cls) { nel.querySelector('.cls').value = cls; await loadMembers(nel, videos.find(x => x.id === v.id), cls); }
+    if (nel) note(nel.querySelector('.pnote'), '저장했어요 (추가 ' + add.length + ' · 해제 ' + del.length + ')', 'ok');
+  } catch (e) { note(pn, '저장하지 못했어요. 다시 해 주세요.', 'err'); }
+}
+
+$('aSave').onclick = async () => {
+  const title = $('aTitle').value.trim(), id = ytId($('aUrl').value), n = $('aNote');
+  if (!title) { note(n, '제목을 적어 주세요.', 'err'); return; }
+  if (!id) { note(n, '유튜브 링크를 알아보지 못했어요. youtu.be/… 또는 youtube.com/watch?v=… 주소를 붙여 넣어 주세요.', 'err'); return; }
+  const r = await api('/rest/v1/makeup_videos', {method: 'POST', headers: Object.assign({}, HDR, {'Prefer': 'return=representation'}), body: JSON.stringify({title, youtube_id: id})});
+  if (!r.ok) { note(n, '등록하지 못했어요(' + r.status + ').', 'err'); return; }
+  const row = (await r.json())[0];
+  $('aTitle').value = ''; $('aUrl').value = '';
+  note(n, '등록했어요. 아래에서 볼 학생을 체크하세요.', 'ok');
+  openId = row ? row.id : null;
+  loadAll();
+};
+
+loadAll();
+</script>
+</body>
+</html>
