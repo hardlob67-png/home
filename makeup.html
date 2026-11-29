@@ -41,6 +41,9 @@ a{color:#111}
 .cover .big{width:84px;height:84px;background:#fff;border:2px solid #111;box-shadow:5px 5px 0 var(--coral);display:none;align-items:center;justify-content:center}
 .cover.paused .big{display:flex}
 .cover .msg{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;font-size:15px;display:none}
+/* 재생 시작 때 오른쪽 아래 «YouTube» 글씨 가림판(6초) — 11-30 사용자 */
+.ytpatch{position:absolute;right:0;bottom:0;width:17%;height:15%;background:#000;z-index:2;opacity:0;transition:opacity .5s;pointer-events:none}
+.ytpatch.on{opacity:1}
 /* 이름 워터마크 — 화면 녹화·유출 억제(누가 봤는지 남음) */
 .wm{position:absolute;z-index:3;pointer-events:none;color:rgba(255,255,255,.16);font-size:clamp(11px,1.8vw,17px);font-weight:700;text-shadow:0 0 2px rgba(0,0,0,.2);white-space:nowrap;transition:opacity .8s}
 .cover.paused .msg{display:block}
@@ -69,6 +72,7 @@ a{color:#111}
     <div class="stage-wrap" id="stageWrap">
       <div class="stage">
         <div id="yt"></div>
+        <div class="ytpatch" id="ytpatch"></div>
         <div class="cover paused" id="cover">
           <div class="big"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="#111"></path></svg></div>
           <div class="msg" id="coverMsg">누르면 재생</div>
@@ -149,11 +153,12 @@ async function openVideo(id){
 window.onYouTubeIframeAPIReady = function(){
   yt = new YT.Player('yt', {
     host: 'https://www.youtube-nocookie.com',
-    playerVars: {controls: 0, disablekb: 1, fs: 0, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, cc_load_policy: 0, origin: location.origin},
+    playerVars: {controls: 0, disablekb: 1, fs: 0, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, cc_load_policy: 0, cc_lang_pref: 'zz', origin: location.origin},
     events: {
-      onReady: () => { ytReady = true; if (pendingId) { yt.cueVideoById(pendingId); pendingId = null; } },
+      onReady: () => { ytReady = true; noCaptions(); if (pendingId) { yt.cueVideoById(pendingId); pendingId = null; } },
+      onApiChange: () => noCaptions(),
       onStateChange: e => {
-        if (e.data === YT.PlayerState.PLAYING) { setPaused(false); startTick(); }
+        if (e.data === YT.PlayerState.PLAYING) { setPaused(false); startTick(); noCaptions(); coverLogo(); }
         else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED) { setPaused(true, '누르면 재생'); if (e.data === YT.PlayerState.PAUSED) sendPct(true); }
         else if (e.data === YT.PlayerState.ENDED) { setPaused(true, '다 봤어요 · 누르면 처음부터'); sendPct(true); }
       }
@@ -162,6 +167,19 @@ window.onYouTubeIframeAPIReady = function(){
 };
 (function(){ const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s); })();
 
+// 자막 끄기(영상 기본 자막·학생 기기 설정 무시) — 11-30 사용자
+function noCaptions(){
+  if (!yt) return;
+  try { yt.setOption('captions', 'track', {}); } catch (e) {}
+  try { yt.unloadModule('captions'); } catch (e) {}
+  try { yt.unloadModule('cc'); } catch (e) {}
+}
+// 재생 시작마다 오른쪽 아래 «YouTube» 글씨를 6초 가림
+let logoTimer = null;
+function coverLogo(){
+  const p = $('ytpatch'); p.classList.add('on');
+  clearTimeout(logoTimer); logoTimer = setTimeout(() => p.classList.remove('on'), 6000);
+}
 function setPaused(p, msg){
   $('cover').classList.toggle('paused', p);
   if (msg) $('coverMsg').textContent = msg;
