@@ -61,6 +61,8 @@ td.name{text-align:left;position:sticky;left:0;background:#fff;z-index:1;font-we
 th.name{position:sticky;left:0;z-index:3;text-align:left}
 td.name a{color:#111}
 td.memo{text-align:left;white-space:normal;min-width:200px;max-width:340px;font-size:13px;color:#333}
+td[data-rid]{cursor:pointer}
+td[data-rid]:hover{outline:2px solid #111;outline-offset:-2px}
 .sc{font-family:'IBM Plex Mono',monospace;font-weight:700}
 .g90{background:#DDE8FF}.g80{background:#EEF3FF}.g70{background:#FFF7E0}.g60{background:#FFE9DC}.g0{background:#FFD6D0;color:var(--red)}
 .cur{outline:2px solid var(--coral);outline-offset:-2px}
@@ -216,7 +218,9 @@ async function fetchFresh(id){
   if (!r.ok) throw new Error(r.status + ' ' + await r.text());
   const d = await r.json(); cache[id] = d; return d;
 }
-const isStale = d => !d || (Date.now() - new Date(d.fetched_at).getTime()) > STALE_MS;
+const isStale = d => !d || (Date.now() - new Date(d.fetched_at).getTime()) > STALE_MS || !d.students.some(s => s.rids);   // 입력 화면 번호(rids) 없는 옛 저장본도 새로
+// 칸을 누르면 그 학생 분반·회차의 오다비 «성적 입력» 화면(11-30)
+function ridAttr(s, seq){ const rid = s.rids && s.rids[seq]; return rid ? ' data-rid="' + rid + '" title="누르면 오다비 성적 입력 화면(' + esc(s.group || '') + ' ' + seq + '회)"' : ''; }
 async function refreshInBackground(id){
   if (refreshing.has(id)) return;
   refreshing.add(id); if (curClass === id) render();
@@ -304,10 +308,10 @@ function render(){
     + textItems.map(n => '<th class="nosort">' + esc(n) + '</th>').join('') + '</tr>';
   const body = rows.map(r => '<tr><td class="name"><a href="' + esc(r.s.url) + '" target="_blank" rel="noopener" title="오다비 성적표 열기">' + esc(r.s.name) + '</a></td>'
     + (groups.length ? '<td>' + esc(r.s.group || '') + '</td>' : '')
-    + r.sc.map((v, i) => '<td class="sc ' + band(v) + (seqs[i] === st.seq ? ' cur' : '') + '">' + (v == null ? '<span class="miss">–</span>' : f1(v)) + '</td>').join('')
-    + '<td class="sc">' + f1(r.avg) + '</td><td class="sc ' + band(r.cur) + '">' + (r.cur == null ? '<span class="miss">–</span>' : f1(r.cur)) + '</td>'
-    + listItems.map(n => { const v = (r.s.rows[st.seq] || {})[n]; return '<td>' + (v === '통과' ? '<span class="ok">✓</span>' : v === '불통과' ? '<span class="no">✗</span>' : '<span class="miss">–</span>') + '</td>'; }).join('')
-    + textItems.map(n => '<td class="memo">' + esc((r.s.rows[st.seq] || {})[n] || '') + '</td>').join('') + '</tr>').join('');
+    + r.sc.map((v, i) => '<td class="sc ' + band(v) + (seqs[i] === st.seq ? ' cur' : '') + '"' + ridAttr(r.s, seqs[i]) + '>' + (v == null ? '<span class="miss">–</span>' : f1(v)) + '</td>').join('')
+    + '<td class="sc">' + f1(r.avg) + '</td><td class="sc ' + band(r.cur) + '"' + ridAttr(r.s, st.seq) + '>' + (r.cur == null ? '<span class="miss">–</span>' : f1(r.cur)) + '</td>'
+    + listItems.map(n => { const v = (r.s.rows[st.seq] || {})[n]; return '<td' + ridAttr(r.s, st.seq) + '>' + (v === '통과' ? '<span class="ok">✓</span>' : v === '불통과' ? '<span class="no">✗</span>' : '<span class="miss">–</span>') + '</td>'; }).join('')
+    + textItems.map(n => '<td class="memo"' + ridAttr(r.s, st.seq) + '>' + esc((r.s.rows[st.seq] || {})[n] || '') + '</td>').join('') + '</tr>').join('');
 
   const notLinked = data.students.filter(s => !s.linked).map(s => s.name);
   const errs = data.students.filter(s => s.error).map(s => s.name);
@@ -319,6 +323,7 @@ function render(){
     + (scoreItems.length > 1 ? '<label>점수 항목 <select id="fItem">' + scoreItems.map(n => '<option' + (n === st.scoreItem ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' : '')
     + '<label>이름 <input type="search" id="fQ" value="' + esc(st.q) + '" placeholder="검색" style="width:120px"></label>'
     + '<button class="btn" id="bCsv" type="button">CSV 받기</button><button class="btn" id="bReload" type="button">새로 불러오기</button>'
+    + '<span class="note">점수·✓✗ 칸을 누르면 오다비 성적 입력 화면 → 고친 뒤 «새로 불러오기»</span>'
     + '<span class="note">오다비 기준 ' + new Date(data.fetched_at).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) + ' · ' + esc(data.class.name) + ' · 학생 ' + data.students.length + '명'
     + (refreshing.has(curClass) ? ' · <b>최신으로 바꾸는 중…</b>' : '') + '</span></div>'
     + '<div class="att"><h2><span>챙길 학생 · ' + st.seq + '회 ' + fmtDate(sessDate) + (st.group ? ' · ' + esc(st.group) : '') + '</span><span class="note">이름을 누르면 오다비 성적표</span></h2>' + attHtml(attention(data, st.seq, st.group, st.scoreItem)) + '</div>'
@@ -340,6 +345,7 @@ function render(){
   $('bReload').onclick = () => openClass(curClass, true);
   $('bCsv').onclick = () => csv(seqs, listItems, textItems, groups.length > 0);
   document.querySelectorAll('.col[data-seq], th[data-seq]').forEach(el => el.onclick = () => { st.seq = +el.dataset.seq; render(); });
+  document.querySelectorAll('td[data-rid]').forEach(td => td.onclick = () => window.open('https://www.odabi.net/class/' + data.class.odabi_class_id + '/report/' + td.dataset.rid + '/enter', '_blank', 'noopener'));
   document.querySelectorAll('th[data-sort]').forEach(el => el.onclick = () => { const k = el.dataset.sort; if (st.sort === k) st.dir *= -1; else { st.sort = k; st.dir = (k === 'name' || k === 'group') ? 1 : -1; } render(); });
 }
 

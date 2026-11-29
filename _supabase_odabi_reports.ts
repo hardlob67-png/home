@@ -63,14 +63,16 @@ Deno.serve(async (req) => {
           if (!r.ok) { out.push({ member_id: m.id, name: m.name, linked: true, url, error: r.status }); continue; }
           const d = (await r.json()).data || {};
           const rows: Record<string, Record<string, string>> = {};
+          const rids: Record<string, number> = {};   // 회차 → 오다비 성적 입력 화면 번호(분반마다 다름, 11-30)
           for (const a of d.announcements || []) if (!sessions.has(a.seq) || (!sessions.get(a.seq) && a.date)) sessions.set(a.seq, a.date || null);
           for (const x of d.reports || []) {
             if (!sessions.has(x.seq) || (!sessions.get(x.seq) && x.date)) sessions.set(x.seq, x.date || null);
             const t = x.type === "MANUAL_INPUT_SCORE" ? "SCORE" : x.type === "MANUAL_INPUT_TEXT" ? "TEXT" : "LIST";
             if (!items.has(x.curriculumName)) items.set(x.curriculumName, t);
             (rows[x.seq] = rows[x.seq] || {})[x.curriculumName] = x.testResult ?? "";
+            if (x.reportId) rids[x.seq] = x.reportId;
           }
-          out.push({ member_id: m.id, name: m.name, linked: true, url, group: d.classGroupName || null, rows });
+          out.push({ member_id: m.id, name: m.name, linked: true, url, group: d.classGroupName || null, rows, rids });
         } catch (_) {
           out.push({ member_id: m.id, name: m.name, linked: true, url, error: "fetch" });
         }
