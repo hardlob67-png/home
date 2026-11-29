@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>META ENGLISH - 대시보드</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -216,11 +218,60 @@ body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic 
 .lb-top .lb-streak{background:linear-gradient(135deg,var(--gold),var(--fire));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .lb-date{font-size:11px;color:var(--muted);flex-shrink:0}
 
+/* ===== B안 테마(2026-11-30 사용자 «B안으로») — 네모·굵은 선·설명 최소. 위 규칙을 덮어쓴다(기능 코드는 그대로) ===== */
+:root{--navy:#0D132B;--indigo:#0D132B;--bg:#F3F4F6;--surface:#F3F4F6;--card:#FFFFFF;--border:#CFCFCF;--accent:#111111;--accent2:#111111;--text:#111111;--muted:#5A6474;--radius:0px;--coral:#EE8B67}
+body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;letter-spacing:0}
+.header{background:#fff;backdrop-filter:none;border-bottom:2px solid #111}
+.header-logo{font-family:'IBM Plex Mono',monospace;font-weight:700;letter-spacing:-.02em;color:#111}
+.header-logo::after{content:'.';color:var(--coral)}
+.user-badge{color:#111}
+.btn-sm,.btn-admin{border-radius:0;border:2px solid #111;background:#fff;color:#111}
+.btn-sm:hover,.btn-admin:hover{background:#111;color:#fff;border-color:#111}
+.hero-band{background:var(--navy);color:#fff;padding:30px 32px 32px;margin:0 0 28px}
+.hero-band .hero-greeting{font-family:'IBM Plex Mono',monospace;font-size:15px;letter-spacing:.04em;color:#C9CFE3;text-transform:none;margin-bottom:10px}
+.hero-band .hero-title{color:#fff;font-size:34px;font-weight:700;letter-spacing:-.01em;margin:0}
+.hero-title span{color:var(--coral)}
+.landing-menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:22px;padding:0 6px 6px 0;justify-content:stretch}
+.menu-card{width:auto;min-height:150px;padding:24px;text-align:left;border:2px solid #111;border-radius:0;background:#fff;box-shadow:6px 6px 0 #111;display:flex;flex-direction:column;justify-content:space-between;gap:20px;font-family:inherit;color:#111;transition:transform .08s,box-shadow .08s}
+.menu-card:hover{transform:translate(2px,2px);border-color:#111;box-shadow:4px 4px 0 #111}
+.menu-card:active{transform:translate(6px,6px);box-shadow:0 0 0 #111}
+.mc-row{display:flex;justify-content:space-between;align-items:baseline}
+.menu-card .mc-title{font-size:28px;font-weight:700;margin:0}
+.mc-arr{font-size:22px}
+.section-title::after{height:2px;background:#111}
+.stat-card,.badge-card,.quiz-card,.grade-session-card,.lb-row{border-radius:0;border:2px solid #111}
+.stat-num,.lb-rank,.lb-streak{font-family:'IBM Plex Mono',monospace}
+.quiz-card::before{display:none}
+.quiz-card:hover{transform:translate(2px,2px);box-shadow:4px 4px 0 #111;border-color:#111}
+.quiz-tag,.badge-card .b-count,.grade-session-card .gs-chip{border-radius:0}
+.tag-new{background:#111;color:#fff}
+.tag-hot{background:var(--coral);color:#111}
+.quiz-arrow{color:#111}
+.badge-card.earned{border-color:#111}
+.badge-card.earned::before{background:var(--coral)}
+.back-btn{border-radius:0;border:2px solid #111;background:#fff;color:#111}
+.back-btn:hover{background:#111;color:#fff}
+.lb-top{background:#fff;border-color:#111}
+.lb-top .lb-streak{background:none;-webkit-text-fill-color:#111;color:#111}
+.chat-fab{border-radius:0;background:var(--navy);box-shadow:4px 4px 0 var(--coral)}
+.chat-panel,.notice-popup,.badge-toast,.chat-msg,.chat-input-row input,.chat-input-row button,.notice-pop-btn,.btn-close-quiz{border-radius:0}
+.chat-msg.parent{background:var(--navy)}
+.chat-input-row button{background:#111}
+#pw-modal form,#rep-modal > div{border-radius:0 !important;border:2px solid #111}
+#pw-modal input{border-radius:0 !important;border:none !important;border-bottom:2px solid #111 !important}
+#pw-modal button[type=submit]{border-radius:0 !important}
+#rep-modal a{border-radius:0 !important;border:2px solid #111 !important}
+@media(max-width:640px){
+  .main{padding:20px 16px}
+  .hero-band{padding:22px 20px}.hero-band .hero-title{font-size:25px}
+  .landing-menu{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .menu-card{min-height:112px;padding:16px;box-shadow:4px 4px 0 #111}
+  .menu-card .mc-title{font-size:21px}.mc-svg{width:30px;height:30px}
+  .header{padding:0 14px}.user-badge{display:none}
+}
 </style>
 </head>
 <body>
-<div class="orb orb1"></div>
-
 <header class="header">
   <div class="header-logo">META ENGLISH</div>
   <div class="header-right">
@@ -265,27 +316,23 @@ body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic 
 <main class="main">
   <!-- Landing Menu -->
   <div class="view active" id="view-landing">
-    <div class="hero">
-      <div class="hero-greeting">오늘도 열심히 💪</div>
-      <h1 class="hero-title">안녕, <span id="hero-name">학생</span>!</h1>
-      <p class="hero-sub">무엇을 할까요?</p>
+    <div class="hero hero-band">
+      <div class="hero-greeting" id="hero-date"></div>
+      <h1 class="hero-title"><span id="hero-name">학생</span> 님,<br>오늘도 해 볼까요?</h1>
     </div>
     <div class="landing-menu">
-      <div class="menu-card" onclick="openOdabiReport()">
-        <div class="mc-icon">📊</div>
-        <div class="mc-title">성적표 보기</div>
-        <div class="mc-desc">오다비 성적표로 연결돼요</div>
-      </div>
-      <div class="menu-card" onclick="showView('quiz')">
-        <div class="mc-icon">🧠</div>
-        <div class="mc-title">학습 퀴즈</div>
-        <div class="mc-desc">퀴즈와 단어장으로 뱃지를 모아요</div>
-      </div>
-      <div class="menu-card" onclick="location.href='qna.html?v='+Date.now()">
-        <div class="mc-icon">💬</div>
-        <div class="mc-title">질의응답</div>
-        <div class="mc-desc">모르는 영어 문제를 물어봐요</div>
-      </div>
+      <button type="button" class="menu-card" onclick="openOdabiReport()">
+        <svg class="mc-svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"></path></svg>
+        <span class="mc-row"><span class="mc-title">성적표</span><span class="mc-arr">→</span></span>
+      </button>
+      <button type="button" class="menu-card" onclick="showView('quiz')">
+        <svg class="mc-svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 4h16v16H4z"></path><path d="M8 9h8M8 13h8M8 17h4"></path></svg>
+        <span class="mc-row"><span class="mc-title">퀴즈</span><span class="mc-arr">→</span></span>
+      </button>
+      <button type="button" class="menu-card" onclick="location.href='qna.html?v='+Date.now()">
+        <svg class="mc-svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 4h16v12H9l-5 4z"></path><path d="M10 8.5a2 2 0 1 1 2.5 2c-.4.2-.5.5-.5 1"></path><path d="M12 14h.01"></path></svg>
+        <span class="mc-row"><span class="mc-title">질의응답</span><span class="mc-arr">→</span></span>
+      </button>
     </div>
   </div>
 
@@ -357,6 +404,7 @@ document.getElementById('username').textContent = user.name;
 if(user.role==='admin') document.getElementById('admin-btn').style.display='';
 if((user.role||'user')==='user') document.getElementById('pw-btn').style.display='';
 document.getElementById('hero-name').textContent = user.name;
+(function(){ const d = new Date(), wd = ['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()]; const el = document.getElementById('hero-date'); if(el) el.textContent = (d.getMonth()+1) + '.' + String(d.getDate()).padStart(2,'0') + ' ' + wd; })();
 
 // ---- 성적표 = 오다비 성적표(2026-11-30) ----
 async function openOdabiReport(){

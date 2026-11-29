@@ -4,86 +4,56 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>META ENGLISH</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap">
 <style>
+/* B안(2026-11-30 사용자 «B안으로»): 네모·굵은 선·설명 최소 — 글꼴 IBM Plex(OFL) */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{
-  --navy:#0D132B;--indigo:#6776D3;
-  --bg:#0D132B;--surface:#F2F4F7;--card:#FFFFFF;--border:#DDE2EC;
-  --accent:#6776D3;--text:#191F28;--muted:#5A6474;--radius:8px;
-}
-body{word-break:keep-all;letter-spacing:-0.02em;-webkit-font-smoothing:antialiased;
-  font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
-  background:var(--bg);color:var(--text);
-  min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px 0;
-  overflow:auto;position:relative;
-}
-.orb{position:fixed;border-radius:50%;filter:blur(90px);pointer-events:none;z-index:0}
-.orb1{width:520px;height:520px;background:radial-gradient(circle,rgba(103,118,211,.14) 0%,transparent 70%);top:-120px;left:-120px}
-.orb2{width:420px;height:420px;background:radial-gradient(circle,rgba(103,118,211,.10) 0%,transparent 70%);bottom:-60px;right:-60px}
-.container{position:relative;z-index:1;width:100%;max-width:420px;padding:20px;
-  animation:rise .7s cubic-bezier(.16,1,.3,1) both}
-@keyframes rise{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.container{animation:none}}
-.logo{text-align:center;margin-bottom:40px}
-.logo-title{font-size:42px;font-weight:800;letter-spacing:-0.03em;line-height:1.1;color:#fff}
-.logo-title .hl{color:var(--indigo)}
-.logo-sub{font-size:12px;color:rgba(168,177,201,.9);letter-spacing:3px;text-transform:uppercase;margin-top:10px;font-weight:600}
-.card{background:var(--card);border-radius:12px;padding:36px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
-.card-title{font-size:19px;font-weight:800;margin-bottom:6px;letter-spacing:-0.02em}
-.card-sub{font-size:13.5px;color:var(--muted);margin-bottom:28px;line-height:1.6}
-.form{display:flex;flex-direction:column;gap:16px}
-.field{display:flex;flex-direction:column;gap:8px}
-label{font-size:13px;color:var(--muted);font-weight:600;letter-spacing:0}
-input{
-  background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
-  padding:14px 16px;color:var(--text);font-family:inherit;letter-spacing:-0.02em;
-  font-size:15px;outline:none;transition:border-color .2s,background .2s;
-}
-input:focus{border-color:var(--accent);background:#fff}
-input::placeholder{color:#9AA1B0}
-.btn{
-  padding:15px;border:none;border-radius:var(--radius);
-  background:var(--navy);
-  color:#fff;font-family:inherit;letter-spacing:-0.01em;
-  font-size:15px;font-weight:700;cursor:pointer;margin-top:8px;
-  transition:background .18s ease,transform .06s ease;
-}
-.btn:hover{background:#1B2340}
-.btn:active{transform:scale(.97)}
+:root{--ink:#0D132B;--black:#111111;--accent:#EE8B67;--muted:#5A6474}
+body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#fff;color:var(--black);min-height:100vh;display:flex;flex-wrap:wrap;word-break:keep-all;-webkit-font-smoothing:antialiased}
+.side{flex:1 1 520px;min-width:0;background:var(--ink);color:#fff;padding:56px;display:flex;flex-direction:column;justify-content:space-between;gap:36px}
+.side .tag{font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:500;letter-spacing:.08em}
+.side .word{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:clamp(52px,9vw,104px);line-height:.95;letter-spacing:-.04em}
+.side .word span{color:var(--accent)}
+.side .line{border-top:2px solid #fff;padding-top:16px;font-size:20px;font-weight:500}
+.main{flex:1 1 420px;min-width:0;display:flex;align-items:center;justify-content:center;padding:56px 28px}
+.form{width:100%;max-width:380px;display:flex;flex-direction:column;gap:30px}
+.form h1{font-size:36px;font-weight:700;border-bottom:2px solid var(--black);padding-bottom:12px}
+.field{display:flex;flex-direction:column;gap:6px}
+label{font-family:'IBM Plex Mono','IBM Plex Sans KR',monospace;font-size:13px;font-weight:700;letter-spacing:.06em}
+input{height:52px;border:none;border-bottom:2px solid var(--black);border-radius:0;padding:0 2px;font-size:18px;font-family:inherit;background:transparent;color:var(--black);outline:none}
+input:focus{border-bottom-color:var(--accent)}
+input::placeholder{color:#9A9A9A;font-size:15px}
+.btn{height:60px;border:none;border-radius:0;background:var(--black);color:#fff;font-size:18px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:0 22px;box-shadow:5px 5px 0 var(--accent);transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(2px,2px);box-shadow:3px 3px 0 var(--accent)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-.msg{text-align:center;font-size:13px;padding:10px;border-radius:var(--radius);display:none}
-.msg.error{background:rgba(229,72,77,.08);color:#D13438;display:block}
-.hint{text-align:center;font-size:12.5px;color:rgba(168,177,201,.65);margin-top:20px;line-height:1.6}
+.btn .arr{font-family:'IBM Plex Mono',monospace;color:var(--accent)}
+.msg{font-size:14px;padding:10px 12px;display:none}
+.msg.error{display:block;background:#FDF0EC;color:#B23A1A;border-left:0;border:2px solid #B23A1A}
+@media (max-width:640px){body{align-content:flex-start}.side{flex-basis:100%;justify-content:flex-start;padding:22px 24px;gap:10px}.main{align-items:flex-start}.side .tag{font-size:12px}.side .word{font-size:44px}.side .line{display:none}.main{padding:28px 24px 40px}.form{gap:24px}.form h1{font-size:28px}}
 </style>
 </head>
 <body>
-<div class="orb orb1"></div>
-<div class="orb orb2"></div>
-<div class="container">
-  <div class="logo">
-    <div class="logo-title">META ENGLISH<span class="hl">.</span></div>
-    <div class="logo-sub">Members Only</div>
-  </div>
-  <div class="card">
-    <div class="card-title">로그인</div>
-    <div class="card-sub">등록된 이름과 비밀번호를 입력해주세요.<br>미등록 시 선생님께 문의하세요.</div>
-    <div class="form">
-      <div class="field">
-        <label>이름</label>
-        <input type="text" id="name" placeholder="홍길동" autocomplete="off">
-      </div>
-      <div class="field">
-        <label>비밀번호</label>
-        <input type="password" id="phone" placeholder="핸드폰 번호 또는 비밀번호"
-               onkeydown="if(event.key==='Enter')doLogin()">
-      </div>
-      <div class="msg" id="msg"></div>
-      <button class="btn" id="login-btn" onclick="doLogin()">입장하기</button>
+<section class="side">
+  <div class="tag">MEMBERS ONLY</div>
+  <div class="word">META<br>ENGLISH<span>.</span></div>
+  <div class="line">오늘 공부한 건, 오늘 확인.</div>
+</section>
+<main class="main">
+  <div class="form">
+    <h1>로그인</h1>
+    <div class="field">
+      <label for="name">이름</label>
+      <input type="text" id="name" autocomplete="off">
     </div>
+    <div class="field">
+      <label for="phone">비밀번호</label>
+      <input type="password" id="phone" placeholder="보호자 번호 또는 내 비밀번호" onkeydown="if(event.key==='Enter')doLogin()">
+    </div>
+    <div class="msg" id="msg"></div>
+    <button class="btn" id="login-btn" onclick="doLogin()">입장하기<span class="arr">→</span></button>
   </div>
-  <div class="hint">문제가 있으면 관리자에게 문의해주세요</div>
-</div>
+</main>
 
 <script>
 const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
@@ -109,17 +79,17 @@ async function doLogin(){
     });
     if(res.status === 401){
       showMsg('등록된 정보와 일치하지 않아요. 선생님께 문의해주세요.');
-      btn.disabled=false; btn.textContent='입장하기'; return;
+      btn.disabled=false; btn.innerHTML='입장하기<span class="arr">→</span>'; return;
     }
     if(!res.ok){
       showMsg('서버 오류가 발생했어요. 잠시 후 다시 시도해주세요.');
-      btn.disabled=false; btn.textContent='입장하기'; return;
+      btn.disabled=false; btn.innerHTML='입장하기<span class="arr">→</span>'; return;
     }
     const {token, user} = await res.json();
     sessionStorage.setItem('qhub_token', token);
     sessionStorage.setItem('qhub_user', JSON.stringify(user));
     location.href = user.role==='admin' ? 'admin.html' : 'dashboard.html';
-  } catch(e){ showMsg('서버 연결 오류가 발생했어요. 잠시 후 다시 시도해주세요.'); btn.disabled=false; btn.textContent='입장하기' }
+  } catch(e){ showMsg('서버 연결 오류가 발생했어요. 잠시 후 다시 시도해주세요.'); btn.disabled=false; btn.innerHTML='입장하기<span class="arr">→</span>' }
 }
 </script>
 </body>
