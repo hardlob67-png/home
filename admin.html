@@ -560,6 +560,10 @@ input::placeholder,textarea::placeholder{color:var(--muted)}
       <label style="font-size:14px;color:var(--muted);display:block;margin-bottom:4px">학생번호</label>
       <input type="tel" id="edit-member-sphone" maxlength="11" oninput="this.value=this.value.replace(/[^0-9]/g,'')" style="width:100%">
     </div>
+    <div style="margin-bottom:18px;padding:12px;border:1px solid var(--border);border-radius:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <span id="edit-member-pwstate" style="font-size:14px;flex:1"></span>
+      <button class="btn-sm" id="edit-member-pwreset" onclick="resetMemberPw()">비밀번호 초기화</button>
+    </div>
     <div style="display:flex;gap:10px;justify-content:flex-end">
       <button class="btn-sm" onclick="closeEditMember()">취소</button>
       <button class="btn-add" onclick="saveEditMember()">저장</button>
@@ -842,7 +846,21 @@ function openEditMember(id){
   document.getElementById('edit-member-name').value=m.name||'';
   document.getElementById('edit-member-phone').value=m.phone||'';
   document.getElementById('edit-member-sphone').value=m.student_phone||'';
+  // 학생 본인 비밀번호(2026-11-30): 정했으면 «본인 비밀번호 사용 중», 초기화하면 다시 보호자번호·수험번호로 로그인
+  const own = !!m.pw_hash;
+  document.getElementById('edit-member-pwstate').textContent = own ? '본인 비밀번호 사용 중' + (m.pw_changed_at ? ' (' + String(m.pw_changed_at).slice(0,10) + ' 설정)' : '') : '로그인: 보호자번호 또는 수험번호';
+  document.getElementById('edit-member-pwreset').style.display = own ? '' : 'none';
   document.getElementById('edit-member-modal').style.display='flex';
+}
+async function resetMemberPw(){
+  const id=document.getElementById('edit-member-id').value;
+  if(!confirm('이 학생의 비밀번호를 초기화할까요? 다시 보호자번호·수험번호로 로그인하게 됩니다.')) return;
+  try{
+    const r=await fetch(`${SUPA_URL}/rest/v1/rpc/admin_reset_password`,{method:'POST',headers:HDR,body:JSON.stringify({p_member:id})});
+    const res=r.ok?await r.json():'error';
+    if(res==='ok'){showToast('비밀번호 초기화 완료 ✓','ok');closeEditMember();loadMembers()}
+    else{showToast('초기화 실패','err')}
+  }catch(e){showToast('서버 오류','err')}
 }
 function closeEditMember(){
   document.getElementById('edit-member-modal').style.display='none';

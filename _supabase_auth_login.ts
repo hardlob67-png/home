@@ -44,12 +44,11 @@ Deno.serve(async (req) => {
       if (error) return json({ error: "db_error" }, 500);
       user = data;
     } else {
-      // 일반 로그인: name + phone
+      // 일반 로그인 — 2026-11-30 학생 본인 비밀번호: DB 함수 member_login(pw_setup.sql)이 판정.
+      // 본인 비밀번호(pw_hash)를 정한 학생은 그 비밀번호로만, 안 정한 학생은 보호자번호·수험번호(2026-08-26 판과 같음).
+      // 클라이언트는 입력값을 phone 필드로 보냄(하이픈 제거).
       if (!name) return json({ error: "name required" }, 400);
-      const { data, error } = await sb.from("members")
-        .select("id, name, phone, student_phone, role")
-        .eq("name", name).eq("phone", phone)
-        .limit(1);
+      const { data, error } = await sb.rpc("member_login", { p_name: name, p_raw: String(phone) });
       if (error) return json({ error: "db_error" }, 500);
       user = data?.[0] || null;
     }
