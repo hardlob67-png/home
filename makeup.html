@@ -35,15 +35,17 @@ a{color:#111}
 .player.show{display:block}
 .ptitle{padding:12px 16px;border-bottom:2px solid #111;font-size:18px;font-weight:700;display:flex;justify-content:space-between;gap:10px;align-items:center}
 .stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}
-.stage > div, .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.stage > #yt, .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}   /* 유튜브 플레이어만 가득 — 가림판·워터마크까지 덮던 11-30 실수 수리 */
 .cover{position:absolute;inset:0;z-index:2;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.cover.paused{background:rgba(13,19,43,.82)}
+.cover.paused{background:#000}   /* 재생 전·일시정지·끝 = 완전히 가림(유튜브 썸네일·제목·로고 안 보이게) */
 .cover .big{width:84px;height:84px;background:#fff;border:2px solid #111;box-shadow:5px 5px 0 var(--coral);display:none;align-items:center;justify-content:center}
 .cover.paused .big{display:flex}
 .cover .msg{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;font-size:15px;display:none}
-/* 재생 시작 때 오른쪽 아래 «YouTube» 글씨 가림판(6초) — 11-30 사용자 */
-.ytpatch{position:absolute;right:0;bottom:0;width:17%;height:15%;background:#000;z-index:2;opacity:0;transition:opacity .5s;pointer-events:none}
-.ytpatch.on{opacity:1}
+/* 재생 시작 때 유튜브가 띄우는 위(채널·제목)·아래(링크·YouTube 글씨) 표시 가림 띠(5초) — 11-30 사용자 */
+.ytpatch{position:absolute;left:0;right:0;background:#000;z-index:2;opacity:0;transition:opacity .5s;pointer-events:none}
+.ytpatch.top{top:0;height:20%}
+.ytpatch.bot{bottom:0;height:16%}
+.ytpatch.on{opacity:1;transition:none}   /* 나타날 땐 즉시, 사라질 땐 서서히 */
 /* 이름 워터마크 — 화면 녹화·유출 억제(누가 봤는지 남음) */
 .wm{position:absolute;z-index:3;pointer-events:none;color:rgba(255,255,255,.16);font-size:clamp(11px,1.8vw,17px);font-weight:700;text-shadow:0 0 2px rgba(0,0,0,.2);white-space:nowrap;transition:opacity .8s}
 .cover.paused .msg{display:block}
@@ -72,7 +74,8 @@ a{color:#111}
     <div class="stage-wrap" id="stageWrap">
       <div class="stage">
         <div id="yt"></div>
-        <div class="ytpatch" id="ytpatch"></div>
+        <div class="ytpatch top"></div>
+        <div class="ytpatch bot"></div>
         <div class="cover paused" id="cover">
           <div class="big"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="#111"></path></svg></div>
           <div class="msg" id="coverMsg">누르면 재생</div>
@@ -166,7 +169,8 @@ window.onYouTubeIframeAPIReady = function(){
       onReady: () => { ytReady = true; noCaptions(); if (pendingId) { yt.cueVideoById(pendingId); pendingId = null; } },
       onApiChange: () => noCaptions(),
       onStateChange: e => {
-        if (e.data === YT.PlayerState.PLAYING) { setPaused(false); startTick(); noCaptions(); coverLogo(); }
+        if (e.data === YT.PlayerState.BUFFERING) coverLogo();
+        if (e.data === YT.PlayerState.PLAYING) { coverLogo(); setPaused(false); startTick(); noCaptions(); }
         else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED) { setPaused(true, '누르면 재생'); if (e.data === YT.PlayerState.PAUSED) sendPct(true); }
         else if (e.data === YT.PlayerState.ENDED) { setPaused(true, '다 봤어요 · 누르면 처음부터'); sendPct(true); }
       }
@@ -182,11 +186,11 @@ function noCaptions(){
   try { yt.unloadModule('captions'); } catch (e) {}
   try { yt.unloadModule('cc'); } catch (e) {}
 }
-// 재생 시작마다 오른쪽 아래 «YouTube» 글씨를 6초 가림
+// 재생 시작마다 위·아래 띠를 5초 가림(유튜브 채널·제목·링크·YouTube 글씨)
 let logoTimer = null;
 function coverLogo(){
-  const p = $('ytpatch'); p.classList.add('on');
-  clearTimeout(logoTimer); logoTimer = setTimeout(() => p.classList.remove('on'), 6000);
+  const ps = document.querySelectorAll('.ytpatch'); ps.forEach(p => p.classList.add('on'));
+  clearTimeout(logoTimer); logoTimer = setTimeout(() => ps.forEach(p => p.classList.remove('on')), 5000);
 }
 function setPaused(p, msg){
   $('cover').classList.toggle('paused', p);
@@ -197,7 +201,7 @@ function toggle(){
   if (!yt || !ytReady) return;
   const st = yt.getPlayerState();
   if (st === YT.PlayerState.PLAYING) yt.pauseVideo();
-  else { if (st === YT.PlayerState.ENDED) yt.seekTo(0, true); yt.playVideo(); }
+  else { coverLogo(); if (st === YT.PlayerState.ENDED) yt.seekTo(0, true); yt.playVideo(); }   // 재생 누르는 순간부터 띠
 }
 // ---- 본 비율: 실제로 재생된 1초 구간만 센다(건너뛴 부분 제외, 11-30 10초→1초), 이 기기에 모아 두고 큰 값만 서버로 ----
 let buckets = {}, sentPct = -1, lastSend = 0;
