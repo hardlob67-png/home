@@ -76,15 +76,18 @@ Deno.serve(async (req) => {
         }
       }
     }
-    await Promise.all(Array.from({ length: 8 }, worker));
+    await Promise.all(Array.from({ length: 16 }, worker));   // 11-30: 8 → 16 (빠르게)
     out.sort((a, b) => String(a.name).localeCompare(String(b.name), "ko"));
-    return json({
+    const result = {
       class: { id: cls.id, name: cls.name, odabi_class_id: cls.odabi_class_id },
       sessions: [...sessions.entries()].sort((a, b) => a[0] - b[0]).map(([seq, date]) => ({ seq, date })),
       items: [...items.entries()].map(([name, type]) => ({ name, type })),
       students: out,
       fetched_at: new Date().toISOString(),
-    });
+    };
+    // 저장(11-30): 관리자 화면이 다음에 열 때 바로 보여 주고, 오래되면 뒤에서 새로 부른다 — odabi_report_cache(관리자만)
+    await sb.from("odabi_report_cache").upsert({ class_id: cls.id, data: result, fetched_at: result.fetched_at });
+    return json(result);
   } catch (e) {
     console.error(e);
     return json({ error: "server_error" }, 500);
