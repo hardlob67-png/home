@@ -778,7 +778,7 @@ function showInfiniteResult(){
       +'<div style="font-size:14px;font-weight:700;color:var(--wrong);margin:0 4px 8px">'+(infMiss.timeout?'⏱ 시간이 다 된 단어':'❌ 틀린 단어')+'</div>'
       +'<div class="wrong-item"><span class="eng" style="font-size:18px">'+esc(mw[1])+'</span><span class="kor" style="font-size:15px;color:var(--text)">'+esc(mw[2])+'</span></div>';
     if(infMiss.picked&&infMiss.picked[0]!==mw[0])
-      missH+='<div class="wrong-item" style="opacity:.85"><span class="eng" style="color:var(--text-dim)">내가 고른 답 · '+esc(infMiss.picked[1])+'</span><span class="kor">'+esc(infMiss.picked[2])+'</span></div>';
+      missH+='<div class="wrong-item" style="opacity:.85"><span class="eng" style="color:var(--text-dim);flex-shrink:0"><small style="display:block;font-size:11px;font-weight:600;color:var(--text-muted)">내가 고른 답</small>'+esc(infMiss.picked[1])+'</span><span class="kor">'+esc(infMiss.picked[2])+'</span></div>';
     missH+='</div>';
   }
   var rb=document.getElementById('resultBody');
