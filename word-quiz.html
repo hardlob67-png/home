@@ -291,6 +291,7 @@ var quizQueue=[];
 var currentIndex=0;
 var score=0;
 var wrongList=[];
+var infMiss=null; // 무한 콤보에서 끊긴 문제 {word, picked, timeout}
 var currentLessonLabel='';
 var combo=0;
 var maxCombo=0;
@@ -500,7 +501,7 @@ function setQuizMode(m){
   if(m==='inf'){
     quizMode='infinite';
     quizQueue=shuffle(quizWords.slice());
-    currentIndex=0;score=0;combo=0;maxCombo=0;lastCorrectTime=0;wrongList=[];answerLog=[];
+    currentIndex=0;score=0;combo=0;maxCombo=0;lastCorrectTime=0;wrongList=[];answerLog=[];infMiss=null;
     quizStartTime=Date.now();
     showScreen('quizScreen');
     renderQuestion();
@@ -511,7 +512,7 @@ function setQuizMode(m){
 
 function beginQuiz(){
   quizQueue=shuffle(quizWords).slice(0,QUIZ_SIZE);
-  currentIndex=0;score=0;combo=0;maxCombo=0;lastCorrectTime=0;wrongList=[];answerLog=[];
+  currentIndex=0;score=0;combo=0;maxCombo=0;lastCorrectTime=0;wrongList=[];answerLog=[];infMiss=null;
   quizStartTime=Date.now();
   showScreen('quizScreen');
   renderQuestion();
@@ -534,13 +535,17 @@ function startComboTimer(){
       var bs=document.querySelectorAll('.choice-btn');
       for(var i=0;i<bs.length;i++) bs[i].classList.add('disabled');
       combo=0;hideCombo();updateStreakUI();
-      setTimeout(function(){showInfiniteResult()},500);
+      markCorrectChoice();
+      infMiss={word:quizQueue[currentIndex],picked:null,timeout:true};
+      setTimeout(function(){showInfiniteResult()},1300);
     }else{
       combo=0;hideCombo();updateStreakUI();
     }
   }
   comboTimerRAF=requestAnimationFrame(tick);
 }
+
+function markCorrectChoice(){var bs=document.querySelectorAll('.choice-btn');for(var i=0;i<bs.length;i++){if(bs[i]._opt&&bs[i]._opt.correct)bs[i].classList.add('correct')}}
 
 function cancelComboTimer(){if(comboTimerRAF){cancelAnimationFrame(comboTimerRAF);comboTimerRAF=null}}
 
@@ -579,11 +584,11 @@ function renderQuestion(){
   if(currentMode==='kor2eng'){
     ql.textContent='다음 뜻에 해당하는 단어는?';
     qt.textContent=kor;
-    options=shuffle([{text:eng,correct:true}].concat(distractors.map(function(d){return{text:d[1],correct:false}})));
+    options=shuffle([{text:eng,correct:true,w:cur}].concat(distractors.map(function(d){return{text:d[1],correct:false,w:d}})));
   }else{
     ql.textContent='다음 단어의 뜻은?';
     qt.textContent=eng;
-    options=shuffle([{text:kor,correct:true}].concat(distractors.map(function(d){return{text:d[2],correct:false}})));
+    options=shuffle([{text:kor,correct:true,w:cur}].concat(distractors.map(function(d){return{text:d[2],correct:false,w:d}})));
   }
   var pf=['A','B','C','D'],ch=document.getElementById('choices');
   ch.innerHTML='';
@@ -594,6 +599,7 @@ function renderQuestion(){
     var sp=document.createElement('span');sp.className='choice-prefix';sp.textContent=pf[i];
     b.appendChild(sp);
     b.appendChild(document.createTextNode(o.text));
+    b._opt=o;
     b.onclick=function(){handleAnswer(b,o.correct)};
     ch.appendChild(b);
   });
@@ -639,7 +645,9 @@ function handleAnswer(btn,isCorrect){
     if(quizMode==='infinite'){
       var bs2=document.querySelectorAll('.choice-btn');
       for(var i=0;i<bs2.length;i++) bs2[i].classList.add('disabled');
-      setTimeout(function(){showInfiniteResult()},800);
+      markCorrectChoice();
+      infMiss={word:quizQueue[currentIndex],picked:btn._opt?btn._opt.w:null,timeout:false};
+      setTimeout(function(){showInfiniteResult()},1300);
       return;
     }
     if(!quizQueue[currentIndex]._wrong){
@@ -736,7 +744,7 @@ function showResult(){
 
 function retryWrong(){
   quizQueue=shuffle(wrongList.slice());
-  currentIndex=0;score=0;combo=0;maxCombo=0;lastCorrectTime=0;wrongList=[];answerLog=[];
+  currentIndex=0;score=0;combo=0;maxCombo=0;lastCorrectTime=0;wrongList=[];answerLog=[];infMiss=null;
   quizStartTime=Date.now();
   showScreen('quizScreen');
   renderQuestion();
@@ -763,6 +771,16 @@ function showInfiniteResult(){
   var lbInfo = isFullRun
     ? '<div style="margin-top:14px;padding:8px 14px;background:rgba(255,215,0,0.08);border:1px solid rgba(255,215,0,0.3);border-radius:10px;color:var(--combo-gold);font-size:12px;font-weight:600">🏆 리더보드에 기록됩니다</div>'
     : '<div style="margin-top:14px;padding:8px 14px;background:var(--surface);border-radius:10px;color:var(--text-muted);font-size:11px">리더보드는 <b style="color:var(--text-dim)">전체 테스트</b>일 때만 기록돼요</div>';
+  var missH='';
+  if(infMiss&&infMiss.word){
+    var mw=infMiss.word;
+    missH='<div style="max-width:320px;margin:0 auto 20px;text-align:left">'
+      +'<div style="font-size:14px;font-weight:700;color:var(--wrong);margin:0 4px 8px">'+(infMiss.timeout?'⏱ 시간이 다 된 단어':'❌ 틀린 단어')+'</div>'
+      +'<div class="wrong-item"><span class="eng" style="font-size:18px">'+esc(mw[1])+'</span><span class="kor" style="font-size:15px;color:var(--text)">'+esc(mw[2])+'</span></div>';
+    if(infMiss.picked&&infMiss.picked[0]!==mw[0])
+      missH+='<div class="wrong-item" style="opacity:.85"><span class="eng" style="color:var(--text-dim)">내가 고른 답 · '+esc(infMiss.picked[1])+'</span><span class="kor">'+esc(infMiss.picked[2])+'</span></div>';
+    missH+='</div>';
+  }
   var rb=document.getElementById('resultBody');
   rb.innerHTML='';
   var d=document.createElement('div');
@@ -771,6 +789,7 @@ function showInfiniteResult(){
     +'<div style="font-size:24px;font-weight:800;margin-bottom:4px">'+msg+'</div>'
     +'<div style="color:var(--text-dim);font-size:14px;margin-bottom:8px">'+sub+'</div>'
     +'<div style="color:var(--text-muted);font-size:12px;margin-bottom:20px">'+esc(currentLessonLabel)+'</div>'
+    +missH
     +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:280px;margin:0 auto 8px">'
     +'<div style="background:var(--surface);border-radius:12px;padding:16px;text-align:center"><div style="font-size:36px;font-weight:900;background:linear-gradient(180deg,#FFD700,#FF6B35);-webkit-background-clip:text;-webkit-text-fill-color:transparent">'+total+'</div><div style="font-size:11px;color:var(--text-muted);margin-top:4px">연속 정답</div></div>'
     +'<div style="background:var(--surface);border-radius:12px;padding:16px;text-align:center"><div style="font-size:36px;font-weight:900;color:'+gc+'">'+localBest+'</div><div style="font-size:11px;color:var(--text-muted);margin-top:4px">🏆 최고 기록</div></div>'
