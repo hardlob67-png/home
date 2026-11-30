@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-theme-default="dark">
 <head>
 <meta charset="UTF-8">
+<script src="theme.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>본문 암기 퀴즈</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@600;800;900&display=swap" rel="stylesheet">
@@ -78,6 +79,14 @@ body{font-family:"Noto Sans KR","Outfit",sans-serif;background:var(--bg);color:v
 .result .big{font-family:"Outfit",sans-serif;font-size:52px;font-weight:900;background:linear-gradient(180deg,var(--gold),#FF6B35);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
 .result p{color:var(--text-dim);font-size:14px;margin-top:10px;line-height:1.7}
 .result .start-btn{display:block;width:100%;margin:26px 0 0}
+
+/* 라이트 모드(11-30, theme.js) */
+html[data-theme=light]{--bg:#F3F4F8;--surface:#FFFFFF;--surface2:#E4E7EF;--accent:#6C5CE7;--accent-light:#5A49D6;--correct:#0E9467;--correct-bg:rgba(14,148,103,0.11);--wrong:#D93B3B;--wrong-bg:rgba(217,59,59,0.09);--text:#191F28;--text-dim:#4E5566;--text-muted:#8A90A2;--gold:#C88A00}
+html[data-theme=light] .choice.wrong .rv small{color:#A83232}
+html[data-theme=light] .choice.right .rv small{color:#0B6E4D}
+html[data-theme=light] .blank.done.missed{background:rgba(200,138,0,0.12)}
+html[data-theme=light] .choice,html[data-theme=light] .card{box-shadow:0 1px 3px rgba(20,24,40,0.05)}
+.quiz-top{padding-right:58px}
 </style>
 </head>
 <body>

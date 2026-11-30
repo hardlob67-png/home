@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-theme-default="light">
 <head>
 <meta charset="UTF-8">
+<script src="theme.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>듣기 딕테이션</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
@@ -50,6 +51,19 @@ audio{width:100%;margin-top:10px}
 .numbtn.done{border-color:var(--ok);color:var(--ok)}
 .numbtn.cur.done{background:var(--navy);color:#fff}
 @media (max-width:480px){.script{font-size:15px}.blank{font-size:15px}}
+
+/* 다크 모드(11-30, theme.js) */
+html[data-theme=dark]{--navy:#7C89E6;--indigo:#9AA6F2;--bg:#0F1218;--card:#181C26;--border:#2C3244;--text:#E8EAF0;--muted:#9AA3B5;--ok:#3CCB8F;--okbg:rgba(60,203,143,0.14);--ng:#FF6B6B;--ngbg:rgba(255,107,107,0.14)}
+html[data-theme=dark] .btn.ghost,html[data-theme=dark] .item-btn,html[data-theme=dark] .numbtn,html[data-theme=dark] .opts select{background:var(--card);color:var(--text)}
+html[data-theme=dark] .btn.ghost,html[data-theme=dark] .numbtn{color:var(--indigo)}
+html[data-theme=dark] .numbtn.cur,html[data-theme=dark] .numbtn.cur.done{background:var(--navy);color:#fff}
+html[data-theme=dark] .numbtn.done{color:var(--ok)}
+html[data-theme=dark] .blank{background:rgba(255,214,102,0.10);color:var(--text)}
+html[data-theme=dark] .blank:focus{background:rgba(255,214,102,0.20)}
+html[data-theme=dark] .blank.ok{background:var(--okbg);color:var(--ok)}
+html[data-theme=dark] .blank.ng{background:var(--ngbg);color:var(--ng)}
+html[data-theme=dark] .ko{background:#1F2430;color:#C9CED9}
+.top{padding-right:50px}
 </style>
 </head>
 <body>
