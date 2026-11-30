@@ -108,3 +108,23 @@ grant select, insert, update, delete on public.planner_routines to authenticated
 grant usage, select on sequence public.planner_routines_id_seq to authenticated;
 -- 그날 반복 할 일 체크: {"반복 id": true | "skip"}
 alter table public.planner_days add column if not exists rdone jsonb not null default '{}'::jsonb;
+
+-- 6) AI 앱 연결(MCP 커넥터, 11-30) — 개인 연결 키는 SHA-256 해시만 저장. 커넥터 함수(planner-mcp)는 서비스 키로 해시를 찾는다.
+create table if not exists public.planner_mcp_keys (
+  id           bigserial primary key,
+  member_id    uuid not null references public.members(id) on delete cascade,
+  key_hash     text not null unique check (char_length(key_hash) = 64),
+  label        text check (char_length(label) <= 60),
+  created_at   timestamptz not null default now(),
+  last_used_at timestamptz,
+  revoked      boolean not null default false
+);
+create index if not exists planner_mcp_keys_member on public.planner_mcp_keys (member_id);
+alter table public.planner_mcp_keys enable row level security;
+drop policy if exists "planner_mcp_keys_own" on public.planner_mcp_keys;
+create policy "planner_mcp_keys_own" on public.planner_mcp_keys for all
+  using (member_id = public.user_id()) with check (member_id = public.user_id());
+drop policy if exists "planner_mcp_keys_admin" on public.planner_mcp_keys;
+create policy "planner_mcp_keys_admin" on public.planner_mcp_keys for select using (public.is_admin());
+grant select, insert, update, delete on public.planner_mcp_keys to authenticated;
+grant usage, select on sequence public.planner_mcp_keys_id_seq to authenticated;

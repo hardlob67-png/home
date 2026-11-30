@@ -219,6 +219,17 @@ nav .in{width:100%;max-width:460px;display:grid;grid-template-columns:repeat(3,1
           <div class="week" id="week"></div>
           <div class="bars" id="week-bars" style="border-top:2px solid var(--ink)"></div>
         </div>
+        <!-- AI 앱 연결(MCP 커넥터, 11-30): 개인 연결 주소 → Claude 앱 «커넥터»에 붙여 넣기 -->
+        <div class="box">
+          <div class="box-h"><b>AI 앱 연결</b><span class="mono">Claude 앱에서 말로 플래너 쓰기</span></div>
+          <p class="hint" style="padding:10px 12px 4px">연결 주소를 만들어 Claude 앱의 «설정 → 커넥터 → 커스텀 커넥터 추가»에 붙여 넣으면, «내일 수학 2시간 넣어 줘», «오늘 영어 단어 30분 했어»처럼 말로 할 일과 공부를 기록할 수 있어요. 주소는 비밀번호처럼 남에게 보여 주지 마세요.</p>
+          <div id="aiNew" hidden style="padding:4px 12px 10px;flex-direction:column;gap:6px">
+            <span class="lab">새 연결 주소 · 지금만 보여요</span>
+            <div style="display:flex;gap:6px"><input id="aiUrl" readonly style="flex:1;min-width:0;border:2px solid var(--ink);font-family:var(--mono);font-size:12px;padding:6px 8px;background:var(--paper)"><button class="btn" id="aiCopy" type="button">복사</button></div>
+          </div>
+          <ul class="log" id="aiKeys"></ul>
+          <div class="add" style="border-top:2px solid var(--ink)"><button class="btn" id="aiMake" type="button">연결 주소 만들기</button><span class="meta" id="aiMsg"></span></div>
+        </div>
       </div>
     </section>
   </main>
@@ -596,12 +607,50 @@ $('prevDay').onclick = function(){ setDay(addDays(day, -1)); };
 $('nextDay').onclick = function(){ if (day < TODAY) setDay(addDays(day, 1)); };
 $('backBtn').onclick = function(){ if (dirty) flush(); location.href = 'dashboard.html'; };
 
+// ---- AI 앱 연결(MCP 커넥터): 개인 키는 이 기기에서 만들고 해시만 저장 ----
+var MCP_URL = SUPA_URL + '/functions/v1/planner-mcp?key=';
+function b64url(bytes){ var s = ''; bytes.forEach(function(b){ s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function sha256hex(s){ return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function(b){ return Array.prototype.map.call(new Uint8Array(b), function(x){ return x.toString(16).padStart(2, '0'); }).join(''); }); }
+function loadKeys(){
+  return api('/rest/v1/planner_mcp_keys?select=id,label,created_at,last_used_at&member_id=eq.' + user.id + '&revoked=eq.false&order=id').then(function(r){ return r.json(); }).then(function(rows){
+    var ul = $('aiKeys'); ul.innerHTML = '';
+    (Array.isArray(rows) ? rows : []).forEach(function(k){
+      var li = el('li'); var t = el('div', 't'); t.style.flex = '1'; t.style.minWidth = '0';
+      t.appendChild(el('span', null, k.label || '연결'));
+      t.appendChild(el('div', 'meta', '만든 날 ' + String(k.created_at).slice(0, 10) + (k.last_used_at ? ' · 마지막 사용 ' + String(k.last_used_at).slice(0, 16).replace('T', ' ') : ' · 아직 안 씀')));
+      var d = el('button', 'btn ghost', '끊기'); d.type = 'button'; d.style.padding = '3px 10px';
+      d.onclick = function(){
+        if (d.dataset.armed !== '1') { d.dataset.armed = '1'; d.textContent = '정말 끊기'; return; }
+        api('/rest/v1/planner_mcp_keys?id=eq.' + k.id, {method: 'PATCH', headers: Object.assign({}, HDR, {'Prefer': 'return=minimal'}), body: JSON.stringify({revoked: true})})
+          .then(function(r){ if (!r.ok) throw new Error(); toast('연결을 끊었어요'); loadKeys(); }).catch(function(){ toast('끊지 못했어요'); });
+      };
+      li.appendChild(t); li.appendChild(d); ul.appendChild(li);
+    });
+    $('aiMake').disabled = (rows || []).length >= 3;
+    $('aiMsg').textContent = (rows || []).length >= 3 ? '연결은 3개까지 — 하나를 끊고 만드세요' : '';
+  }).catch(function(){});
+}
+$('aiMake').onclick = function(){
+  var raw = new Uint8Array(32); crypto.getRandomValues(raw); var key = b64url(raw);
+  var d = new Date(), label = '연결 ' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  sha256hex(key).then(function(h){
+    return api('/rest/v1/planner_mcp_keys', {method: 'POST', headers: Object.assign({}, HDR, {'Prefer': 'return=minimal'}), body: JSON.stringify({member_id: user.id, key_hash: h, label: label})});
+  }).then(function(r){
+    if (!r.ok) throw new Error(r.status);
+    $('aiUrl').value = MCP_URL + key; $('aiNew').hidden = false; $('aiNew').style.display = 'flex'; loadKeys();
+  }).catch(function(e){ if (String(e.message) !== '401') toast('만들지 못했어요. 다시 눌러 주세요'); });
+};
+$('aiCopy').onclick = function(){
+  var v = $('aiUrl').value;
+  (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(function(){ toast('주소를 복사했어요'); }).catch(function(){ $('aiUrl').select(); toast('주소를 길게 눌러 복사하세요'); });
+};
+
 // ---- 탭 ----
 var tabs = document.querySelectorAll('.tab');
 function show(v){
   tabs.forEach(function(t){ t.setAttribute('aria-selected', t.dataset.v === v ? 'true' : 'false'); });
   document.querySelectorAll('.view').forEach(function(s){ s.hidden = s.id !== 'v-' + v; });
-  if (v === 'cal') renderCal();
+  if (v === 'cal') { renderCal(); loadKeys(); }
   try { history.replaceState(null, '', '#' + v); } catch (e) {}
   window.scrollTo(0, 0);
 }
