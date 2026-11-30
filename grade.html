@@ -1569,7 +1569,7 @@ async function sendSms(phone, message){
   try{
     const res = await fetch(EDGE_URL, {
       method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+SUPA_KEY},
+      headers:{'Content-Type':'application/json','Authorization':HDR.Authorization},
       body:JSON.stringify({to:phone, text:message})
     });
     const data = await res.json();

@@ -944,7 +944,7 @@ function mpSendSms(target){
   Promise.all(phones.map(p=>
     fetch(`${SUPA_URL}/functions/v1/send-sms`,{
       method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+SUPA_KEY},
+      headers:{'Content-Type':'application/json','Authorization':HDR.Authorization},
       body:JSON.stringify({to:p,text:msg.trim()})
     }).then(r=>{
       const ok=r.ok;

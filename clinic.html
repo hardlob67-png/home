@@ -498,7 +498,7 @@ async function sendRemindersNow(){
     try{
       const smsRes = await fetch(`${SUPA_URL}/functions/v1/send-sms`,{
         method:'POST',
-        headers:{'Content-Type':'application/json','Authorization':'Bearer '+SUPA_KEY},
+        headers:{'Content-Type':'application/json','Authorization':HDR.Authorization},
         body:JSON.stringify({to:c.member_phone, text:msg})
       });
       const data = await smsRes.json();
@@ -782,7 +782,7 @@ async function sendOne(idx){
   try{
     const smsRes = await fetch(`${SUPA_URL}/functions/v1/send-sms`,{
       method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+SUPA_KEY},
+      headers:{'Content-Type':'application/json','Authorization':HDR.Authorization},
       body:JSON.stringify({to:b.phone, text:b.message})
     });
     let data = {};
