@@ -26,10 +26,16 @@ async function sha256(s: string) { const b = await crypto.subtle.digest("SHA-256
 
 async function memberFromKey(key: string | null) {
   if (!key || key.length < 20 || key.length > 200) return null;
-  const { data } = await sb.from("planner_mcp_keys").select("member_id, members(name)").eq("key_hash", await sha256(key)).eq("revoked", false).maybeSingle();
+  const { data } = await sb.from("planner_mcp_keys").select("member_id, members(name, role)").eq("key_hash", await sha256(key)).eq("revoked", false).maybeSingle();
   if (!data) return null;
-  sb.from("planner_mcp_keys").update({ last_used_at: new Date().toISOString() }).eq("key_hash", await sha256(key)).then(() => {});
-  return { id: data.member_id as string, name: (data as any).members?.name || "" };
+  // 반 소속일 때만(11-30 사용자 «반에서 빠지면 연결도 자동으로 멈춤») — 관리자는 예외
+  let inactive = false;
+  if ((data as any).members?.role !== "admin") {
+    const { count } = await sb.from("class_members").select("member_id", { count: "exact", head: true }).eq("member_id", data.member_id);
+    inactive = !count;
+  }
+  if (!inactive) sb.from("planner_mcp_keys").update({ last_used_at: new Date().toISOString() }).eq("key_hash", await sha256(key)).then(() => {});
+  return { id: data.member_id as string, name: (data as any).members?.name || "", inactive };
 }
 
 // ---- 플래너 한 장 읽고 쓰기(planner.html 과 같은 꼴) ----
@@ -156,7 +162,8 @@ Deno.serve(async (req) => {
   const one = async (r: any) => {
     const id = r?.id ?? null;
     if (r?.id === undefined) return null;   // 알림(notifications/*) — 응답 없음
-    if (!m) return { jsonrpc: "2.0", id, error: { code: -32001, message: "연결 주소의 키가 맞지 않아요. 플래너 «Claude 연결»에서 주소를 다시 받아 주세요." } };
+    if (!m) return { jsonrpc: "2.0", id, error: { code: -32001, message: "연결 주소의 키가 맞지 않아요. 플래너 «AI 앱 연결»에서 주소를 다시 받아 주세요." } };
+    if (m.inactive) return { jsonrpc: "2.0", id, error: { code: -32002, message: "지금은 반에 소속돼 있지 않아 플래너를 쓸 수 없어요. 선생님께 문의해 주세요." } };
     try {
       if (r.method === "initialize") return { jsonrpc: "2.0", id, result: { protocolVersion: r.params?.protocolVersion || "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "META 스터디 플래너", version: "0.1.0" }, instructions: `${m.name} 학생의 스터디 플래너. 날짜는 한국 시간 기준. 할 일 추가·완료, 공부 기록, 목표, 숙제, 주간 요약을 다룬다.` } };
       if (r.method === "ping") return { jsonrpc: "2.0", id, result: {} };

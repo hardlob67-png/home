@@ -657,11 +657,16 @@ function show(v){
 tabs.forEach(function(t){ t.addEventListener('click', function(){ show(t.dataset.v); }); });
 
 buildTT(); renderChips(); renderTimer();
-loadAll().then(function(){
+// 반 소속일 때만(11-30 사용자) — 관리자는 예외. DB 규칙도 같은 조건(planner_active)이라 여기서 먼저 안내하고 멈춘다
+(user.role === 'admin' ? Promise.resolve(true) : api('/rest/v1/class_members?select=class_id&member_id=eq.' + user.id + '&limit=1').then(function(r){ return r.json(); }).then(function(rows){ return Array.isArray(rows) && rows.length > 0; }))
+.then(function(ok){
+  if (!ok) { $('loading').textContent = '스터디 플래너는 반에 소속된 학생만 쓸 수 있어요. 선생님께 문의해 주세요.'; document.querySelector('nav').hidden = true; return; }
+  return loadAll().then(function(){
   $('loading').hidden = true;
   renderAll();
   var h = (location.hash || '').slice(1); show(['today','log','cal'].indexOf(h) >= 0 ? h : 'today');
   setInterval(paintTT, 60000);
+  });
 }).catch(function(e){ if (String(e.message) !== '401') $('loading').textContent = '불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'; });
 })();
 </script>

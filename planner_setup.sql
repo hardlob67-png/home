@@ -128,3 +128,22 @@ drop policy if exists "planner_mcp_keys_admin" on public.planner_mcp_keys;
 create policy "planner_mcp_keys_admin" on public.planner_mcp_keys for select using (public.is_admin());
 grant select, insert, update, delete on public.planner_mcp_keys to authenticated;
 grant usage, select on sequence public.planner_mcp_keys_id_seq to authenticated;
+
+-- 7) 반 소속일 때만 플래너·AI 연결(11-30 사용자 «반에서 빠지면 연결도 자동으로 멈춤») — 관리자는 예외
+create or replace function public.planner_active() returns boolean
+  language sql stable security definer set search_path = '' as $$
+    select public.is_admin() or exists (select 1 from public.class_members where member_id = public.user_id())
+  $$;
+grant execute on function public.planner_active() to authenticated;
+drop policy if exists "planner_days_own" on public.planner_days;
+create policy "planner_days_own" on public.planner_days for all
+  using (member_id = public.user_id() and public.planner_active()) with check (member_id = public.user_id() and public.planner_active());
+drop policy if exists "planner_routines_own" on public.planner_routines;
+create policy "planner_routines_own" on public.planner_routines for all
+  using (member_id = public.user_id() and public.planner_active()) with check (member_id = public.user_id() and public.planner_active());
+drop policy if exists "planner_hw_done_own" on public.planner_hw_done;
+create policy "planner_hw_done_own" on public.planner_hw_done for all
+  using (member_id = public.user_id() and public.planner_active()) with check (member_id = public.user_id() and public.planner_active());
+drop policy if exists "planner_mcp_keys_own" on public.planner_mcp_keys;
+create policy "planner_mcp_keys_own" on public.planner_mcp_keys for all
+  using (member_id = public.user_id() and public.planner_active()) with check (member_id = public.user_id() and public.planner_active());
