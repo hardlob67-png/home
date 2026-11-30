@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>META ENGLISH - 인강</title>
+<title>META ENGLISH - 온라인 강의실</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap">
 <!-- 유료 인강(2026-11-30): 강좌 목록 → 강좌(강의·진도·수강 기간·신청) → 재생(이어 보기·배속·동시 접속 1대·이름 워터마크)
@@ -97,12 +97,12 @@ button{font-family:inherit}
   <a class="logo" href="dashboard.html">META ENGLISH</a>
   <div style="display:flex;gap:8px"><a class="btn-sm" id="toList" href="#" hidden>← 강좌 목록</a><a class="btn-sm" id="toDash" href="dashboard.html">대시보드</a><a class="btn-sm" id="logout" href="#" hidden>로그아웃</a></div>
 </div>
-<section class="band"><div class="band-in"><h1 id="bandTitle">인강</h1><p id="bandSub">이현우 T 온라인 강의</p></div></section>
+<section class="band"><div class="band-in"><h1 id="bandTitle">온라인 강의실</h1><p id="bandSub">이현우 T 온라인 강의</p></div></section>
 
 <div class="wrap">
   <!-- 구글 로그인 안내(학원 계정·비로그인): 인강은 학원생도 구글 계정으로 따로 신청(11-30 사용자) -->
   <div id="vGate" hidden class="box" style="max-width:560px">
-    <div class="box-h"><b>인강은 Google 계정으로 이용해요</b></div>
+    <div class="box-h"><b>온라인 강의실은 Google 계정으로 이용해요</b></div>
     <div class="desc" style="white-space:normal">학원 수업 계정과는 따로예요. 학원생도 Google 계정으로 로그인해 수강 신청하면, 결제 확인 뒤 바로 볼 수 있어요.</div>
     <div class="buy" style="background:#fff"><a class="btn" href="oauth.html?start=google" style="text-decoration:none">Google로 로그인</a><span class="note">처음이면 이름·연락처만 한 번 입력해요</span></div>
   </div>
@@ -384,7 +384,7 @@ async function route(){
   if (m) { await openCourse(+m[1]); return; }
   if (cur) { try { yt.pauseVideo(); } catch (e) {} await beat(true); cur = null; $('player').classList.remove('show'); }
   $('vCourse').hidden = true; $('vList').hidden = false; $('toList').hidden = true;
-  $('bandTitle').textContent = '인강'; $('bandSub').textContent = '이현우 T 온라인 강의';
+  $('bandTitle').textContent = '온라인 강의실'; $('bandSub').textContent = '이현우 T 온라인 강의';
   loadCatalog();
 }
 $('toList').onclick = e => { e.preventDefault(); location.hash = ''; };

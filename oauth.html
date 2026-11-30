@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
-<title>META ENGLISH - 인강 수강생 로그인</title>
+<title>META ENGLISH - 온라인 강의실 로그인</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap">
 <!-- 외부 수강생(인강만) 구글 로그인(2026-11-30): ?start=google → Supabase Auth 구글 로그인 → 돌아오면 auth_oauth 로 우리 토큰
@@ -36,20 +36,20 @@ a{color:var(--black)}
   <div class="logo">META ENGLISH<span>.</span></div>
   <div id="wait"><h1>잠시만요</h1><p id="waitText">구글 계정을 확인하고 있어요…</p></div>
   <div id="profile" hidden style="display:flex;flex-direction:column;gap:22px">
-    <h1>인강 수강생 가입</h1>
+    <h1>온라인 강의실 가입</h1>
     <p>처음 한 번만 입력해요. 결제·수강 안내와 영상 워터마크에 씁니다.</p>
     <div class="field"><label for="pName">이름</label><input type="text" id="pName" maxlength="30" autocomplete="name"></div>
     <div class="field"><label for="pPhone">휴대폰 번호</label><input type="tel" id="pPhone" maxlength="13" placeholder="010-0000-0000" autocomplete="tel"></div>
     <div class="agree">
       <b>개인정보 수집·이용 동의 (필수)</b><br>
       수집 항목: 이름, 휴대폰 번호, 구글 계정 이메일<br>
-      이용 목적: 인강 수강 관리, 결제·수강 안내 연락, 영상 워터마크 표시<br>
+      이용 목적: 온라인 강의 수강 관리, 결제·수강 안내 연락, 영상 워터마크 표시<br>
       보관 기간: 회원 탈퇴 시까지(법령에 따라 보관해야 하는 기록은 그 기간까지)<br>
       동의하지 않으면 가입할 수 없어요.
       <label><input type="checkbox" id="pAgree"> 위 내용에 동의합니다</label>
     </div>
     <div class="msg" id="pMsg" hidden></div>
-    <button class="btn" id="pBtn" type="button">가입하고 인강 보기<span class="arr">→</span></button>
+    <button class="btn" id="pBtn" type="button">가입하고 강의실 가기<span class="arr">→</span></button>
   </div>
   <div id="fail" hidden style="display:flex;flex-direction:column;gap:18px">
     <h1>로그인하지 못했어요</h1>
