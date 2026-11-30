@@ -236,6 +236,9 @@ body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun 
 .menu-card:hover{transform:translate(2px,2px);border-color:#111;box-shadow:4px 4px 0 #111}
 .menu-card:active{transform:translate(6px,6px);box-shadow:0 0 0 #111}
 .mc-row{display:flex;justify-content:space-between;align-items:baseline}
+.menu-card.planner-card{grid-column:1/-1;min-height:120px;background:#0D132B;color:#fff;box-shadow:6px 6px 0 #EE8B67}
+.menu-card.planner-card .mc-svg{stroke:#fff}
+.menu-card.planner-card:hover{box-shadow:4px 4px 0 #EE8B67}
 .menu-card .mc-title{font-size:28px;font-weight:700;margin:0}
 .mc-arr{font-size:22px}
 .section-title::after{height:2px;background:#111}
@@ -321,6 +324,14 @@ body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun 
       <h1 class="hero-title"><span id="hero-name">학생</span> 님,<br>오늘도 해 볼까요?</h1>
     </div>
     <div class="landing-menu">
+      <!-- 스터디 플래너(2026-11-30): 한 줄 전체 카드 — 받은 숙제 중 안 한 것이 있으면 «숙제 N» -->
+      <button type="button" class="menu-card planner-card" onclick="location.href='planner.html?v='+Date.now()">
+        <span style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+          <svg class="mc-svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 5h16v15H4z"></path><path d="M4 9h16M9 3v4M15 3v4"></path><path d="M8 14l2.5 2.5L16 12"></path></svg>
+          <span id="planner-badge" style="display:none;background:#EE8B67;border:2px solid #111;font-size:13px;font-weight:700;padding:1px 7px"></span>
+        </span>
+        <span class="mc-row"><span class="mc-title">스터디 플래너</span><span class="mc-arr">→</span></span>
+      </button>
       <button type="button" class="menu-card" onclick="openOdabiReport()">
         <svg class="mc-svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"></path></svg>
         <span class="mc-row"><span class="mc-title">성적표</span><span class="mc-arr">→</span></span>
@@ -421,6 +432,23 @@ document.getElementById('hero-name').textContent = user.name;
     if(!r.ok) return;
     const rows = await r.json();
     if(Array.isArray(rows) && rows.some(x => !x.last_viewed_at) && user.role !== 'admin') document.getElementById('makeup-new').style.display = '';
+  }catch(e){}
+})();
+
+// ---- 스터디 플래너 카드(2026-11-30): 받은 숙제 중 아직 안 한 것 수 ----
+(async function(){
+  if(!user || user.role === 'admin') return;
+  try{
+    const d = new Date(), today = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    const get = p => fetch(SUPA_URL + p, {headers:HDR}).then(r => r.ok ? r.json() : []);
+    const [hw, done, qd] = await Promise.all([
+      get('/rest/v1/planner_homework?select=id,quiz,start_day&start_day=lte.'+today+'&due=gte.'+today),
+      get('/rest/v1/planner_hw_done?select=hw_id&member_id=eq.'+user.id),
+      get('/rest/v1/quiz_done?select=quiz,at&member_id=eq.'+user.id+'&order=at.desc&limit=200')
+    ]);
+    const dset = new Set((done||[]).map(x => x.hw_id));
+    const left = (hw||[]).filter(h => !dset.has(h.id) && !(h.quiz && (qd||[]).some(q => q.quiz === h.quiz && q.at.slice(0,10) >= h.start_day))).length;
+    if(left){ const b = document.getElementById('planner-badge'); b.textContent = '숙제 ' + left; b.style.display = ''; }
   }catch(e){}
 })();
 
@@ -822,16 +850,24 @@ async function countWords(ids, wordCntMap, unitSetMap){
 
 // 본문 암기 퀴즈 카드: 반 이름이 단1·단2(단대1·단대2) 이면 그 반으로 미리 골라 연다
 function sentenceQuizCard(classNameMap, isAdmin){
-  const one = (sch)=>{
-    const label = sch==='d1' ? '공통영어2 3·4과 · 파워업 7·8회' : '영어2 4·6과 · 수능실감 28~37강';
-    const title = isAdmin ? '본문 암기 퀴즈 · ' + (sch==='d1' ? '단대1' : '단대2') : '본문 암기 퀴즈';
-    return `<div class="quiz-card" onclick="openQuiz('${sch}','sentence','${title}')">
-      <span class="quiz-tag tag-new">📝 본문 암기</span>
+  // 본문 암기(sq) + 어법·어휘 선택(gv, 11-30) + 단어장 예문(vq, 11-30) — 같은 화면(sentence-quiz.html ?set=)
+  const KINDS = [
+    {set:'sq', tag:'📝 본문 암기', name:'본문 암기 퀴즈', meta:'단원별 · 해석 선택',
+     label:{d1:'공통영어2 3·4과 · 파워업 7·8회', d2:'영어2 4·6과 · 수능실감 28~37강'}, desc:'문장 속 숙어·핵심 어휘 빈칸을 순서대로 골라요'},
+    {set:'gv', tag:'⚖️ 어법·어휘', name:'어법·어휘 선택 퀴즈', meta:'둘 중 하나 · 매번 다른 빈칸',
+     label:{d1:'공통영어2 3·4과 · 파워업 7·8회', d2:'영어2 4·6과 · 수능실감 28~37강'}, desc:'워크북 어법어휘 check 를 문장마다 한 문제씩'},
+    {set:'vq', tag:'📘 단어장 예문', name:'단어장 예문 퀴즈', meta:'Day별 · 4지선다',
+     label:{d1:'능률 고난도 Day 38~50', d2:'하이스트 Day 38~50'}, desc:'예문 빈칸에 들어갈 단어를 같은 꼴 보기에서 골라요'}
+  ];
+  const one = (sch)=>KINDS.map(k=>{
+    const title = isAdmin ? k.name + ' · ' + (sch==='d1' ? '단대1' : '단대2') : k.name;
+    return `<div class="quiz-card" onclick="openQuiz('${sch}|${k.set}','sentence','${title}')">
+      <span class="quiz-tag tag-new">${k.tag}</span>
       <div class="quiz-title">${title}</div>
-      <div class="quiz-desc">${label} — 문장 속 숙어·핵심 어휘 빈칸을 순서대로 골라요</div>
-      <div class="quiz-meta"><span>단원별 · 해석 선택</span><span class="quiz-arrow">→</span></div>
+      <div class="quiz-desc">${k.label[sch]} — ${k.desc}</div>
+      <div class="quiz-meta"><span>${k.meta}</span><span class="quiz-arrow">→</span></div>
     </div>`;
-  };
+  }).join('');
   if(isAdmin) return one('d1') + one('d2');   // 관리자는 두 반 모두
   const names = Object.values(classNameMap||{});
   const sch = names.some(n=>/단대?\s*2/.test(n)) ? 'd2' : names.some(n=>/단대?\s*1/.test(n)) ? 'd1' : '';
@@ -861,7 +897,8 @@ async function openQuiz(id, type, titleHint){
   if(type==='sentence'){
     document.getElementById('quiz-panel-title').textContent = titleHint || '본문 암기 퀴즈';
     sessionStorage.setItem('qhub_current_quiz_title', titleHint || '본문 암기 퀴즈');
-    mount('src', 'sentence-quiz.html?v=' + Date.now() + (id ? '&school=' + encodeURIComponent(id) : ''));   // 페이지 캐시(10분) 우회 — 고친 판이 바로 보이게
+    const [sch, set] = String(id || '').split('|');
+    mount('src', 'sentence-quiz.html?v=' + Date.now() + (sch ? '&school=' + encodeURIComponent(sch) : '') + (set ? '&set=' + encodeURIComponent(set) : ''));   // 페이지 캐시(10분) 우회 — 고친 판이 바로 보이게
     return;
   }
   if(type==='listening'){

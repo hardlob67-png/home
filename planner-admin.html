@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>스터디 플래너 · 관리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap">
+<!-- 스터디 플래너 관리(2026-11-30): 반 숙제 내기(퀴즈 단원 연결 = 끝내면 자동 체크) · 학생별 최근 7일 공부·숙제·챙길 학생 -->
+<style>
+:root{--ink:#111111;--navy:#0D132B;--coral:#EE8B67;--paper:#F3F4F6;--card:#FFFFFF;--muted:#5A6474;--line:#CFCFCF;
+  --sans:'IBM Plex Sans KR','Pretendard','Malgun Gothic',sans-serif;--mono:'IBM Plex Mono',Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);font-size:15px;line-height:1.5}
+header{background:var(--navy);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-family:var(--mono);font-weight:700;font-size:18px}.brand i{font-style:normal;color:var(--coral)}
+header a{margin-left:auto;color:#fff;border:2px solid #fff;padding:4px 12px;text-decoration:none;font-weight:700;font-size:14px}
+.wrap{max-width:1100px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:18px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{border:2px solid var(--ink);background:#fff;color:var(--ink);font:inherit;font-weight:700;padding:6px 14px;cursor:pointer}
+.tab[aria-pressed="true"]{background:var(--ink);color:#fff;box-shadow:3px 3px 0 var(--coral)}
+.box{background:var(--card);border:2px solid var(--ink)}
+.box-h{display:flex;align-items:baseline;gap:10px;padding:12px 14px;border-bottom:2px solid var(--ink);flex-wrap:wrap}
+.box-h b{font-size:16px}.box-h .mono{margin-left:auto;font-size:12px;color:var(--muted)}
+.mono{font-family:var(--mono)}
+form.hw{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;padding:14px;align-items:end}
+form.hw label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--muted);font-family:var(--mono)}
+form.hw input,form.hw select{border:2px solid var(--ink);font:inherit;font-family:var(--sans);font-weight:500;font-size:15px;padding:6px 8px;background:#fff;color:var(--ink);min-width:0}
+form.hw .full{grid-column:1/-1}
+.btn{border:2px solid var(--ink);background:var(--ink);color:#fff;font:inherit;font-weight:700;padding:8px 16px;cursor:pointer;box-shadow:3px 3px 0 var(--coral)}
+.btn.ghost{background:#fff;color:var(--ink);box-shadow:none}
+.btn:disabled{opacity:.5;cursor:default}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;vertical-align:middle}
+th{font-family:var(--mono);font-size:12px;color:var(--muted);border-bottom:2px solid var(--ink);font-weight:700}
+td.num{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+td.wrapc{white-space:normal;min-width:180px}
+.mini{display:flex;gap:2px}.mini span{width:13px;height:13px;border:1.5px solid var(--ink)}
+.lv0{background:#fff}.lv1{background:#DCE0F6}.lv2{background:#A9B2EA}.lv3{background:#6776D3}.lv4{background:var(--navy)}
+.flag{font-family:var(--mono);font-size:12px;font-weight:700;background:var(--coral);border:1.5px solid var(--ink);padding:0 6px;margin-right:4px;display:inline-block}
+.tag{font-family:var(--mono);font-size:12px;border:1.5px solid var(--ink);padding:0 6px;display:inline-block}
+.sub{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.empty{padding:16px 14px;color:var(--muted)}
+.msg{font-size:13px;color:#B23A1A;padding:0 14px 12px}
+tr.det td{background:var(--paper);white-space:normal}
+.det-list{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.det-list b{font-family:var(--mono)}
+button.name{border:0;background:none;font:inherit;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
+@media (max-width:720px){form.hw{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><span class="brand">STUDY PLANNER<i>.</i> 관리</span><span class="mono" id="today" style="color:#C9CFE3;font-size:13px"></span><a href="admin.html">← 관리자</a></header>
+<div class="wrap">
+  <div class="tabs" id="classTabs"><span class="sub">반 불러오는 중…</span></div>
+
+  <div class="box">
+    <div class="box-h"><b>숙제 내기</b><span class="mono">퀴즈를 이으면 학생이 그 단원을 끝낼 때 자동 체크</span></div>
+    <form class="hw" id="hwForm">
+      <label class="full">숙제 이름<input id="hwTitle" maxlength="120" required placeholder="예: 어법·어휘 퀴즈 파워업 8회 (33~40번)"></label>
+      <label>퀴즈 연결<select id="hwQuiz"><option value="">연결 안 함 (학생이 직접 체크)</option></select></label>
+      <label>과목<select id="hwSub"><option value="en">영어</option><option value="ma">수학</option><option value="ko">국어</option><option value="sc">과학</option><option value="etc">기타</option></select></label>
+      <label>시작<input type="date" id="hwStart" required></label>
+      <label>마감<input type="date" id="hwDue" required></label>
+      <div class="full" style="display:flex;gap:10px;align-items:center"><button class="btn" type="submit" id="hwBtn">이 반에 내기</button><span class="sub" id="hwMsg"></span></div>
+    </form>
+  </div>
+
+  <div class="box">
+    <div class="box-h"><b>낸 숙제</b><span class="mono">최근 3주 · 완료 = 직접 체크 + 퀴즈 자동</span></div>
+    <div class="tbl"><table><thead><tr><th>숙제</th><th>퀴즈</th><th>기간</th><th style="text-align:right">완료</th><th></th></tr></thead><tbody id="hwBody"></tbody></table></div>
+  </div>
+
+  <div class="box">
+    <div class="box-h"><b>학생 현황</b><span class="mono" id="stuNote">최근 7일 · 이름을 누르면 날짜별 기록</span></div>
+    <div class="tbl"><table><thead><tr><th>학생</th><th>최근 7일</th><th style="text-align:right">7일 공부</th><th style="text-align:right">오늘</th><th style="text-align:right">숙제</th><th>챙길 점</th></tr></thead><tbody id="stuBody"></tbody></table></div>
+  </div>
+</div>
+
+<script>
+(function(){
+var SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
+var SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
+var token = sessionStorage.getItem('qhub_token');
+var user = null; try { user = JSON.parse(sessionStorage.getItem('qhub_user') || 'null'); } catch (e) {}
+if (!user || !token) { location.replace('index.html'); return; }
+if (user.role !== 'admin') { location.replace('dashboard.html'); return; }
+var HDR = {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'};
+function api(path, opt){ return fetch(SUPA_URL + path, Object.assign({headers: HDR}, opt || {})).then(function(r){ if (r.status === 401) { sessionStorage.clear(); location.replace('index.html'); throw new Error('401'); } return r; }); }
+function j(path){ return api(path).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); }
+function $(id){ return document.getElementById(id); }
+function el(tag, cls, txt){ var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function ymd(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function addDays(s, n){ var p = s.split('-'); var d = new Date(+p[0], +p[1]-1, +p[2]); d.setDate(d.getDate() + n); return ymd(d); }
+function hm(min){ return Math.floor(min/60) + ':' + String(min%60).padStart(2,'0'); }
+function md(s){ return s.slice(5).replace('-', '.'); }
+var TODAY = ymd(new Date());
+$('today').textContent = TODAY;
+$('hwStart').value = TODAY; $('hwDue').value = addDays(TODAY, 2);
+var NAME = {en:'영어', ma:'수학', ko:'국어', sc:'과학', etc:'기타'};
+var classes = [], cur = null, QUIZ_LABEL = {};
+
+// 퀴즈 연결 목록: 본문 암기(sq)·어법 어휘(gv)·단어장 예문(vq) × 반 × 단원 — 정적 JSON 에서 단원 이름을 읽는다
+var SETS = [['sq','본문 암기','sentence-quiz/'],['gv','어법·어휘','grammar-quiz/'],['vq','단어장 예문','vocab-quiz/']];
+function loadQuizOptions(){
+  var sel = $('hwQuiz'), jobs = [];
+  SETS.forEach(function(st){ ['d1','d2'].forEach(function(sch){
+    jobs.push(fetch(st[2] + sch + '.json?v=' + Date.now()).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }).then(function(d){
+      if (!d || !d.units) return;
+      var g = el('optgroup'); g.label = st[1] + ' · ' + (sch === 'd1' ? '단대1' : '단대2');
+      d.units.forEach(function(u){ var k = st[0] + ':' + sch + ':' + u.name; var o = el('option', null, u.name); o.value = k; g.appendChild(o); QUIZ_LABEL[k] = st[1] + ' · ' + u.name; });
+      return {i: SETS.indexOf(st) * 2 + (sch === 'd1' ? 0 : 1), g: g};
+    }));
+  }); });
+  Promise.all(jobs).then(function(gs){ gs.filter(Boolean).sort(function(a, b){ return a.i - b.i; }).forEach(function(x){ sel.appendChild(x.g); }); if (hwRows.length) render(); });
+  sel.onchange = function(){ if (sel.value && !$('hwTitle').value.trim()) $('hwTitle').value = QUIZ_LABEL[sel.value] + ' 끝내기'; };
+}
+
+function renderTabs(){
+  var t = $('classTabs'); t.innerHTML = '';
+  classes.forEach(function(c){
+    var b = el('button', 'tab', c.name); b.type = 'button'; b.setAttribute('aria-pressed', cur === c.id ? 'true' : 'false');
+    b.onclick = function(){ cur = c.id; try { sessionStorage.setItem('planner_admin_class', cur); } catch (e) {} renderTabs(); loadClass(); };
+    t.appendChild(b);
+  });
+}
+
+var hwRows = [], members = [], days = {}, hwDone = {}, qDone = [];
+function autoDone(h, mid){ if (!h.quiz) return false; return qDone.some(function(q){ return q.member_id === mid && q.quiz === h.quiz && q.at.slice(0,10) >= h.start_day; }); }
+function isDone(h, mid){ return !!(hwDone[mid + ':' + h.id]) || autoDone(h, mid); }
+
+function loadClass(){
+  $('hwBody').innerHTML = '<tr><td colspan="5" class="empty">불러오는 중…</td></tr>';
+  $('stuBody').innerHTML = '<tr><td colspan="6" class="empty">불러오는 중…</td></tr>';
+  var cid = cur, from = addDays(TODAY, -13);
+  Promise.all([
+    j('/rest/v1/planner_homework?class_id=eq.' + encodeURIComponent(cid) + '&due=gte.' + addDays(TODAY, -21) + '&order=due.desc'),
+    j('/rest/v1/class_members?class_id=eq.' + encodeURIComponent(cid) + '&select=member_id,members(id,name,phone,role)')
+  ]).then(function(r){
+    if (cid !== cur) return;
+    hwRows = r[0];
+    members = r[1].map(function(x){ return x.members; }).filter(function(m){ return m && m.role !== 'admin'; }).sort(function(a, b){ return a.name.localeCompare(b.name, 'ko'); });
+    if (!members.length) { hwDone = {}; qDone = []; days = {}; render(); return; }
+    var ids = members.map(function(m){ return m.id; }).join(',');
+    return Promise.all([
+      j('/rest/v1/planner_days?select=member_id,day,minutes,goal,todo,log,rdone&member_id=in.(' + ids + ')&day=gte.' + from),
+      hwRows.length ? j('/rest/v1/planner_hw_done?select=member_id,hw_id&member_id=in.(' + ids + ')&hw_id=in.(' + hwRows.map(function(h){ return h.id; }).join(',') + ')') : Promise.resolve([]),
+      j('/rest/v1/quiz_done?select=member_id,quiz,score,total,at&member_id=in.(' + ids + ')&at=gte.' + addDays(TODAY, -35))
+    ]).then(function(r2){
+      if (cid !== cur) return;
+      days = {}; r2[0].forEach(function(d){ (days[d.member_id] = days[d.member_id] || {})[d.day] = d; });
+      hwDone = {}; r2[1].forEach(function(x){ hwDone[x.member_id + ':' + x.hw_id] = true; });
+      qDone = r2[2];
+      render();
+    });
+  }).catch(function(e){ if (String(e.message) !== '401') { $('stuBody').innerHTML = ''; var tr = el('tr'); var td = el('td', 'empty', '불러오지 못했어요 (' + e.message + '). 표가 아직 없다면 planner_setup.sql 을 먼저 실행하세요.'); td.colSpan = 6; tr.appendChild(td); $('stuBody').appendChild(tr); } });
+}
+
+function level(min){ return !min ? 0 : min < 60 ? 1 : min < 120 ? 2 : min < 240 ? 3 : 4; }
+function render(){
+  // 낸 숙제
+  var hb = $('hwBody'); hb.innerHTML = '';
+  if (!hwRows.length) { var tr0 = el('tr'); var td0 = el('td', 'empty', '최근 3주에 낸 숙제가 없어요'); td0.colSpan = 5; tr0.appendChild(td0); hb.appendChild(tr0); }
+  hwRows.forEach(function(h){
+    var tr = el('tr');
+    var t = el('td', 'wrapc'); t.appendChild(el('b', null, h.title)); t.appendChild(document.createTextNode(' ')); t.appendChild(el('span', 'tag', NAME[h.subject] || '기타')); tr.appendChild(t);
+    tr.appendChild(el('td', 'sub', h.quiz ? (QUIZ_LABEL[h.quiz] || h.quiz) : '—'));
+    var live = h.due >= TODAY;
+    tr.appendChild(el('td', 'sub', md(h.start_day) + ' ~ ' + md(h.due) + (live ? '' : ' (마감)')));
+    var n = members.filter(function(m){ return isDone(h, m.id); }).length;
+    tr.appendChild(el('td', 'num', n + ' / ' + members.length));
+    var td = el('td'); var del = el('button', 'btn ghost', '지우기'); del.type = 'button'; del.style.padding = '3px 10px';
+    del.onclick = function(){
+      if (del.dataset.armed !== '1') { del.dataset.armed = '1'; del.textContent = '정말 지우기'; del.style.background = 'var(--ink)'; del.style.color = '#fff'; setTimeout(function(){ if (del.isConnected) { del.dataset.armed = ''; del.textContent = '지우기'; del.style.background = ''; del.style.color = ''; } }, 4000); return; }
+      api('/rest/v1/planner_homework?id=eq.' + h.id, {method: 'DELETE'}).then(function(r){ if (!r.ok) throw new Error(r.status); loadClass(); }).catch(function(e){ alertMsg('지우지 못했어요 (' + e.message + ')'); });
+    };
+    td.appendChild(del); tr.appendChild(td); hb.appendChild(tr);
+  });
+  // 학생 현황
+  var sb = $('stuBody'); sb.innerHTML = '';
+  if (!members.length) { var tr1 = el('tr'); var td1 = el('td', 'empty', '이 반에 학생이 없어요'); td1.colSpan = 6; tr1.appendChild(td1); sb.appendChild(tr1); return; }
+  var active = hwRows.filter(function(h){ return h.start_day <= TODAY; });
+  var rows = members.map(function(m){
+    var D = days[m.id] || {}, week = 0, mini = [], last = null;
+    for (var i = 6; i >= 0; i--) { var d = addDays(TODAY, -i), min = (D[d] || {}).minutes || 0; week += min; mini.push(level(min)); }
+    Object.keys(D).forEach(function(d){ if ((D[d].minutes || 0) > 0 && (!last || d > last)) last = d; });
+    var gap = last ? Math.round((new Date(TODAY) - new Date(last)) / 86400000) : 99;
+    var overdue = active.filter(function(h){ return h.due < TODAY && !isDone(h, m.id); }).length;
+    var doneN = active.filter(function(h){ return isDone(h, m.id); }).length;
+    var flags = [];
+    if (gap >= 3) flags.push(gap >= 99 ? '기록 없음' : gap + '일째 기록 없음');
+    if (overdue) flags.push('숙제 ' + overdue + '개 밀림');
+    return {m: m, D: D, week: week, mini: mini, today: (D[TODAY] || {}).minutes || 0, doneN: doneN, flags: flags};
+  });
+  rows.sort(function(a, b){ return b.flags.length - a.flags.length || a.m.name.localeCompare(b.m.name, 'ko'); });
+  rows.forEach(function(r){
+    var tr = el('tr');
+    var tn = el('td'); var nb = el('button', 'name', r.m.name); nb.type = 'button'; tn.appendChild(nb);
+    if (r.m.phone) tn.appendChild(el('span', 'sub', ' ' + String(r.m.phone).replace(/\D/g, '').slice(-4)));
+    tr.appendChild(tn);
+    var tm = el('td'); var mini = el('div', 'mini'); r.mini.forEach(function(v){ mini.appendChild(el('span', 'lv' + v)); }); tm.appendChild(mini); tr.appendChild(tm);
+    tr.appendChild(el('td', 'num', hm(r.week)));
+    tr.appendChild(el('td', 'num', r.today ? hm(r.today) : '—'));
+    tr.appendChild(el('td', 'num', r.doneN + ' / ' + active.length));
+    var tf = el('td'); r.flags.forEach(function(f){ tf.appendChild(el('span', 'flag', f)); }); tr.appendChild(tf);
+    sb.appendChild(tr);
+    var det = null;
+    nb.onclick = function(){
+      if (det) { det.remove(); det = null; return; }
+      det = el('tr', 'det'); var td = el('td'); td.colSpan = 6; var L = el('div', 'det-list');
+      var ds = Object.keys(r.D).sort().reverse().slice(0, 7);
+      if (!ds.length) L.appendChild(el('span', 'sub', '최근 2주 기록이 없어요'));
+      ds.forEach(function(d){
+        var x = r.D[d], todo = Array.isArray(x.todo) ? x.todo : [], log = Array.isArray(x.log) ? x.log : [];
+        var line = el('div'); line.appendChild(el('b', null, md(d) + '  ' + hm(x.minutes || 0) + '  '));
+        var txt = [];
+        if (x.goal) txt.push('목표: ' + x.goal);
+        if (todo.length) txt.push('할 일 ' + todo.filter(function(t){ return t.done; }).length + '/' + todo.length + ' (' + todo.slice(0, 4).map(function(t){ return (t.done ? '✓' : '·') + String(t.t || ''); }).join(', ') + (todo.length > 4 ? ' …' : '') + ')');
+        if (log.length) txt.push('한 일: ' + log.slice(0, 3).map(function(l){ return String(l.t || '') + ' ' + (l.m|0) + '분'; }).join(', '));
+        line.appendChild(document.createTextNode(txt.join(' · ') || '공부 시간만 기록'));
+        L.appendChild(line);
+      });
+      td.appendChild(L); det.appendChild(td); tr.after(det);
+    };
+  });
+}
+function alertMsg(m){ $('hwMsg').textContent = m; setTimeout(function(){ if ($('hwMsg').textContent === m) $('hwMsg').textContent = ''; }, 5000); }
+
+$('hwForm').addEventListener('submit', function(e){
+  e.preventDefault(); if (!cur) return;
+  var title = $('hwTitle').value.trim(), s = $('hwStart').value, d = $('hwDue').value;
+  if (!title || !s || !d) return;
+  if (d < s) { alertMsg('마감이 시작보다 빨라요'); return; }
+  $('hwBtn').disabled = true;
+  api('/rest/v1/planner_homework', {method: 'POST', headers: Object.assign({}, HDR, {'Prefer': 'return=minimal'}),
+    body: JSON.stringify({class_id: cur, title: title.slice(0, 120), subject: $('hwSub').value, start_day: s, due: d, quiz: $('hwQuiz').value || null})})
+    .then(function(r){ $('hwBtn').disabled = false; if (!r.ok) throw new Error(r.status); $('hwTitle').value = ''; $('hwQuiz').value = ''; alertMsg('냈어요'); loadClass(); })
+    .catch(function(e){ $('hwBtn').disabled = false; alertMsg('내지 못했어요 (' + e.message + ')'); });
+});
+
+loadQuizOptions();
+j('/rest/v1/classes?select=id,name&order=name').then(function(cs){
+  classes = cs; var saved = null; try { saved = sessionStorage.getItem('planner_admin_class'); } catch (e) {}
+  cur = classes.some(function(c){ return c.id === saved; }) ? saved : (classes[0] && classes[0].id);
+  renderTabs(); if (cur) loadClass();
+}).catch(function(){ $('classTabs').textContent = '반 목록을 불러오지 못했어요'; });
+})();
+</script>
+</body>
+</html>
