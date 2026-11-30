@@ -1,0 +1,118 @@
+/* ===== 관리 화면 공통 B안 테마(2026-11-30 사용자 «관리 화면 전부 같은 테마로») =====
+   대시보드·로그인 B안과 같은 결: 네모·굵은 검은 선·남색 띠·코랄 #EE8B67·IBM Plex(OFL).
+   각 화면 </head> 바로 앞(그 화면 <style> 뒤)에 <link rel="stylesheet" href="admin-theme.css"> 로 붙여 위 규칙을 덮어쓴다.
+   기능 코드는 그대로 — 되돌리려면 그 link 한 줄만 지우면 된다.
+   대상: admin · grade · test · clinic · clinic-admin · qna-admin · chat
+   (reports-admin · planner-admin · lecture-admin · makeup-admin 은 이미 B안이라 안 붙임) */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap');
+
+:root{
+  --b-ink:#111111;--b-navy:#0D132B;--b-coral:#EE8B67;--b-paper:#F3F4F6;--b-line:#CFCFCF;
+  --b-muted:#5A6474;--b-red:#B23A1A;--b-green:#1B7A4D;
+  --b-sans:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --b-mono:'IBM Plex Mono',Consolas,monospace;
+  /* 옛 화면들이 쓰는 이름 전부를 B안 값으로 */
+  --navy:#0D132B;--indigo:#0D132B;--bg:#F3F4F6;--surface:#F3F4F6;--card:#FFFFFF;--border:#CFCFCF;
+  --accent:#111111;--accent2:#111111;--accent-light:rgba(238,139,103,.16);--text:#111111;--muted:#5A6474;
+  --green:#1B7A4D;--red:#B23A1A;--yellow:#8A6A12;--radius:0px;--r:0px;--sh:none;
+  --primary:#0D132B;--primary-light:#E7E9F0;--danger:#B23A1A;--danger-light:rgba(178,58,26,.08);
+}
+
+/* ---- 글꼴·바탕 ---- */
+body{font-family:var(--b-sans);background:var(--b-paper);color:var(--b-ink);letter-spacing:0}
+body :is(button,input,select,textarea,.btn-primary,.btn-green,.btn-red,.btn-outline){font-family:var(--b-sans) !important}
+.orb,body::before{display:none !important}
+
+/* ---- 모서리 = 전부 네모(돌아가는 동그라미·라디오만 예외) ---- */
+*:not(.spinner-ring):not(input[type=radio]),*::before,*::after{border-radius:0 !important}
+
+/* ---- 머리 띠 ---- */
+.header{background:#fff !important;backdrop-filter:none !important;border-bottom:2px solid var(--b-ink) !important}
+.logo-text,.logo{font-family:var(--b-mono) !important;font-weight:700 !important;letter-spacing:-.02em !important;color:var(--b-ink) !important;
+  background:none !important;-webkit-text-fill-color:currentColor !important;font-size:19px}
+.logo-text::after,.logo::after{content:'.';color:var(--b-coral)}
+.admin-badge{background:var(--b-ink) !important;color:#fff !important;font-family:var(--b-mono)}
+#chat-noti{background:var(--b-coral) !important;color:var(--b-ink) !important;border:2px solid var(--b-ink)}
+.top-bar h2,.section-head h2,.card h2,.card-title,h1{letter-spacing:-.01em}
+
+/* ---- 왼쪽 메뉴·휴대폰 아래 메뉴 ---- */
+.sidebar{background:#fff !important;border-right:2px solid var(--b-ink) !important}
+.sidebar-label{font-family:var(--b-mono);color:var(--b-ink) !important;letter-spacing:.06em}
+.sidebar-item{color:#333 !important;font-weight:500}
+.sidebar-item:hover{background:var(--b-paper) !important;color:var(--b-ink) !important}
+.sidebar-item.active{background:var(--b-navy) !important;color:#fff !important;font-weight:700;box-shadow:4px 0 0 var(--b-coral) inset}
+.sidebar-divider{background:var(--b-ink) !important;height:2px !important}
+.mobile-nav,.mobile-more-menu{background:#fff !important;border-color:var(--b-ink) !important;border-top-width:2px !important}
+.mobile-nav .active{color:var(--b-ink) !important;box-shadow:0 -3px 0 var(--b-coral) inset}
+
+/* ---- 큰 판(패널·카드·모달) = 굵은 선 + 검은 그림자 ---- */
+.main .tab-panel.active,.card,.modal,.login-box,.grid-wrap{border:2px solid var(--b-ink) !important;box-shadow:6px 6px 0 var(--b-ink) !important;background:#fff}
+.section-title::after{height:2px !important;background:var(--b-ink) !important}
+.divider{height:2px !important;background:var(--b-ink) !important}
+
+/* ---- 목록 칸 = 굵은 선만 ---- */
+.quiz-item,.notice-item,.excel-preview,.clinic-item,.student-card,.tpl-card,.q,.q-item,.nav-card,.guide,.student,.name-popup,#member-popup{
+  border:2px solid var(--b-ink) !important;box-shadow:none !important;background:#fff}
+.nav-card:hover,.clinic-item:hover,.quiz-item:hover{transform:translate(2px,2px);box-shadow:none !important}
+.nav-card.active{background:var(--b-navy) !important;color:#fff !important;border-color:var(--b-ink) !important;box-shadow:4px 4px 0 var(--b-coral) !important}
+.nav-card.active :is(.card-label,.card-title,.card-sub){color:#fff !important}
+.nav-card .card-label{color:var(--b-ink) !important;font-family:var(--b-mono)}
+.guide{border-left:6px solid var(--b-coral) !important}
+.excel-drop,.upload-area,.nav-card-add{border:2px dashed var(--b-ink) !important;background:#fff !important;color:var(--b-ink) !important}
+.excel-drop:hover,.upload-area:hover,.nav-card-add:hover{background:var(--b-paper) !important}
+
+/* ---- 입력 칸 ---- */
+body :is(input[type=text],input[type=tel],input[type=password],input[type=number],input[type=date],input[type=search],input:not([type]),select,textarea):not(.cell-input){
+  border:2px solid var(--b-ink) !important;background:#fff !important;color:var(--b-ink)}
+body :is(input,select,textarea):not(.cell-input):focus{outline:none;box-shadow:3px 3px 0 var(--b-coral) !important}
+.cell-input:focus{background:rgba(238,139,103,.12) !important}
+.cell-input.selected{background:rgba(238,139,103,.18) !important;box-shadow:inset 0 0 0 2px var(--b-ink) !important}
+input[type=checkbox],input[type=radio]{accent-color:var(--b-ink)}
+
+/* ---- 단추: 주 단추 = 검정 + 코랄 그림자 / 보조 = 흰 바탕 굵은 선 ---- */
+.btn-add,.btn-upload,.btn-primary,.btn-save,.submit-btn,.tpl-save,.login-box button,.batch-bar .btn-batch,.chat-input-row button{
+  background:var(--b-ink) !important;color:#fff !important;border:2px solid var(--b-ink) !important;box-shadow:3px 3px 0 var(--b-coral) !important;
+  transition:transform .08s,box-shadow .08s}
+:is(.btn-add,.btn-upload,.btn-primary,.btn-save,.submit-btn,.tpl-save,.login-box button,.batch-bar .btn-batch,.chat-input-row button):not(:disabled):hover{
+  opacity:1 !important;transform:translate(1px,1px);box-shadow:2px 2px 0 var(--b-coral) !important}
+:is(.btn-add,.btn-upload,.btn-primary,.btn-save,.submit-btn,.tpl-save,.login-box button,.chat-input-row button):not(:disabled):active{transform:translate(3px,3px);box-shadow:0 0 0 var(--b-coral) !important}
+.btn-sm,.btn-outline,.btn-preview,.btn-green,.btn-excel-upload,.btn-dec,.btn-chk,.back-btn,.batch-bar .btn-clear,.tab,.logout-btn{
+  background:#fff !important;color:var(--b-ink) !important;border:2px solid var(--b-ink) !important}
+:is(.btn-sm,.btn-outline,.btn-preview,.btn-green,.btn-excel-upload,.btn-dec,.back-btn,.batch-bar .btn-clear,.tab):hover{background:var(--b-ink) !important;color:#fff !important}
+.btn-outline.active,.tab.on,.btn-chk.on{background:var(--b-navy) !important;color:#fff !important;border-color:var(--b-ink) !important}
+.btn-chk{color:var(--b-green) !important;border-color:var(--b-green) !important}
+.btn-chk.on{background:var(--b-green) !important;color:#fff !important}
+.btn-del,.btn-del-sm,.btn-red,.del-btn{background:#fff !important;color:var(--b-red) !important;border:2px solid var(--b-red) !important}
+:is(.btn-del,.btn-del-sm,.btn-red,.del-btn):hover{background:var(--b-red) !important;color:#fff !important}
+/* 머리 띠 안 «성적 현황» 처럼 인라인으로 남색 칠한 단추는 남색 유지 */
+.header .btn-sm[style*="#0D132B"]{background:var(--b-navy) !important;color:#fff !important;box-shadow:3px 3px 0 var(--b-coral)}
+
+/* ---- 표 ---- */
+.member-table th,.grid-table th,.score-grid th{font-family:var(--b-mono);color:var(--b-ink) !important;background:#fff !important;border-bottom:2px solid var(--b-ink) !important;letter-spacing:.02em}
+.member-table tr:hover td{background:rgba(238,139,103,.08) !important}
+.grid-table th.col-selectable:hover{background:var(--b-paper) !important;color:var(--b-ink) !important}
+
+/* ---- 뱃지·번호 ---- */
+.badge-admin,.badge-user,.badge,.class-badge,.notice-badge{border:1.5px solid currentColor}
+.badge-admin{background:var(--b-navy) !important;color:#fff !important;border-color:var(--b-navy)}
+.quiz-num{background:var(--b-navy) !important;color:#fff !important;font-family:var(--b-mono)}
+.stat-num,.member-count span{font-family:var(--b-mono)}
+
+/* ---- 알림 띠 ---- */
+.toast{border:2px solid var(--b-ink) !important;box-shadow:4px 4px 0 var(--b-ink) !important;background:#fff !important;color:var(--b-ink) !important}
+.toast.ok{border-color:var(--b-green) !important;color:var(--b-green) !important}
+.toast.err,.toast.error{border-color:var(--b-red) !important;color:var(--b-red) !important}
+
+/* ---- 채팅(chat.html) ---- */
+.conv-item.active{background:rgba(238,139,103,.14) !important;border-left:4px solid var(--b-coral) !important}
+.chat-msg{border:2px solid var(--b-ink) !important}
+.chat-msg.admin{background:var(--b-navy) !important;color:#fff !important;border-color:var(--b-navy) !important}
+.chat-msg.parent{background:#fff !important;color:var(--b-ink) !important}
+
+/* ---- 클리닉 관리(clinic-admin.html): 초록 띠 → 남색 띠 ---- */
+#app > .top-bar{background:var(--b-navy) !important;color:#fff;border-bottom:2px solid var(--b-ink)}
+#app > .top-bar .logout-btn{background:transparent !important;color:#fff !important;border-color:#fff !important}
+#app .tabs{border-bottom:2px solid var(--b-ink) !important;background:#fff !important}
+#app .tab-btn.active{color:var(--b-ink) !important;border-bottom-color:var(--b-coral) !important;font-weight:700}
+.sms-btn{border:2px solid currentColor !important}
+.login-box h1{color:var(--b-ink) !important;font-family:var(--b-mono)}
