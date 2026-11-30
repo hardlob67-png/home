@@ -237,9 +237,8 @@ body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun 
 .menu-card:active{transform:translate(6px,6px);box-shadow:0 0 0 #111}
 .mc-row{display:flex;justify-content:space-between;align-items:baseline}
 .quiz-card[onclick*="'listening'"]{display:none}   /* 듣기 딕테이션 닫음(11-30 사용자 «퀴즈에서 듣기는 이제 닫아두자») — 다시 열려면 이 줄만 지우기 */
-.menu-card.planner-card{grid-column:1/-1;min-height:120px;background:#0D132B;color:#fff;box-shadow:6px 6px 0 #EE8B67}
-.menu-card.planner-card .mc-svg{stroke:#fff}
-.menu-card.planner-card:hover{box-shadow:4px 4px 0 #EE8B67}
+.menu-card.planner-card{grid-column:1/-1;min-height:120px}   /* 한 줄 전체(카드 5개 → 2×2 + 1줄), 색은 다른 카드와 같게(11-30 사용자 «추천대로») */
+.planner-sum{font-size:15px;font-weight:500;color:#5A6474;margin-top:4px}
 .menu-card .mc-title{font-size:28px;font-weight:700;margin:0}
 .mc-arr{font-size:22px}
 .section-title::after{height:2px;background:#111}
@@ -331,7 +330,7 @@ body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun 
           <svg class="mc-svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 5h16v15H4z"></path><path d="M4 9h16M9 3v4M15 3v4"></path><path d="M8 14l2.5 2.5L16 12"></path></svg>
           <span id="planner-badge" style="display:none;background:#EE8B67;border:2px solid #111;font-size:13px;font-weight:700;padding:1px 7px"></span>
         </span>
-        <span class="mc-row"><span class="mc-title">스터디 플래너</span><span class="mc-arr">→</span></span>
+        <span class="mc-row"><span><span class="mc-title">스터디 플래너</span><span class="planner-sum" id="planner-sum" style="display:block">오늘 할 일 정하고 공부 시간 기록하기</span></span><span class="mc-arr">→</span></span>
       </button>
       <button type="button" class="menu-card" onclick="openOdabiReport()">
         <svg class="mc-svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"></path></svg>
@@ -442,14 +441,26 @@ document.getElementById('hero-name').textContent = user.name;
   try{
     const d = new Date(), today = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     const get = p => fetch(SUPA_URL + p, {headers:HDR}).then(r => r.ok ? r.json() : []);
-    const [hw, done, qd] = await Promise.all([
+    const [hw, done, qd, pd, rt] = await Promise.all([
       get('/rest/v1/planner_homework?select=id,quiz,start_day&start_day=lte.'+today+'&due=gte.'+today),
       get('/rest/v1/planner_hw_done?select=hw_id&member_id=eq.'+user.id),
-      get('/rest/v1/quiz_done?select=quiz,at&member_id=eq.'+user.id+'&order=at.desc&limit=200')
+      get('/rest/v1/quiz_done?select=quiz,at&member_id=eq.'+user.id+'&order=at.desc&limit=200'),
+      get('/rest/v1/planner_days?select=todo,rdone,minutes&member_id=eq.'+user.id+'&day=eq.'+today),
+      get('/rest/v1/planner_routines?select=id,days,start_day,end_day&member_id=eq.'+user.id)
     ]);
     const dset = new Set((done||[]).map(x => x.hw_id));
     const left = (hw||[]).filter(h => !dset.has(h.id) && !(h.quiz && (qd||[]).some(q => q.quiz === h.quiz && q.at.slice(0,10) >= h.start_day))).length;
     if(left){ const b = document.getElementById('planner-badge'); b.textContent = '숙제 ' + left; b.style.display = ''; }
+    // 오늘 요약(11-30): 할 일 완료 수(반복 포함)·공부 시간·남은 숙제
+    const p = (pd||[])[0] || {}, todo = Array.isArray(p.todo) ? p.todo : [], rdone = p.rdone || {};
+    const bit = 1 << ((d.getDay() + 6) % 7);
+    const rts = (rt||[]).filter(r => (r.days & bit) && r.start_day <= today && (!r.end_day || r.end_day >= today) && rdone[r.id] !== 'skip');
+    const total = todo.length + rts.length, fin = todo.filter(t => t.done).length + rts.filter(r => rdone[r.id] === true).length;
+    const parts = [];
+    if(total) parts.push('오늘 할 일 ' + fin + '/' + total);
+    if(p.minutes) parts.push('공부 ' + Math.floor(p.minutes/60) + '시간 ' + (p.minutes%60) + '분');
+    if(left) parts.push('숙제 ' + left + '개 남음');
+    if(parts.length) document.getElementById('planner-sum').textContent = parts.join(' · ');
   }catch(e){}
 })();
 
