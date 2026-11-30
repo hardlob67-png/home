@@ -92,6 +92,30 @@
   @media(min-width:600px){.tab-panel{max-width:540px;margin:0 auto}}
 </style>
 <link rel="stylesheet" href="admin-theme.css?v=20261130"><!-- 관리 화면 공통 B안 테마(11-30) — 되돌리려면 이 줄만 지움 -->
+<style>/* 11-30 사용자 «글씨 크기랑 박스 전체적으로 키워」 — 테마 뒤에 둬서 이김 */
+@media(min-width:600px){.tab-panel{max-width:820px!important}}
+#app{font-size:17px}
+.top-bar h2{font-size:21px!important}
+.tab-btn{font-size:17px!important;padding:16px 0!important}
+.student-card{padding:20px!important}
+.student-name{font-size:20px!important}
+.class-badge{font-size:13px!important}
+.student-meta{font-size:14px!important}
+.sms-btn{font-size:17px!important;padding:15px 0!important}
+.sms-btn svg{width:20px!important;height:20px!important}
+.form-label{font-size:15px!important}
+.form-select,.form-input,.form-textarea,.search-bar input,.class-filter{font-size:17px!important}
+.submit-btn{font-size:18px!important;padding:17px!important}
+.clinic-item .info{font-size:17px!important}
+.tpl-card h3{font-size:17px!important}.tpl-card textarea{font-size:16px!important}
+.empty-msg{font-size:16px}
+.sch-sum b{font-size:34px!important}.sch-sum span{font-size:15px!important}.sch-sum div{padding:14px 16px!important}
+.sch-head{font-size:20px!important;padding:13px 16px!important}.sch-head .loc{font-size:16px!important}
+.sch-row{font-size:18px!important;padding:13px 16px!important;flex-wrap:wrap}
+.sch-row .t{min-width:72px!important}.sch-row .m{font-size:15px!important}.sch-row .st{font-size:14px!important;padding:4px 9px!important}
+.sch-note{font-size:15px!important}
+.sch-btns{display:flex;gap:8px;width:100%;margin-top:8px}
+</style>
 </head>
 <body>
 
@@ -333,10 +357,13 @@ function renderStudents(list){
 }
 
 /* ── SMS ── */
-async function sms(id,type){
+async function sms(id,type,btnEl){
   const s=allStudents.find(x=>x.id===id);
   if(!s||!s.phone){toast('전화번호 없음',1);return}
-  const btn=document.getElementById((type==='a'?'a-':'d-')+id);
+  // 11-30 사용자 «실수 안 하게 보내기 전에 확인»
+  const nTo=[...new Set([s.phone,s.student_phone].filter(Boolean))].length;
+  if(!confirm(`${s.name} 학생 ${type==='a'?'등원':'하원'} 문자를 보낼까요?\n(보호자·학생 ${nTo}명에게 발송)`))return;
+  const btn=btnEl||document.getElementById((type==='a'?'a-':'d-')+id);
   btn.classList.add('sending');
 
   const now=new Date();
@@ -418,6 +445,7 @@ async function clinicSms(studentId,phone,type,i){
   const name=student?student.name:'학생';
   const parentPhone=phone;
   if(!parentPhone){toast('전화번호 없음',1);return}
+  if(!confirm(`${name} 학생 ${type==='a'?'등원':'하원'} 문자를 보낼까요?`))return;
 
   const btn=document.getElementById((type==='a'?'ca-':'cd-')+i);
   btn.classList.add('sending');
@@ -470,7 +498,10 @@ async function loadSchedule(){
       list.map(r=>{const s=allStudents.find(x=>x.id===r.member_id);
         return `<div class="sch-row"><span class="t">${esc((r.clinic_time||'').slice(0,5))}</span><span class="n">${esc(s?s.name:(r.member_name||''))}</span>`+
           `<span class="m">${s?esc(classLabel(s)):''}${r.memo?' · '+esc(r.memo):''}</span>`+
-          `<span class="st${r.reminder_sent?' ok':''}">${r.reminder_sent?'안내 문자 보냄':'문자 대기'}</span></div>`}).join('')+'</div>';
+          `<span class="st${r.reminder_sent?' ok':''}">${r.reminder_sent?'안내 문자 보냄':'문자 대기'}</span>`+
+          (s?`<div class="sch-btns"><button class="sms-btn arrive" onclick="sms('${s.id}','a',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12h18M12 3v18"/></svg>등원</button>`+
+             `<button class="sms-btn depart" onclick="sms('${s.id}','d',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>하원</button></div>`:'')+
+          `</div>`}).join('')+'</div>';
   }).join('');
 }
 
