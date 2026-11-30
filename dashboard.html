@@ -237,7 +237,8 @@ body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun 
 .menu-card:active{transform:translate(6px,6px);box-shadow:0 0 0 #111}
 .mc-row{display:flex;justify-content:space-between;align-items:baseline}
 .quiz-card[onclick*="'listening'"]{display:none}   /* 듣기 딕테이션 닫음(11-30 사용자 «퀴즈에서 듣기는 이제 닫아두자») — 다시 열려면 이 줄만 지우기 */
-.menu-card.planner-card{grid-column:1/-1;min-height:120px}   /* 한 줄 전체(카드 5개 → 2×2 + 1줄), 색은 다른 카드와 같게(11-30 사용자 «추천대로») */
+.menu-card.planner-card{min-height:120px}
+.landing-menu.top-pair{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:22px}   /* 한 줄 전체(카드 5개 → 2×2 + 1줄), 색은 다른 카드와 같게(11-30 사용자 «추천대로») */
 .planner-sum{font-size:15px;font-weight:500;color:#5A6474;margin-top:4px}
 .landing-menu > .menu-card:last-child:nth-child(even){grid-column:1/-1}   /* 카드가 홀수면 마지막 카드가 한 줄 — 혼자 남는 칸 없게 */
 .menu-card .mc-title{font-size:28px;font-weight:700;margin:0}
@@ -324,8 +325,9 @@ body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun 
       <div class="hero-greeting" id="hero-date"></div>
       <h1 class="hero-title"><span id="hero-name">학생</span> 님,<br>오늘도 해 볼까요?</h1>
     </div>
-    <div class="landing-menu">
-      <!-- 스터디 플래너(2026-11-30): 한 줄 전체 카드 — 받은 숙제 중 안 한 것이 있으면 «숙제 N» -->
+    <!-- 맨 위 한 줄: 스터디 플래너 | 인강 반반(11-30 사용자) -->
+    <div class="landing-menu top-pair">
+      <!-- 스터디 플래너(2026-11-30): 카드 — 받은 숙제 중 안 한 것이 있으면 «숙제 N» -->
       <button type="button" class="menu-card planner-card" onclick="location.href='planner.html?v='+Date.now()">
         <span style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
           <svg class="mc-svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 5h16v15H4z"></path><path d="M4 9h16M9 3v4M15 3v4"></path><path d="M8 14l2.5 2.5L16 12"></path></svg>
@@ -333,6 +335,13 @@ body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun 
         </span>
         <span class="mc-row"><span><span class="mc-title">스터디 플래너</span><span class="planner-sum" id="planner-sum" style="display:block">오늘 할 일 정하고 공부 시간 기록하기</span></span><span class="mc-arr">→</span></span>
       </button>
+      <!-- 인강(2026-11-30): 유료 온라인 강의 — 강좌 목록·수강 신청·시청 -->
+      <button type="button" class="menu-card" onclick="location.href='lecture.html?v='+Date.now()">
+        <svg class="mc-svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M3 4h18v12H3z"></path><path d="M8 20h8M12 16v4"></path><path d="M10 7.5l4.5 2.5L10 12.5z"></path></svg>
+        <span class="mc-row"><span class="mc-title">인강</span><span class="mc-arr">→</span></span>
+      </button>
+    </div>
+    <div class="landing-menu">
       <button type="button" class="menu-card" onclick="openOdabiReport()">
         <svg class="mc-svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"></path></svg>
         <span class="mc-row"><span class="mc-title">성적표</span><span class="mc-arr">→</span></span>
@@ -352,11 +361,6 @@ body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun 
           <span id="makeup-new" style="display:none;background:#EE8B67;border:2px solid #111;font-size:13px;font-weight:700;padding:1px 7px">새 영상</span>
         </span>
         <span class="mc-row"><span class="mc-title">보강 영상</span><span class="mc-arr">→</span></span>
-      </button>
-      <!-- 인강(2026-11-30): 유료 온라인 강의 — 강좌 목록·수강 신청·시청 -->
-      <button type="button" class="menu-card" onclick="location.href='lecture.html?v='+Date.now()">
-        <svg class="mc-svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M3 4h18v12H3z"></path><path d="M8 20h8M12 16v4"></path><path d="M10 7.5l4.5 2.5L10 12.5z"></path></svg>
-        <span class="mc-row"><span class="mc-title">인강</span><span class="mc-arr">→</span></span>
       </button>
     </div>
   </div>
@@ -425,6 +429,7 @@ function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'
 const user = JSON.parse(sessionStorage.getItem('qhub_user')||'null');
 if(!user) location.href='index.html';
 if(user && user.role==='clinic_admin'){ location.href='clinic-admin.html'; }
+if(user && user.role==='learner'){ location.replace('lecture.html'); }   // 외부 수강생은 인강만(11-30)
 document.getElementById('username').textContent = user.name;
 if(user.role==='admin') document.getElementById('admin-btn').style.display='';
 if((user.role||'user')==='user') document.getElementById('pw-btn').style.display='';

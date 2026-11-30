@@ -95,11 +95,18 @@ button{font-family:inherit}
 <body>
 <div class="header">
   <a class="logo" href="dashboard.html">META ENGLISH</a>
-  <div style="display:flex;gap:8px"><a class="btn-sm" id="toList" href="#" hidden>← 강좌 목록</a><a class="btn-sm" href="dashboard.html">대시보드</a></div>
+  <div style="display:flex;gap:8px"><a class="btn-sm" id="toList" href="#" hidden>← 강좌 목록</a><a class="btn-sm" id="toDash" href="dashboard.html">대시보드</a><a class="btn-sm" id="logout" href="#" hidden>로그아웃</a></div>
 </div>
 <section class="band"><div class="band-in"><h1 id="bandTitle">인강</h1><p id="bandSub">이현우 T 온라인 강의</p></div></section>
 
 <div class="wrap">
+  <!-- 구글 로그인 안내(학원 계정·비로그인): 인강은 학원생도 구글 계정으로 따로 신청(11-30 사용자) -->
+  <div id="vGate" hidden class="box" style="max-width:560px">
+    <div class="box-h"><b>인강은 Google 계정으로 이용해요</b></div>
+    <div class="desc" style="white-space:normal">학원 수업 계정과는 따로예요. 학원생도 Google 계정으로 로그인해 수강 신청하면, 결제 확인 뒤 바로 볼 수 있어요.</div>
+    <div class="buy" style="background:#fff"><a class="btn" href="oauth.html?start=google" style="text-decoration:none">Google로 로그인</a><span class="note">처음이면 이름·연락처만 한 번 입력해요</span></div>
+  </div>
+
   <!-- 강좌 목록 -->
   <div id="vList"><div class="grid" id="grid"><div class="empty">불러오는 중…</div></div></div>
 
@@ -154,9 +161,16 @@ const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
 const token = sessionStorage.getItem('qhub_token');
 const user = JSON.parse(sessionStorage.getItem('qhub_user') || 'null');
-if (!user || !token) location.replace('index.html');
+// 인강은 구글 계정(learner)과 관리자만 — 학원 계정·비로그인은 구글 로그인 안내(11-30 사용자)
+const ALLOWED = !!(user && token && (user.role === 'learner' || user.role === 'admin'));
 const HDR = {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'};
 const IS_ADMIN = user && user.role === 'admin';
+// 외부 수강생(learner): 대시보드 대신 로그아웃(11-30)
+if (user && user.role === 'learner') {
+  document.getElementById('toDash').hidden = true; document.getElementById('logout').hidden = false;
+  document.querySelector('.logo').setAttribute('href', 'lecture.html');
+  document.getElementById('logout').onclick = e => { e.preventDefault(); sessionStorage.clear(); location.replace('index.html'); };
+}
 async function rpc(fn, args){
   const r = await fetch(SUPA_URL + '/rest/v1/rpc/' + fn, {method: 'POST', headers: HDR, body: JSON.stringify(args || {})});
   if (r.status === 401) { sessionStorage.clear(); location.replace('index.html'); throw new Error('401'); }
@@ -374,8 +388,11 @@ async function route(){
   loadCatalog();
 }
 $('toList').onclick = e => { e.preventDefault(); location.hash = ''; };
-window.addEventListener('hashchange', route);
-route();
+if (ALLOWED) { window.addEventListener('hashchange', route); route(); }
+else {
+  $('vList').hidden = true; $('vCourse').hidden = true; $('vGate').hidden = false;
+  if (!user) { $('toDash').textContent = '처음 화면'; $('toDash').setAttribute('href', 'index.html'); }
+}
 </script>
 </body>
 </html>

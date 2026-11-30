@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>META ENGLISH - 인강 수강생 로그인</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap">
+<!-- 외부 수강생(인강만) 구글 로그인(2026-11-30): ?start=google → Supabase Auth 구글 로그인 → 돌아오면 auth_oauth 로 우리 토큰
+     처음 가입 때만 이름·휴대폰·개인정보 동의를 받는다. 비밀번호는 우리가 갖지 않는다. -->
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#0D132B;--black:#111;--accent:#EE8B67;--muted:#5A6474}
+body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#fff;color:var(--black);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:40px 24px;word-break:keep-all}
+.form{width:100%;max-width:420px;display:flex;flex-direction:column;gap:24px}
+.logo{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:22px}.logo span{color:var(--accent)}
+h1{font-size:30px;font-weight:700;border-bottom:2px solid var(--black);padding-bottom:12px}
+p{font-size:15px;line-height:1.7;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:6px}
+label{font-family:'IBM Plex Mono','IBM Plex Sans KR',monospace;font-size:13px;font-weight:700;letter-spacing:.06em}
+input[type=text],input[type=tel]{height:50px;border:none;border-bottom:2px solid var(--black);padding:0 2px;font-size:18px;font-family:inherit;outline:none;background:transparent}
+input:focus{border-bottom-color:var(--accent)}
+.agree{border:2px solid var(--black);padding:14px;font-size:13px;line-height:1.7;color:#333}
+.agree label{display:flex;gap:8px;align-items:flex-start;font-family:inherit;font-size:15px;letter-spacing:0;margin-top:8px;cursor:pointer}
+.btn{height:58px;border:none;background:var(--black);color:#fff;font-size:18px;font-weight:700;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:0 22px;box-shadow:5px 5px 0 var(--accent)}
+.btn:disabled{opacity:.5}
+.btn .arr{font-family:'IBM Plex Mono',monospace;color:var(--accent)}
+.msg{font-size:14px;padding:10px 12px;border:2px solid #B23A1A;background:#FDF0EC;color:#B23A1A}
+[hidden]{display:none!important}
+a{color:var(--black)}
+</style>
+</head>
+<body>
+<div class="form">
+  <div class="logo">META ENGLISH<span>.</span></div>
+  <div id="wait"><h1>잠시만요</h1><p id="waitText">구글 계정을 확인하고 있어요…</p></div>
+  <div id="profile" hidden style="display:flex;flex-direction:column;gap:22px">
+    <h1>인강 수강생 가입</h1>
+    <p>처음 한 번만 입력해요. 결제·수강 안내와 영상 워터마크에 씁니다.</p>
+    <div class="field"><label for="pName">이름</label><input type="text" id="pName" maxlength="30" autocomplete="name"></div>
+    <div class="field"><label for="pPhone">휴대폰 번호</label><input type="tel" id="pPhone" maxlength="13" placeholder="010-0000-0000" autocomplete="tel"></div>
+    <div class="agree">
+      <b>개인정보 수집·이용 동의 (필수)</b><br>
+      수집 항목: 이름, 휴대폰 번호, 구글 계정 이메일<br>
+      이용 목적: 인강 수강 관리, 결제·수강 안내 연락, 영상 워터마크 표시<br>
+      보관 기간: 회원 탈퇴 시까지(법령에 따라 보관해야 하는 기록은 그 기간까지)<br>
+      동의하지 않으면 가입할 수 없어요.
+      <label><input type="checkbox" id="pAgree"> 위 내용에 동의합니다</label>
+    </div>
+    <div class="msg" id="pMsg" hidden></div>
+    <button class="btn" id="pBtn" type="button">가입하고 인강 보기<span class="arr">→</span></button>
+  </div>
+  <div id="fail" hidden style="display:flex;flex-direction:column;gap:18px">
+    <h1>로그인하지 못했어요</h1>
+    <div class="msg" id="failText"></div>
+    <a class="btn" href="index.html" style="text-decoration:none">처음 화면으로<span class="arr">→</span></a>
+  </div>
+</div>
+<script>
+const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
+const $ = id => document.getElementById(id);
+const PROVIDERS = ['google', 'kakao'];
+function fail(t){ $('wait').hidden = true; $('profile').hidden = true; $('fail').hidden = false; $('failText').textContent = t; }
+
+// 1) 시작: ?start=google → 구글 로그인 화면으로(돌아올 곳 = 이 페이지)
+const qs = new URLSearchParams(location.search);
+const start = qs.get('start');
+if (start && PROVIDERS.includes(start)) {
+  location.replace(SUPA_URL + '/auth/v1/authorize?provider=' + start + '&redirect_to=' + encodeURIComponent(location.origin + location.pathname));
+} else {
+  // 2) 돌아옴: 주소 #access_token=… (바로 지워서 기록·화면에 남지 않게)
+  const h = new URLSearchParams((location.hash || '').slice(1));
+  let at = h.get('access_token');
+  if (h.get('error')) { history.replaceState(null, '', location.pathname); fail('구글 로그인이 취소됐거나 실패했어요. (' + (h.get('error_description') || h.get('error')) + ')'); }
+  else if (at) { history.replaceState(null, '', location.pathname); try { sessionStorage.setItem('oauth_at', at); } catch (e) {} go({}); }
+  else { try { at = sessionStorage.getItem('oauth_at'); } catch (e) {} if (at) go({}); else location.replace('index.html'); }
+}
+
+async function go(extra){
+  let at = null; try { at = sessionStorage.getItem('oauth_at'); } catch (e) {}
+  if (!at) { fail('로그인 정보가 없어요. 처음 화면에서 다시 시작해 주세요.'); return; }
+  let r, d = {};
+  try {
+    r = await fetch(SUPA_URL + '/functions/v1/auth_oauth', {method: 'POST', headers: {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY, 'Content-Type': 'application/json'}, body: JSON.stringify(Object.assign({access_token: at}, extra))});
+    d = await r.json().catch(() => ({}));
+  } catch (e) { fail('서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.'); return; }
+  if (d.token) {
+    try { sessionStorage.removeItem('oauth_at'); } catch (e) {}
+    sessionStorage.setItem('qhub_token', d.token); sessionStorage.setItem('qhub_user', JSON.stringify(d.user));
+    location.replace(d.user.role === 'admin' ? 'admin.html' : d.user.role === 'learner' ? 'lecture.html' : 'dashboard.html');
+    return;
+  }
+  if (d.need_profile) {
+    $('wait').hidden = true; $('profile').hidden = false;
+    if (!$('pName').value) $('pName').value = d.name_hint || '';
+    return;
+  }
+  $('pBtn').disabled = false;
+  if (d.error === 'exists') { showP('이미 학원 회원으로 등록된 이름·번호예요. 학원생은 처음 화면에서 이름과 비밀번호로 로그인해 주세요.'); return; }
+  if (d.error === 'bad_profile') { showP('이름과 휴대폰 번호(010으로 시작하는 10~11자리)를 확인해 주세요.'); return; }
+  if (d.error === 'invalid_token') { try { sessionStorage.removeItem('oauth_at'); } catch (e) {} fail('구글 로그인이 만료됐어요. 처음 화면에서 다시 시작해 주세요.'); return; }
+  fail('로그인하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+}
+function showP(t){ $('pMsg').hidden = false; $('pMsg').textContent = t; }
+$('pBtn').onclick = () => {
+  const name = $('pName').value.trim(), phone = $('pPhone').value.replace(/\D/g, '');
+  if (!name) { showP('이름을 넣어 주세요.'); return; }
+  if (!/^01\d{8,9}$/.test(phone)) { showP('휴대폰 번호를 확인해 주세요.'); return; }
+  if (!$('pAgree').checked) { showP('개인정보 수집·이용에 동의해야 가입할 수 있어요.'); return; }
+  $('pBtn').disabled = true; $('pMsg').hidden = true;
+  go({name, phone, agree: true});
+};
+</script>
+</body>
+</html>

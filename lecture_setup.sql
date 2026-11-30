@@ -147,6 +147,7 @@ declare
   v_l record; v_s record; v_pos int;
 begin
   if v_uid is null then return jsonb_build_object('error', 'login'); end if;
+  if coalesce(public.app_role(), '') not in ('learner', 'admin') then return jsonb_build_object('error', 'need_google'); end if;   -- 인강은 구글 계정으로만(11-30)
   select l.id, l.course_id, l.title, l.provider, l.video_ref, l.preview, c.published into v_l
     from public.lecture_lessons l join public.lecture_courses c on c.id = l.course_id where l.id = p_lesson;
   if not found then return jsonb_build_object('error', 'none'); end if;
@@ -191,6 +192,7 @@ returns text language plpgsql volatile security definer set search_path = '' as 
 declare v_uid uuid := public.user_id(); v_price int;
 begin
   if v_uid is null then return 'none'; end if;
+  if coalesce(public.app_role(), '') <> 'learner' then return 'need_google'; end if;   -- 인강은 구글 계정으로만(11-30)
   select price into v_price from public.lecture_courses where id = p_course and published;
   if not found then return 'none'; end if;
   if public.lecture_enrolled(p_course) then return 'enrolled'; end if;
