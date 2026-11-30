@@ -236,6 +236,7 @@ body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun 
 .menu-card:hover{transform:translate(2px,2px);border-color:#111;box-shadow:4px 4px 0 #111}
 .menu-card:active{transform:translate(6px,6px);box-shadow:0 0 0 #111}
 .mc-row{display:flex;justify-content:space-between;align-items:baseline}
+.quiz-card[onclick*="'listening'"]{display:none}   /* 듣기 딕테이션 닫음(11-30 사용자 «퀴즈에서 듣기는 이제 닫아두자») — 다시 열려면 이 줄만 지우기 */
 .menu-card.planner-card{grid-column:1/-1;min-height:120px;background:#0D132B;color:#fff;box-shadow:6px 6px 0 #EE8B67}
 .menu-card.planner-card .mc-svg{stroke:#fff}
 .menu-card.planner-card:hover{box-shadow:4px 4px 0 #EE8B67}
