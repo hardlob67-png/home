@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>인강 관리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap">
+<!-- 인강 관리(2026-11-30): 강좌·강의 등록, 신청 승인(수강권), 연장·회수·환불 표시, 진도 -->
+<style>
+:root{--ink:#111;--navy:#0D132B;--coral:#EE8B67;--paper:#F3F4F6;--muted:#5A6474;--line:#CFCFCF;--sans:'IBM Plex Sans KR','Malgun Gothic',sans-serif;--mono:'IBM Plex Mono',Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);font-size:15px;line-height:1.5}
+header{background:var(--navy);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{font-family:var(--mono);font-weight:700;font-size:18px}.brand i{font-style:normal;color:var(--coral)}
+header a{color:#fff;border:2px solid #fff;padding:4px 12px;text-decoration:none;font-weight:700;font-size:14px}
+header a.first{margin-left:auto}
+.wrap{max-width:1150px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:18px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{border:2px solid var(--ink);background:#fff;font:inherit;font-weight:700;padding:6px 14px;cursor:pointer}
+.tab[aria-pressed="true"]{background:var(--ink);color:#fff;box-shadow:3px 3px 0 var(--coral)}
+.box{background:#fff;border:2px solid var(--ink)}
+.box-h{display:flex;align-items:baseline;gap:10px;padding:12px 14px;border-bottom:2px solid var(--ink);flex-wrap:wrap}
+.box-h b{font-size:16px}.box-h .sub{margin-left:auto}
+.sub{font-family:var(--mono);font-size:12px;color:var(--muted)}
+form.f{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px;align-items:end}
+form.f label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--muted);font-family:var(--mono)}
+form.f input,form.f select,form.f textarea{border:2px solid var(--ink);font-family:var(--sans);font-size:15px;padding:6px 8px;background:#fff;color:var(--ink);min-width:0}
+form.f textarea{min-height:90px;resize:vertical}
+form.f .w2{grid-column:span 2}form.f .w4{grid-column:1/-1}
+.chk{flex-direction:row!important;align-items:center;gap:6px!important}
+.btn{border:2px solid var(--ink);background:var(--ink);color:#fff;font:inherit;font-weight:700;padding:7px 14px;cursor:pointer;box-shadow:3px 3px 0 var(--coral)}
+.btn.ghost{background:#fff;color:var(--ink);box-shadow:none}
+.btn.sm{padding:3px 10px;font-size:13px;box-shadow:none}
+.btn:disabled{opacity:.5}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;vertical-align:middle}
+th{font-family:var(--mono);font-size:12px;color:var(--muted);border-bottom:2px solid var(--ink)}
+td.num{font-family:var(--mono);text-align:right}
+td.wrapc{white-space:normal;min-width:200px}
+tr.sel td{background:#FFF4EF}
+.chip{font-size:12px;font-weight:700;border:1.5px solid var(--ink);padding:0 6px;display:inline-block}
+.chip.on{background:var(--ink);color:#fff}.chip.off{background:#ddd}.chip.wait{background:var(--coral)}
+.row-btns{display:flex;gap:6px;flex-wrap:wrap}
+.empty{padding:16px 14px;color:var(--muted)}
+.msg{font-size:13px;color:#B23A1A}
+.bar{height:8px;width:80px;background:#E4E4E4;border:1px solid var(--ink);display:inline-block;vertical-align:middle}
+.bar i{display:block;height:100%;background:var(--coral)}
+[hidden]{display:none!important}
+@media(max-width:720px){form.f{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><span class="brand">LECTURE<i>.</i> 관리</span><a class="first" href="lecture.html">학생 화면</a><a href="admin.html">← 관리자</a></header>
+<div class="wrap">
+  <div class="tabs">
+    <button class="tab" data-v="courses" aria-pressed="true" type="button">강좌·강의</button>
+    <button class="tab" data-v="orders" aria-pressed="false" type="button">신청·수강생</button>
+    <button class="tab" data-v="progress" aria-pressed="false" type="button">진도</button>
+  </div>
+
+  <!-- 강좌·강의 -->
+  <section id="v-courses" style="display:flex;flex-direction:column;gap:18px">
+    <div class="box">
+      <div class="box-h"><b>강좌</b><span class="sub">줄을 누르면 아래에서 고치고 강의를 넣어요</span></div>
+      <div class="tbl"><table><thead><tr><th>강좌</th><th>공개</th><th style="text-align:right">가격</th><th style="text-align:right">기간</th><th style="text-align:right">강의</th><th style="text-align:right">수강생</th></tr></thead><tbody id="cBody"></tbody></table></div>
+    </div>
+    <div class="box">
+      <div class="box-h"><b id="cFormTitle">새 강좌</b><span class="sub" id="cFormSub"></span></div>
+      <form class="f" id="cForm">
+        <label class="w2">강좌 이름<input id="cTitle" maxlength="100" required></label>
+        <label class="w2">한 줄 소개<input id="cSubtitle" maxlength="150" placeholder="예: 고1 내신 어법 8강 완성"></label>
+        <label>가격(원)<input id="cPrice" type="number" min="0" step="1000" value="0"></label>
+        <label>수강 기간(일)<input id="cDays" type="number" min="1" max="1000" value="90"></label>
+        <label>순서<input id="cSort" type="number" value="0"></label>
+        <label class="chk"><input id="cPub" type="checkbox"> 학생에게 공개</label>
+        <label class="w4">강좌 소개<textarea id="cDesc" maxlength="4000" placeholder="누구를 위한 강좌인지, 무엇을 배우는지, 교재 등"></textarea></label>
+        <div class="w4 row-btns"><button class="btn" type="submit" id="cSave">강좌 저장</button><button class="btn ghost" type="button" id="cNew">새 강좌로</button><button class="btn ghost" type="button" id="cDel" hidden>강좌 지우기</button><span class="msg" id="cMsg"></span></div>
+      </form>
+    </div>
+    <div class="box" id="lBox" hidden>
+      <div class="box-h"><b>강의</b><span class="sub">유튜브는 «일부 공개»로 올리고 주소를 붙여 넣으세요</span></div>
+      <div class="tbl"><table><thead><tr><th>순서</th><th>강의</th><th style="text-align:right">분</th><th>영상</th><th>미리보기</th><th></th></tr></thead><tbody id="lBody"></tbody></table></div>
+      <form class="f" id="lForm" style="border-top:2px solid var(--ink)">
+        <label>순서<input id="lIdx" type="number" min="1" value="1"></label>
+        <label class="w2">강의 제목<input id="lTitle" maxlength="150" required></label>
+        <label>분량(분)<input id="lMin" type="number" min="0" max="600"></label>
+        <label class="w2">유튜브 주소 또는 영상 ID<input id="lRef" required placeholder="https://youtu.be/..."></label>
+        <label class="chk"><input id="lPrev" type="checkbox"> 미리보기(신청 전에도 공개)</label>
+        <div class="row-btns" style="align-self:center"><button class="btn" type="submit" id="lSave">강의 추가</button><button class="btn ghost" type="button" id="lCancel" hidden>고치기 취소</button></div>
+        <span class="msg w4" id="lMsg"></span>
+      </form>
+    </div>
+  </section>
+
+  <!-- 신청·수강생 -->
+  <section id="v-orders" hidden style="display:flex;flex-direction:column;gap:18px">
+    <div class="box">
+      <div class="box-h"><b>수강 신청</b><span class="sub">입금을 확인하면 «수강권 주기» — 강좌 기간만큼 열려요</span></div>
+      <div class="tbl"><table><thead><tr><th>신청일</th><th>학생</th><th>강좌</th><th style="text-align:right">금액</th><th>상태</th><th></th></tr></thead><tbody id="oBody"></tbody></table></div>
+    </div>
+    <div class="box">
+      <div class="box-h"><b>수강생</b><span class="sub">연장 = 남은 기간 뒤로 30일 · 회수 = 바로 닫힘 · 환불 표시 = 닫고 환불로 기록</span></div>
+      <div class="tbl"><table><thead><tr><th>학생</th><th>강좌</th><th>기간</th><th>상태</th><th></th></tr></thead><tbody id="eBody"></tbody></table></div>
+      <form class="f" id="gForm" style="border-top:2px solid var(--ink)">
+        <label class="w2">학생 이름(정확히)<input id="gName" required placeholder="예: 김하늘"></label>
+        <label>강좌<select id="gCourse"></select></label>
+        <div class="row-btns" style="align-self:end"><button class="btn" type="submit">직접 수강권 주기</button></div>
+        <span class="msg w4" id="gMsg"></span>
+      </form>
+    </div>
+  </section>
+
+  <!-- 진도 -->
+  <section id="v-progress" hidden>
+    <div class="box">
+      <div class="box-h"><b>진도</b><select id="pCourse" style="border:2px solid var(--ink);font:inherit;padding:4px 6px"></select><span class="sub">강의별 본 비율(90% 이상 = 다 봄)</span></div>
+      <div class="tbl"><table id="pTable"></table></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
+const token = sessionStorage.getItem('qhub_token');
+let user = null; try { user = JSON.parse(sessionStorage.getItem('qhub_user') || 'null'); } catch (e) {}
+if (!user || !token) { location.replace('index.html'); return; }
+if (user.role !== 'admin') { location.replace('dashboard.html'); return; }
+const HDR = {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'};
+async function api(path, opt){ const r = await fetch(SUPA_URL + path, Object.assign({headers: HDR}, opt || {})); if (r.status === 401) { sessionStorage.clear(); location.replace('index.html'); throw new Error('401'); } return r; }
+async function j(path){ const r = await api(path); if (!r.ok) throw new Error(r.status); return r.json(); }
+async function send(path, method, body, prefer){ const r = await api(path, {method, headers: Object.assign({}, HDR, {'Prefer': prefer || 'return=minimal'}), body: body ? JSON.stringify(body) : undefined}); if (!r.ok) throw new Error((await r.text()).slice(0, 160) || r.status); return prefer === 'return=representation' ? r.json() : null; }
+async function rpc(fn, args){ const r = await api('/rest/v1/rpc/' + fn, {method: 'POST', body: JSON.stringify(args || {})}); if (!r.ok) throw new Error((await r.text()).slice(0, 160)); return r.json(); }
+const $ = id => document.getElementById(id);
+function el(tag, cls, txt){ const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function won(n){ return (n || 0).toLocaleString('ko-KR'); }
+function ymd(t){ const d = new Date(t); return (d.getMonth()+1) + '.' + d.getDate(); }
+function ytId(s){ s = String(s || '').trim(); const m = s.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([A-Za-z0-9_-]{11})/); if (m) return m[1]; return /^[A-Za-z0-9_-]{11}$/.test(s) ? s : ''; }
+function flash(id, m){ $(id).textContent = m; setTimeout(() => { if ($(id).textContent === m) $(id).textContent = ''; }, 5000); }
+function arm(btn, label, fn){ btn.onclick = () => { if (btn.dataset.armed !== '1') { btn.dataset.armed = '1'; const o = btn.textContent; btn.textContent = label; setTimeout(() => { if (btn.isConnected) { btn.dataset.armed = ''; btn.textContent = o; } }, 4000); return; } fn(); }; }
+
+let courses = [], selC = null, lessons = [], editL = null, enrolls = [];
+
+// ---- 강좌 ----
+async function loadCourses(){
+  courses = await j('/rest/v1/lecture_courses?select=*&order=sort,id');
+  const counts = await j('/rest/v1/lecture_lessons?select=course_id');
+  enrolls = await j('/rest/v1/lecture_enrollments?select=id,member_id,course_id,starts_at,ends_at,status,members(name,phone)&order=ends_at.desc');
+  const b = $('cBody'); b.innerHTML = '';
+  if (!courses.length) { const tr = el('tr'); const td = el('td', 'empty', '아직 강좌가 없어요. 아래에서 첫 강좌를 만드세요.'); td.colSpan = 6; tr.appendChild(td); b.appendChild(tr); }
+  courses.forEach(c => {
+    const tr = el('tr', selC === c.id ? 'sel' : ''); tr.style.cursor = 'pointer';
+    tr.appendChild(el('td', null, c.title));
+    const tp = el('td'); tp.appendChild(el('span', 'chip ' + (c.published ? 'on' : 'off'), c.published ? '공개' : '비공개')); tr.appendChild(tp);
+    tr.appendChild(el('td', 'num', won(c.price)));
+    tr.appendChild(el('td', 'num', c.days + '일'));
+    tr.appendChild(el('td', 'num', String(counts.filter(x => x.course_id === c.id).length)));
+    tr.appendChild(el('td', 'num', String(enrolls.filter(e => e.course_id === c.id && e.status === 'active' && new Date(e.ends_at) > new Date()).length)));
+    tr.onclick = () => selectCourse(c.id);
+    b.appendChild(tr);
+  });
+  ['gCourse', 'pCourse'].forEach(id => { const s = $(id), v = s.value; s.innerHTML = ''; courses.forEach(c => { const o = el('option', null, c.title); o.value = c.id; s.appendChild(o); }); if (v) s.value = v; });
+}
+function fillCourse(c){
+  $('cFormTitle').textContent = c ? '강좌 고치기' : '새 강좌'; $('cFormSub').textContent = c ? c.title : '';
+  $('cTitle').value = c ? c.title : ''; $('cSubtitle').value = c ? (c.subtitle || '') : ''; $('cPrice').value = c ? c.price : 0;
+  $('cDays').value = c ? c.days : 90; $('cSort').value = c ? c.sort : 0; $('cPub').checked = c ? c.published : false; $('cDesc').value = c ? (c.description || '') : '';
+  $('cDel').hidden = !c; $('cSave').textContent = c ? '고친 내용 저장' : '강좌 만들기';
+}
+async function selectCourse(id){ selC = id; fillCourse(courses.find(c => c.id === id)); $('lBox').hidden = false; await loadCourses(); await loadLessons(); }
+$('cNew').onclick = () => { selC = null; fillCourse(null); $('lBox').hidden = true; loadCourses(); };
+$('cForm').onsubmit = async e => {
+  e.preventDefault();
+  const body = {title: $('cTitle').value.trim(), subtitle: $('cSubtitle').value.trim() || null, price: +$('cPrice').value || 0, days: +$('cDays').value || 90, sort: +$('cSort').value || 0, published: $('cPub').checked, description: $('cDesc').value.trim() || null};
+  try {
+    if (selC) { await send('/rest/v1/lecture_courses?id=eq.' + selC, 'PATCH', body); flash('cMsg', '저장했어요'); }
+    else { const r = await send('/rest/v1/lecture_courses', 'POST', body, 'return=representation'); selC = r[0].id; $('lBox').hidden = false; flash('cMsg', '만들었어요. 이제 아래에서 강의를 넣으세요'); }
+    await loadCourses(); fillCourse(courses.find(c => c.id === selC)); loadLessons();
+  } catch (err) { flash('cMsg', '저장하지 못했어요: ' + err.message); }
+};
+arm($('cDel'), '정말 지우기(강의·수강권 모두)', async () => { try { await send('/rest/v1/lecture_courses?id=eq.' + selC, 'DELETE'); selC = null; fillCourse(null); $('lBox').hidden = true; loadCourses(); } catch (err) { flash('cMsg', '지우지 못했어요: ' + err.message); } });
+
+// ---- 강의 ----
+async function loadLessons(){
+  if (!selC) return;
+  lessons = await j('/rest/v1/lecture_lessons?select=*&course_id=eq.' + selC + '&order=idx,id');
+  const b = $('lBody'); b.innerHTML = '';
+  if (!lessons.length) { const tr = el('tr'); const td = el('td', 'empty', '강의가 없어요. 아래에서 넣으세요.'); td.colSpan = 6; tr.appendChild(td); b.appendChild(tr); }
+  lessons.forEach(l => {
+    const tr = el('tr', editL === l.id ? 'sel' : '');
+    tr.appendChild(el('td', 'num', String(l.idx)));
+    tr.appendChild(el('td', 'wrapc', l.title));
+    tr.appendChild(el('td', 'num', l.minutes == null ? '—' : String(l.minutes)));
+    const tv = el('td', 'sub', l.provider === 'youtube' ? 'youtube · ' + l.video_ref : l.provider); tr.appendChild(tv);
+    tr.appendChild(el('td', null, l.preview ? '공개' : ''));
+    const ta = el('td'); const bx = el('div', 'row-btns');
+    const be = el('button', 'btn ghost sm', '고치기'); be.type = 'button'; be.onclick = () => { editL = l.id; $('lIdx').value = l.idx; $('lTitle').value = l.title; $('lMin').value = l.minutes == null ? '' : l.minutes; $('lRef').value = l.video_ref; $('lPrev').checked = l.preview; $('lSave').textContent = '고친 내용 저장'; $('lCancel').hidden = false; loadLessons(); };
+    const bd = el('button', 'btn ghost sm', '지우기'); bd.type = 'button'; arm(bd, '정말 지우기', async () => { try { await send('/rest/v1/lecture_lessons?id=eq.' + l.id, 'DELETE'); loadLessons(); loadCourses(); } catch (err) { flash('lMsg', '지우지 못했어요: ' + err.message); } });
+    bx.appendChild(be); bx.appendChild(bd); ta.appendChild(bx); tr.appendChild(ta); b.appendChild(tr);
+  });
+  if (!editL) $('lIdx').value = (lessons.reduce((m, l) => Math.max(m, l.idx), 0) || 0) + 1;
+}
+function resetLesson(){ editL = null; $('lTitle').value = ''; $('lMin').value = ''; $('lRef').value = ''; $('lPrev').checked = false; $('lSave').textContent = '강의 추가'; $('lCancel').hidden = true; }
+$('lCancel').onclick = () => { resetLesson(); loadLessons(); };
+$('lForm').onsubmit = async e => {
+  e.preventDefault();
+  const id = ytId($('lRef').value);
+  if (!id) { flash('lMsg', '유튜브 주소(또는 11자리 영상 ID)를 확인해 주세요'); return; }
+  const body = {course_id: selC, idx: +$('lIdx').value || 1, title: $('lTitle').value.trim(), minutes: $('lMin').value === '' ? null : +$('lMin').value, provider: 'youtube', video_ref: id, preview: $('lPrev').checked};
+  try {
+    if (editL) await send('/rest/v1/lecture_lessons?id=eq.' + editL, 'PATCH', body); else await send('/rest/v1/lecture_lessons', 'POST', body);
+    resetLesson(); await loadLessons(); loadCourses(); flash('lMsg', '저장했어요');
+  } catch (err) { flash('lMsg', '저장하지 못했어요: ' + err.message); }
+};
+
+// ---- 신청·수강생 ----
+const ST = {requested: '신청', paid: '결제됨', approved: '수강권 줌', canceled: '취소', refunded: '환불'};
+function who(m){ return m ? m.name + (m.phone ? ' ' + String(m.phone).replace(/\D/g, '').slice(-4) : '') : '—'; }
+async function loadOrders(){
+  const orders = await j('/rest/v1/lecture_orders?select=id,member_id,course_id,amount,status,created_at,members(name,phone)&order=created_at.desc&limit=200');
+  const b = $('oBody'); b.innerHTML = '';
+  if (!orders.length) { const tr = el('tr'); const td = el('td', 'empty', '신청이 없어요'); td.colSpan = 6; tr.appendChild(td); b.appendChild(tr); }
+  orders.forEach(o => {
+    const c = courses.find(x => x.id === o.course_id) || {};
+    const tr = el('tr');
+    tr.appendChild(el('td', 'sub', ymd(o.created_at)));
+    tr.appendChild(el('td', null, who(o.members)));
+    tr.appendChild(el('td', null, c.title || '(지운 강좌)'));
+    tr.appendChild(el('td', 'num', won(o.amount)));
+    const ts = el('td'); ts.appendChild(el('span', 'chip ' + (o.status === 'requested' ? 'wait' : o.status === 'approved' ? 'on' : 'off'), ST[o.status] || o.status)); tr.appendChild(ts);
+    const ta = el('td'); const bx = el('div', 'row-btns');
+    if (o.status === 'requested' || o.status === 'paid') {
+      const g = el('button', 'btn sm', '입금 확인 · 수강권 주기'); g.type = 'button';
+      arm(g, (c.days || 90) + '일 열기 — 누르면 확정', async () => { try { await rpc('lecture_grant', {p_member: o.member_id, p_course: o.course_id, p_days: c.days || 90, p_order: o.id}); refreshOrders(); } catch (err) { alert('수강권을 주지 못했어요: ' + err.message); } });
+      const x = el('button', 'btn ghost sm', '신청 취소'); x.type = 'button';
+      arm(x, '정말 취소', async () => { try { await send('/rest/v1/lecture_orders?id=eq.' + o.id, 'PATCH', {status: 'canceled', updated_at: new Date().toISOString()}); refreshOrders(); } catch (err) {} });
+      bx.appendChild(g); bx.appendChild(x);
+    }
+    ta.appendChild(bx); tr.appendChild(ta); b.appendChild(tr);
+  });
+  const eb = $('eBody'); eb.innerHTML = '';
+  if (!enrolls.length) { const tr = el('tr'); const td = el('td', 'empty', '수강생이 없어요'); td.colSpan = 5; tr.appendChild(td); eb.appendChild(tr); }
+  enrolls.forEach(e => {
+    const c = courses.find(x => x.id === e.course_id) || {};
+    const live = e.status === 'active' && new Date(e.ends_at) > new Date();
+    const tr = el('tr');
+    tr.appendChild(el('td', null, who(e.members)));
+    tr.appendChild(el('td', null, c.title || '(지운 강좌)'));
+    tr.appendChild(el('td', 'sub', ymd(e.starts_at) + ' ~ ' + ymd(e.ends_at)));
+    const ts = el('td'); ts.appendChild(el('span', 'chip ' + (live ? 'on' : 'off'), live ? '수강 중' : e.status === 'refunded' ? '환불' : e.status === 'revoked' ? '회수' : '기간 끝')); tr.appendChild(ts);
+    const ta = el('td'); const bx = el('div', 'row-btns');
+    const ext = el('button', 'btn ghost sm', '+30일'); ext.type = 'button'; ext.onclick = async () => { try { await rpc('lecture_grant', {p_member: e.member_id, p_course: e.course_id, p_days: 30}); refreshOrders(); } catch (err) { alert(err.message); } };
+    bx.appendChild(ext);
+    if (live) {
+      const rv = el('button', 'btn ghost sm', '회수'); rv.type = 'button'; arm(rv, '정말 회수', async () => { await send('/rest/v1/lecture_enrollments?id=eq.' + e.id, 'PATCH', {status: 'revoked'}); refreshOrders(); });
+      const rf = el('button', 'btn ghost sm', '환불 표시'); rf.type = 'button'; arm(rf, '환불로 닫기', async () => {
+        await send('/rest/v1/lecture_enrollments?id=eq.' + e.id, 'PATCH', {status: 'refunded'});
+        await send('/rest/v1/lecture_orders?member_id=eq.' + e.member_id + '&course_id=eq.' + e.course_id + '&status=eq.approved', 'PATCH', {status: 'refunded', updated_at: new Date().toISOString()});
+        refreshOrders();
+      });
+      bx.appendChild(rv); bx.appendChild(rf);
+    }
+    ta.appendChild(bx); tr.appendChild(ta); eb.appendChild(tr);
+  });
+}
+async function refreshOrders(){ await loadCourses(); await loadOrders(); }
+$('gForm').onsubmit = async e => {
+  e.preventDefault();
+  const name = $('gName').value.trim(), cid = +$('gCourse').value, c = courses.find(x => x.id === cid);
+  if (!name || !c) return;
+  try {
+    const ms = await j('/rest/v1/members?select=id,name,phone&role=neq.admin&name=eq.' + encodeURIComponent(name));
+    if (!ms.length) { flash('gMsg', '«' + name + '» 학생을 찾지 못했어요'); return; }
+    if (ms.length > 1) { flash('gMsg', '같은 이름이 ' + ms.length + '명이에요(' + ms.map(m => String(m.phone || '').slice(-4)).join(', ') + ') — 신청 목록에서 승인해 주세요'); return; }
+    await rpc('lecture_grant', {p_member: ms[0].id, p_course: cid, p_days: c.days});
+    $('gName').value = ''; flash('gMsg', name + ' 학생에게 «' + c.title + '» ' + c.days + '일을 열었어요'); refreshOrders();
+  } catch (err) { flash('gMsg', '주지 못했어요: ' + err.message); }
+};
+
+// ---- 진도 ----
+async function loadProgress(){
+  const cid = +$('pCourse').value, t = $('pTable'); t.innerHTML = '';
+  if (!cid) { t.appendChild(el('tr', 'empty', '강좌가 없어요')); return; }
+  const ls = await j('/rest/v1/lecture_lessons?select=id,idx,title&course_id=eq.' + cid + '&order=idx,id');
+  const es = enrolls.filter(e => e.course_id === cid);
+  const ids = es.map(e => e.member_id);
+  const pr = ids.length && ls.length ? await j('/rest/v1/lecture_progress?select=member_id,lesson_id,watched_pct,updated_at&member_id=in.(' + ids.join(',') + ')&lesson_id=in.(' + ls.map(l => l.id).join(',') + ')') : [];
+  const head = el('tr'); head.appendChild(el('th', null, '학생')); ls.forEach(l => { const th = el('th', null, String(l.idx)); th.title = l.title; head.appendChild(th); }); head.appendChild(el('th', null, '마지막')); t.appendChild(head);
+  if (!es.length) { const tr = el('tr'); const td = el('td', 'empty', '이 강좌 수강생이 없어요'); td.colSpan = ls.length + 2; tr.appendChild(td); t.appendChild(tr); return; }
+  es.forEach(e => {
+    const tr = el('tr'); tr.appendChild(el('td', null, who(e.members))); let last = null;
+    ls.forEach(l => {
+      const p = pr.find(x => x.member_id === e.member_id && x.lesson_id === l.id), v = p ? p.watched_pct : 0;
+      if (p && (!last || p.updated_at > last)) last = p.updated_at;
+      const td = el('td'); const b = el('span', 'bar'); const i = el('i'); i.style.width = v + '%'; b.appendChild(i); td.appendChild(b); td.appendChild(el('span', 'sub', ' ' + v)); tr.appendChild(td);
+    });
+    tr.appendChild(el('td', 'sub', last ? ymd(last) : '—')); t.appendChild(tr);
+  });
+}
+$('pCourse').onchange = loadProgress;
+
+// ---- 탭 ----
+document.querySelectorAll('.tab').forEach(t => t.onclick = async () => {
+  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-pressed', x === t ? 'true' : 'false'));
+  ['courses', 'orders', 'progress'].forEach(v => $('v-' + v).hidden = v !== t.dataset.v);
+  if (t.dataset.v === 'orders') await refreshOrders();
+  if (t.dataset.v === 'progress') { await loadCourses(); loadProgress(); }
+});
+fillCourse(null);
+loadCourses().catch(err => { const tr = el('tr'); const td = el('td', 'empty', '불러오지 못했어요(' + err.message + '). lecture_setup.sql 을 먼저 실행했는지 확인하세요.'); td.colSpan = 6; tr.appendChild(td); $('cBody').appendChild(tr); });
+})();
+</script>
+</body>
+</html>

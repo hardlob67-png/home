@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>META ENGLISH - 인강</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap">
+<!-- 유료 인강(2026-11-30): 강좌 목록 → 강좌(강의·진도·수강 기간·신청) → 재생(이어 보기·배속·동시 접속 1대·이름 워터마크)
+     영상 주소는 lecture_play() 가 수강권·미리보기 확인 뒤에만 내줌. 결제는 지금 «신청 → 선생님 확인 후 수강권»(수동) -->
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#0D132B;--coral:#EE8B67;--muted:#5A6474;--paper:#F3F4F6}
+body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:var(--paper);color:#111;min-height:100vh;word-break:keep-all;-webkit-user-select:none;user-select:none}
+a{color:#111}
+button{font-family:inherit}
+.header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:2px solid #111;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.logo{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:20px;letter-spacing:-.02em;text-decoration:none}
+.logo::after{content:'.';color:var(--coral)}
+.btn-sm{border:2px solid #111;background:#fff;color:#111;padding:7px 12px;font-size:15px;font-weight:700;cursor:pointer;text-decoration:none}
+.btn-sm:hover{background:#111;color:#fff}
+.btn{border:2px solid #111;background:#111;color:#fff;font-size:16px;font-weight:700;padding:11px 20px;cursor:pointer;box-shadow:4px 4px 0 var(--coral)}
+.btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--coral)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.ghost{background:#fff;color:#111;box-shadow:none}
+.band{background:var(--navy);color:#fff}
+.band-in{max-width:1100px;margin:0 auto;padding:26px 24px;display:flex;flex-direction:column;gap:6px}
+.band h1{font-size:34px;font-weight:700;text-wrap:balance}
+.band p{color:#C9CFE3;font-size:15px}
+.wrap{max-width:1100px;margin:0 auto;padding:28px 24px 80px;display:flex;flex-direction:column;gap:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+.ccard{background:#fff;border:2px solid #111;box-shadow:6px 6px 0 #111;padding:22px;display:flex;flex-direction:column;gap:12px;text-align:left;color:#111;cursor:pointer;transition:transform .08s,box-shadow .08s;min-height:170px}
+.ccard:hover{transform:translate(2px,2px);box-shadow:4px 4px 0 #111}
+.ccard .t{font-size:21px;font-weight:700;line-height:1.35}
+.ccard .s{font-size:14px;color:var(--muted);line-height:1.5}
+.ccard .m{margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:8px;font-family:'IBM Plex Mono','IBM Plex Sans KR',monospace;font-size:14px}
+.chip{font-family:'IBM Plex Sans KR',sans-serif;font-size:13px;font-weight:700;border:2px solid #111;padding:1px 8px;white-space:nowrap}
+.chip.on{background:#111;color:#fff}
+.chip.wait{border-style:dashed}
+.chip.price{background:var(--coral)}
+.chip.draft{background:#ddd}
+.empty{background:#fff;border:2px dashed #9A9A9A;padding:40px;text-align:center;font-size:17px;color:var(--muted)}
+.box{background:#fff;border:2px solid #111}
+.box-h{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:2px solid #111;flex-wrap:wrap}
+.box-h b{font-size:18px}
+.desc{padding:16px 18px;font-size:15px;line-height:1.8;white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+.buy{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 18px;border-top:2px solid #111;background:#FFF8F4}
+.buy .price{font-family:'IBM Plex Mono',monospace;font-size:24px;font-weight:700}
+.buy .note{font-size:14px;color:var(--muted);flex:1 1 220px}
+.lessons{list-style:none}
+.lessons li{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid #D5D5D5;cursor:pointer}
+.lessons li:last-child{border-bottom:0}
+.lessons li.lock{cursor:default;color:var(--muted)}
+.lessons li.cur{background:#FFF4EF}
+.lessons .no{font-family:'IBM Plex Mono',monospace;font-weight:700;width:34px;flex:none}
+.lessons .tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.lessons .tt span{font-size:16px;font-weight:500}
+.pbar{height:6px;background:#E4E4E4;border:1px solid #111;max-width:240px}
+.pbar i{display:block;height:100%;background:var(--coral)}
+.lessons .rt{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--muted);white-space:nowrap}
+/* 재생기(보강 영상과 같은 방식) */
+.player{background:#fff;border:2px solid #111;display:none}
+.player.show{display:block}
+.ptitle{padding:12px 16px;border-bottom:2px solid #111;font-size:18px;font-weight:700;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.stage{position:relative;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}
+.stage > #yt, .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.cover{position:absolute;inset:0;z-index:2;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.cover.paused{background:#000}
+.cover .big{width:84px;height:84px;background:#fff;border:2px solid #111;box-shadow:5px 5px 0 var(--coral);display:none;align-items:center;justify-content:center}
+.cover.paused .big{display:flex}
+.cover .msg{position:absolute;bottom:18px;left:16px;right:16px;text-align:center;color:#fff;font-size:15px;display:none}
+.cover.paused .msg{display:block}
+.ytpatch{position:absolute;left:0;right:0;background:#000;z-index:2;opacity:0;transition:opacity .5s;pointer-events:none}
+.ytpatch.top{top:0;height:20%}
+.ytpatch.bot{bottom:0;height:16%}
+.ytpatch.on{opacity:1;transition:none}
+.wm{position:absolute;z-index:3;pointer-events:none;color:rgba(255,255,255,.16);font-size:clamp(11px,1.8vw,17px);font-weight:700;text-shadow:0 0 2px rgba(0,0,0,.2);white-space:nowrap;transition:opacity .8s}
+.bar{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#111;color:#fff;flex-wrap:wrap}
+.bar button{height:40px;min-width:44px;padding:0 10px;background:#111;color:#fff;border:2px solid #fff;font-size:14px;font-weight:700;cursor:pointer}
+.bar button.on{background:var(--coral);color:#111;border-color:var(--coral)}
+.bar .time{font-family:'IBM Plex Mono',monospace;font-size:14px;min-width:110px}
+.bar input[type=range]{flex:1 1 160px;accent-color:var(--coral);height:28px}
+.stage-wrap.fake-fs{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;justify-content:center}
+.stage-wrap.fake-fs .stage{aspect-ratio:auto;flex:1}
+.stage-wrap:fullscreen{display:flex;flex-direction:column;background:#000}
+.stage-wrap:fullscreen .stage{aspect-ratio:auto;flex:1}
+.notice{padding:14px 18px;border-bottom:2px solid #111;background:#FFF4EF;display:none;gap:10px;align-items:center;flex-wrap:wrap;font-size:15px}
+.notice.show{display:flex}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;font-size:14px;padding:10px 16px;border:2px solid var(--coral);opacity:0;transition:opacity .2s;pointer-events:none;z-index:50;max-width:90vw}
+.toast.on{opacity:1}
+[hidden]{display:none!important}
+@media(max-width:640px){.band-in{padding:20px 16px}.band h1{font-size:26px}.wrap{padding:18px 14px 60px}.ccard{box-shadow:4px 4px 0 #111}.bar .time{min-width:0}.lessons li{padding:12px 14px}}
+</style>
+</head>
+<body>
+<div class="header">
+  <a class="logo" href="dashboard.html">META ENGLISH</a>
+  <div style="display:flex;gap:8px"><a class="btn-sm" id="toList" href="#" hidden>← 강좌 목록</a><a class="btn-sm" href="dashboard.html">대시보드</a></div>
+</div>
+<section class="band"><div class="band-in"><h1 id="bandTitle">인강</h1><p id="bandSub">이현우 T 온라인 강의</p></div></section>
+
+<div class="wrap">
+  <!-- 강좌 목록 -->
+  <div id="vList"><div class="grid" id="grid"><div class="empty">불러오는 중…</div></div></div>
+
+  <!-- 강좌 -->
+  <div id="vCourse" hidden style="display:flex;flex-direction:column;gap:24px">
+    <div class="player" id="player">
+      <div class="ptitle"><span id="ptitle"></span><button class="btn-sm" id="pclose" type="button">닫기</button></div>
+      <div class="notice" id="notice"><span id="noticeText"></span><button class="btn" id="noticeBtn" type="button" hidden>여기서 보기</button></div>
+      <div class="stage-wrap" id="stageWrap">
+        <div class="stage">
+          <div id="yt"></div>
+          <div class="ytpatch top"></div>
+          <div class="ytpatch bot"></div>
+          <div class="cover paused" id="cover">
+            <div class="big"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="#111"></path></svg></div>
+            <div class="msg" id="coverMsg">누르면 재생</div>
+          </div>
+          <div class="wm" id="wm"></div>
+        </div>
+        <div class="bar">
+          <button type="button" id="bPlay" aria-label="재생">▶</button>
+          <button type="button" id="bBack" aria-label="10초 뒤로">-10</button>
+          <button type="button" id="bFwd" aria-label="10초 앞으로">+10</button>
+          <input type="range" id="seek" min="0" max="1000" value="0" aria-label="재생 위치">
+          <span class="time" id="time">0:00 / 0:00</span>
+          <button type="button" class="spd" data-r="0.75">0.75×</button>
+          <button type="button" class="spd on" data-r="1">1×</button>
+          <button type="button" class="spd" data-r="1.25">1.25×</button>
+          <button type="button" class="spd" data-r="1.5">1.5×</button>
+          <button type="button" class="spd" data-r="2">2×</button>
+          <button type="button" id="bFs" aria-label="전체 화면">전체</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="box">
+      <div class="box-h"><b>강의</b><span class="chip" id="cStatus"></span><span style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--muted)" id="cMeta"></span></div>
+      <ul class="lessons" id="lessons"></ul>
+      <div class="buy" id="buy" hidden>
+        <span class="price" id="price"></span>
+        <span class="note" id="buyNote"></span>
+        <button class="btn" id="buyBtn" type="button">수강 신청</button>
+      </div>
+    </div>
+    <div class="box" id="descBox" hidden><div class="box-h"><b>강좌 소개</b></div><div class="desc" id="desc"></div></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
+const token = sessionStorage.getItem('qhub_token');
+const user = JSON.parse(sessionStorage.getItem('qhub_user') || 'null');
+if (!user || !token) location.replace('index.html');
+const HDR = {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'};
+const IS_ADMIN = user && user.role === 'admin';
+async function rpc(fn, args){
+  const r = await fetch(SUPA_URL + '/rest/v1/rpc/' + fn, {method: 'POST', headers: HDR, body: JSON.stringify(args || {})});
+  if (r.status === 401) { sessionStorage.clear(); location.replace('index.html'); throw new Error('401'); }
+  if (!r.ok) throw new Error(fn + ' ' + r.status);
+  return r.json();
+}
+const $ = id => document.getElementById(id);
+function el(tag, cls, txt){ const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function toast(m){ const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); }
+function won(n){ return n ? n.toLocaleString('ko-KR') + '원' : '무료'; }
+function ymd(t){ const d = new Date(t); return d.getFullYear() + '.' + (d.getMonth()+1) + '.' + d.getDate(); }
+function hmin(m){ m = m || 0; return m >= 60 ? Math.floor(m/60) + '시간' + (m%60 ? ' ' + m%60 + '분' : '') : m + '분'; }
+function fmtT(s){ s = Math.max(0, Math.floor(s||0)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(x).padStart(2,'0'); }
+// 이 기기 표시(동시 접속 1대 확인용)
+const DEVICE = (() => { try { let d = localStorage.getItem('lec_dev'); if (!d) { d = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('lec_dev', d); } return d; } catch (e) { return 'nodev-' + Math.random().toString(36).slice(2); } })();
+
+// 걸림돌(완전한 차단은 아님): 오른쪽 클릭·개발자 도구 단축키·저장
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('dragstart', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+  const k = (e.key || '').toLowerCase();
+  if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['i','j','c','k'].includes(k)) || (e.metaKey && e.altKey && ['i','j','c'].includes(k)) || ((e.ctrlKey || e.metaKey) && ['u','s','p'].includes(k))) { e.preventDefault(); e.stopPropagation(); return; }
+  if (e.target.tagName !== 'INPUT' && k === ' ' && $('player').classList.contains('show')) { e.preventDefault(); toggle(); }
+}, true);
+
+let courses = [], course = null, lessons = [], cur = null;
+
+// ---- 강좌 목록 ----
+function statusChip(c){
+  if (c.enrolled) return el('span', 'chip on', '수강 중 · ~' + ymd(c.ends_at));
+  if (c.requested) return el('span', 'chip wait', '신청함 · 확인 중');
+  if (IS_ADMIN && !c.published) return el('span', 'chip draft', '비공개');
+  return el('span', 'chip price', won(c.price));
+}
+async function loadCatalog(){
+  try { courses = await rpc('lecture_catalog'); }
+  catch (e) { $('grid').innerHTML = '<div class="empty">불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>'; return; }
+  const g = $('grid'); g.innerHTML = '';
+  if (!courses.length) { g.appendChild(el('div', 'empty', '곧 강좌가 열려요.')); return; }
+  courses.forEach(c => {
+    const b = el('button', 'ccard'); b.type = 'button';
+    b.appendChild(el('span', 't', c.title));
+    if (c.subtitle) b.appendChild(el('span', 's', c.subtitle));
+    const m = el('span', 'm'); m.appendChild(el('span', null, '강의 ' + c.lessons + '개 · ' + hmin(c.minutes))); m.appendChild(statusChip(c)); b.appendChild(m);
+    b.onclick = () => { location.hash = 'c' + c.id; };
+    g.appendChild(b);
+  });
+}
+
+// ---- 강좌 ----
+async function openCourse(id){
+  if (!courses.length) await loadCatalog();
+  course = courses.find(c => c.id === id);
+  if (!course) { location.hash = ''; return; }
+  $('vList').hidden = true; $('vCourse').hidden = false; $('toList').hidden = false;
+  $('bandTitle').textContent = course.title; $('bandSub').textContent = course.subtitle || '';
+  $('descBox').hidden = !course.description; $('desc').textContent = course.description || '';
+  const st = $('cStatus'); st.replaceWith(Object.assign(statusChip(course), {id: 'cStatus'}));
+  $('cMeta').textContent = '강의 ' + course.lessons + '개 · ' + hmin(course.minutes) + ' · 수강 기간 ' + course.days + '일';
+  renderBuy();
+  await loadLessons();
+  window.scrollTo(0, 0);
+}
+function renderBuy(){
+  const c = course;
+  $('buy').hidden = c.enrolled || IS_ADMIN;
+  $('price').textContent = won(c.price);
+  if (c.requested) { $('buyNote').textContent = '신청했어요. 선생님이 결제 안내를 드리고, 확인되면 바로 열려요.'; $('buyBtn').disabled = true; $('buyBtn').textContent = '신청함'; }
+  else { $('buyNote').textContent = '신청하면 선생님이 결제 방법을 안내해 드려요. 확인되면 ' + c.days + '일 동안 볼 수 있어요. 미리보기 강의는 지금 볼 수 있어요.'; $('buyBtn').disabled = false; $('buyBtn').textContent = '수강 신청'; delete $('buyBtn').dataset.armed; }
+}
+$('buyBtn').onclick = async () => {
+  const b = $('buyBtn');
+  if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = '신청하기 (' + won(course.price) + ')'; return; }
+  b.disabled = true;
+  try {
+    const r = await rpc('lecture_request', {p_course: course.id});
+    if (r === 'ok' || r === 'pending') { course.requested = true; toast('신청했어요. 선생님이 결제 방법을 안내해 드릴게요.'); }
+    else if (r === 'enrolled') { course.enrolled = true; toast('이미 수강 중이에요'); }
+    else toast('지금은 신청할 수 없는 강좌예요');
+  } catch (e) { toast('신청하지 못했어요. 다시 눌러 주세요'); b.disabled = false; }
+  renderBuy(); loadCatalog();
+};
+async function loadLessons(){
+  try { lessons = await rpc('lecture_lessons_of', {p_course: course.id}); } catch (e) { lessons = []; }
+  const ul = $('lessons'); ul.innerHTML = '';
+  if (!lessons.length) { ul.appendChild(el('li', 'lock', '강의가 아직 없어요')); return; }
+  lessons.forEach(l => {
+    const li = el('li', (l.can_play ? '' : 'lock') + (cur === l.id ? ' cur' : ''));
+    li.appendChild(el('span', 'no', String(l.idx).padStart(2, '0')));
+    const t = el('div', 'tt'); t.appendChild(el('span', null, l.title));
+    if (l.can_play && l.watched_pct > 0) { const p = el('div', 'pbar'); const i = el('i'); i.style.width = l.watched_pct + '%'; p.appendChild(i); t.appendChild(p); }
+    li.appendChild(t);
+    li.appendChild(el('span', 'rt', (l.minutes ? l.minutes + '분' : '') + (l.preview && !course.enrolled ? ' · 미리보기' : '') + (l.can_play ? (l.watched_pct >= 90 ? ' · 다 봄' : l.watched_pct > 0 ? ' · ' + l.watched_pct + '%' : '') : ' · 🔒')));
+    if (l.can_play) li.onclick = () => playLesson(l.id, false);
+    ul.appendChild(li);
+  });
+}
+
+// ---- 재생 ----
+let yt = null, ytReady = false, pending = null, tick = null, beatT = null, kicked = false;
+function notice(text, withBtn){ $('notice').classList.toggle('show', !!text); $('noticeText').textContent = text || ''; $('noticeBtn').hidden = !withBtn; }
+async function playLesson(id, force){
+  const l = lessons.find(x => x.id === id); if (!l) return;
+  let r = null;
+  try { r = await rpc('lecture_play', {p_lesson: id, p_device: DEVICE, p_force: !!force}); } catch (e) {}
+  $('player').classList.add('show'); $('ptitle').textContent = String(l.idx).padStart(2, '0') + '. ' + l.title;
+  if (!r || r.error) {
+    if (r && r.error === 'other_device') { notice('다른 기기에서 이 계정으로 보고 있어요. 한 번에 한 기기에서만 볼 수 있어요.', true); $('noticeBtn').onclick = () => playLesson(id, true); }
+    else if (r && r.error === 'locked') notice('수강 신청 후 볼 수 있는 강의예요.');
+    else notice('지금은 이 강의를 열 수 없어요. 잠시 뒤 다시 눌러 주세요.');
+    return;
+  }
+  if (r.provider !== 'youtube') { notice('이 강의는 새 재생기로 옮기는 중이에요. 곧 열려요.'); return; }
+  notice('');
+  if (cur && cur !== id) await beat(true);
+  kicked = false; cur = id; loadBuckets();
+  setPaused(true, r.pos > 10 && l.watched_pct < 95 ? fmtT(r.pos) + '부터 이어서 재생' : '누르면 재생');
+  const opts = {videoId: r.ref, startSeconds: (r.pos > 10 && l.watched_pct < 95) ? r.pos : 0};
+  if (ytReady && yt) yt.cueVideoById(opts); else pending = opts;
+  window.scrollTo({top: 0, behavior: 'smooth'});
+  loadLessons();
+}
+window.onYouTubeIframeAPIReady = function(){
+  yt = new YT.Player('yt', {
+    host: 'https://www.youtube-nocookie.com',
+    playerVars: {controls: 0, disablekb: 1, fs: 0, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, cc_load_policy: 0, cc_lang_pref: 'zz', origin: location.origin},
+    events: {
+      onReady: () => { ytReady = true; noCaptions(); if (pending) { yt.cueVideoById(pending); pending = null; } },
+      onApiChange: () => noCaptions(),
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.BUFFERING) coverLogo();
+        if (e.data === YT.PlayerState.PLAYING) { if (kicked) { yt.pauseVideo(); return; } coverLogo(); setPaused(false); startTick(); noCaptions(); }
+        else if (e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.CUED) { if (!kicked) setPaused(true, '누르면 재생'); if (e.data === YT.PlayerState.PAUSED) beat(true); }
+        else if (e.data === YT.PlayerState.ENDED) { setPaused(true, '다 봤어요 · 누르면 처음부터'); beat(true); }
+      }
+    }
+  });
+};
+(function(){ const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s); })();
+function noCaptions(){ if (!yt) return; try { yt.setOption('captions', 'track', {}); } catch (e) {} try { yt.unloadModule('captions'); } catch (e) {} try { yt.unloadModule('cc'); } catch (e) {} }
+let logoTimer = null;
+function coverLogo(){ const ps = document.querySelectorAll('.ytpatch'); ps.forEach(p => p.classList.add('on')); clearTimeout(logoTimer); logoTimer = setTimeout(() => ps.forEach(p => p.classList.remove('on')), 5000); }
+function setPaused(p, msg){ $('cover').classList.toggle('paused', p); if (msg) $('coverMsg').textContent = msg; $('bPlay').textContent = p ? '▶' : '❚❚'; }
+function toggle(){
+  if (!yt || !ytReady || !cur) return;
+  if (kicked) { playLesson(cur, true); return; }
+  const st = yt.getPlayerState();
+  if (st === YT.PlayerState.PLAYING) yt.pauseVideo();
+  else { coverLogo(); if (st === YT.PlayerState.ENDED) yt.seekTo(0, true); yt.playVideo(); }
+}
+// 본 비율: 실제로 재생된 1초 구간만 셈(건너뛴 부분 제외) — 이 기기에 모아 두고 서버엔 큰 값만
+let buckets = {};
+function bKey(){ return 'lec_s_' + (user ? user.id : '') + '_' + cur; }
+function loadBuckets(){ try { buckets = JSON.parse(localStorage.getItem(bKey()) || '{}'); } catch (e) { buckets = {}; } }
+function pctNow(){ const d = yt && yt.getDuration ? yt.getDuration() : 0; if (!d) return 0; return Math.min(100, Math.floor(Object.keys(buckets).length / Math.max(1, Math.floor(d)) * 100)); }
+let lastBeat = 0;
+async function beat(force){
+  if (!cur || kicked || !yt || !yt.getCurrentTime) return;
+  if (!force && Date.now() - lastBeat < 20000) return;
+  lastBeat = Date.now();
+  let r = null;
+  try { r = await rpc('lecture_beat', {p_lesson: cur, p_device: DEVICE, p_pos: Math.floor(yt.getCurrentTime() || 0), p_pct: pctNow()}); } catch (e) {}
+  if (r === 'kicked') {
+    kicked = true; try { yt.pauseVideo(); } catch (e) {}
+    setPaused(true, '다른 기기에서 보기 시작해서 여기는 멈췄어요 · 누르면 여기서 다시 보기');
+  }
+}
+function startTick(){
+  if (tick) return;
+  tick = setInterval(() => {
+    if (!yt || !ytReady || !yt.getDuration) return;
+    const d = yt.getDuration() || 0, t = yt.getCurrentTime() || 0;
+    if (!seeking) $('seek').value = d ? Math.round(t / d * 1000) : 0;
+    $('time').textContent = fmtT(t) + ' / ' + fmtT(d);
+    if (cur && !kicked && yt.getPlayerState() === YT.PlayerState.PLAYING) {
+      const k = Math.floor(t);
+      if (!buckets[k]) { buckets[k] = 1; try { localStorage.setItem(bKey(), JSON.stringify(buckets)); } catch (e) {} }
+      beat(false);
+    }
+  }, 500);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) beat(true); });
+window.addEventListener('pagehide', () => beat(true));
+let seeking = false;
+$('seek').addEventListener('input', () => { seeking = true; const d = yt && yt.getDuration ? yt.getDuration() : 0; $('time').textContent = fmtT($('seek').value / 1000 * d) + ' / ' + fmtT(d); });
+$('seek').addEventListener('change', () => { const d = yt.getDuration() || 0; yt.seekTo($('seek').value / 1000 * d, true); seeking = false; });
+$('cover').onclick = toggle; $('bPlay').onclick = toggle;
+$('bBack').onclick = () => { if (yt && ytReady) yt.seekTo(Math.max(0, yt.getCurrentTime() - 10), true); };
+$('bFwd').onclick = () => { if (yt && ytReady) yt.seekTo(yt.getCurrentTime() + 10, true); };
+document.querySelectorAll('.spd').forEach(b => b.onclick = () => { if (!yt || !ytReady) return; yt.setPlaybackRate(+b.dataset.r); document.querySelectorAll('.spd').forEach(x => x.classList.toggle('on', x === b)); });
+$('bFs').onclick = () => {
+  const w = $('stageWrap');
+  if (document.fullscreenElement) { document.exitFullscreen(); return; }
+  if (w.classList.contains('fake-fs')) { w.classList.remove('fake-fs'); return; }
+  if (w.requestFullscreen) w.requestFullscreen().catch(() => w.classList.add('fake-fs')); else w.classList.add('fake-fs');
+};
+$('pclose').onclick = async () => { if (yt && ytReady) yt.pauseVideo(); await beat(true); if (yt && ytReady) yt.stopVideo(); $('player').classList.remove('show'); notice(''); cur = null; loadLessons(); };
+// 이름 워터마크: 이름 + 번호 끝 4자리 + 날짜, 네 구석을 12초마다
+(function(){
+  const d = new Date(), tail = String((user && (user.student_phone || user.phone)) || '').replace(/\D/g, '').slice(-4);
+  const wm = $('wm'); wm.textContent = (user ? user.name : '') + (tail ? ' ' + tail : '') + ' · ' + (d.getMonth()+1) + '.' + d.getDate();
+  const corners = [{top:'4%', right:'3%'}, {bottom:'5%', right:'3%'}, {top:'4%', left:'3%'}, {bottom:'5%', left:'3%'}];
+  let at = 0; const place = c => { wm.style.top = c.top || 'auto'; wm.style.bottom = c.bottom || 'auto'; wm.style.left = c.left || 'auto'; wm.style.right = c.right || 'auto'; };
+  place(corners[0]);
+  setInterval(() => { let n; do { n = Math.floor(Math.random() * corners.length); } while (n === at); at = n; wm.style.opacity = '0'; setTimeout(() => { place(corners[at]); wm.style.opacity = '1'; }, 800); }, 12000);
+})();
+
+// ---- 화면 전환(주소 #c<강좌번호>) ----
+async function route(){
+  const m = /^#c(\d+)$/.exec(location.hash || '');
+  if (m) { await openCourse(+m[1]); return; }
+  if (cur) { try { yt.pauseVideo(); } catch (e) {} await beat(true); cur = null; $('player').classList.remove('show'); }
+  $('vCourse').hidden = true; $('vList').hidden = false; $('toList').hidden = true;
+  $('bandTitle').textContent = '인강'; $('bandSub').textContent = '이현우 T 온라인 강의';
+  loadCatalog();
+}
+$('toList').onclick = e => { e.preventDefault(); location.hash = ''; };
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>

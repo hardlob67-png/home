@@ -239,6 +239,7 @@ body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun 
 .quiz-card[onclick*="'listening'"]{display:none}   /* 듣기 딕테이션 닫음(11-30 사용자 «퀴즈에서 듣기는 이제 닫아두자») — 다시 열려면 이 줄만 지우기 */
 .menu-card.planner-card{grid-column:1/-1;min-height:120px}   /* 한 줄 전체(카드 5개 → 2×2 + 1줄), 색은 다른 카드와 같게(11-30 사용자 «추천대로») */
 .planner-sum{font-size:15px;font-weight:500;color:#5A6474;margin-top:4px}
+.landing-menu > .menu-card:last-child:nth-child(even){grid-column:1/-1}   /* 카드가 홀수면 마지막 카드가 한 줄 — 혼자 남는 칸 없게 */
 .menu-card .mc-title{font-size:28px;font-weight:700;margin:0}
 .mc-arr{font-size:22px}
 .section-title::after{height:2px;background:#111}
@@ -351,6 +352,11 @@ body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun 
           <span id="makeup-new" style="display:none;background:#EE8B67;border:2px solid #111;font-size:13px;font-weight:700;padding:1px 7px">새 영상</span>
         </span>
         <span class="mc-row"><span class="mc-title">보강 영상</span><span class="mc-arr">→</span></span>
+      </button>
+      <!-- 인강(2026-11-30): 유료 온라인 강의 — 강좌 목록·수강 신청·시청 -->
+      <button type="button" class="menu-card" onclick="location.href='lecture.html?v='+Date.now()">
+        <svg class="mc-svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M3 4h18v12H3z"></path><path d="M8 20h8M12 16v4"></path><path d="M10 7.5l4.5 2.5L10 12.5z"></path></svg>
+        <span class="mc-row"><span class="mc-title">인강</span><span class="mc-arr">→</span></span>
       </button>
     </div>
   </div>
