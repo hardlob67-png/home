@@ -112,12 +112,36 @@
     <button class="logout-btn" onclick="doLogout()">로그아웃</button>
   </div>
   <div class="tabs">
-    <button class="tab-btn active" data-tab="students">학생 명단</button>
+    <button class="tab-btn active" data-tab="schedule">클리닉 일정표</button>
+    <button class="tab-btn" data-tab="students">학생 명단</button>
     <button class="tab-btn" data-tab="reservations">클리닉 예약</button>
     <button class="tab-btn" data-tab="templates">메시지 설정</button>
   </div>
 
-  <div id="tab-students" class="tab-panel active">
+  <div id="tab-schedule" class="tab-panel active">
+    <style>
+      .sch-sum{display:flex;gap:8px;margin-bottom:14px}
+      .sch-sum div{flex:1;border:2px solid #111;padding:10px 12px;background:#fff}
+      .sch-sum b{display:block;font-size:26px;line-height:1.1;color:#1f2a5a}
+      .sch-sum span{font-size:13px;color:#555}
+      .sch-day{border:2px solid #111;margin-bottom:12px;background:#fff}
+      .sch-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;background:#1f2a5a;color:#fff;font-weight:700;font-size:16px}
+      .sch-head.today{background:#EE8B67;color:#111}
+      .sch-head .loc{font-weight:500;font-size:13px;opacity:.95}
+      .sch-row{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid #ddd;font-size:15px}
+      .sch-row .t{min-width:58px;font-weight:700;color:#1f2a5a}
+      .sch-row .n{font-weight:700}
+      .sch-row .m{color:#666;font-size:13px;flex:1}
+      .sch-row .st{font-size:12px;padding:2px 7px;border:1.5px solid #111;white-space:nowrap}
+      .sch-row .st.ok{background:#1f2a5a;color:#fff}
+      .sch-note{font-size:12.5px;color:#666;margin-top:6px;line-height:1.5}
+    </style>
+    <div class="sch-sum"><div><span>오늘</span><b id="sch-today">-</b></div><div><span>내일</span><b id="sch-tom">-</b></div><div><span>2주 안</span><b id="sch-all">-</b></div></div>
+    <div id="schedule-list"></div>
+    <div class="sch-note">안내 문자는 클리닉 전날 오후 6시에 보호자·학생에게 자동으로 나갑니다(못 나가면 당일 오전 10시~오후 3시에 «오늘»로). 장소: 월·수·금 새움 3관 503호, 화 501호.</div>
+  </div>
+
+  <div id="tab-students" class="tab-panel">
     <div class="student-filters">
       <div class="search-bar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
@@ -225,7 +249,7 @@ function doLogout(){localStorage.removeItem('ca');sessionStorage.clear();current
 async function showApp(){
   document.getElementById('login-screen').style.display='none';
   document.getElementById('app').style.display='block';
-  loadTpl();await loadStudents();await loadRes();
+  loadTpl();await loadStudents();await loadRes();await loadSchedule();
   document.getElementById('res-date').value=new Date().toISOString().slice(0,10);
 }
 
@@ -354,7 +378,7 @@ async function createReservation(){
   if(error){toast('등록 실패: '+error.message,1);return}
   toast('클리닉 예약 등록 완료');
   document.getElementById('res-memo').value='';
-  await loadRes();
+  await loadRes();await loadSchedule();
 }
 async function loadRes(){
   const today=new Date().toISOString().slice(0,10);
@@ -420,7 +444,35 @@ async function clinicSms(studentId,phone,type,i){
     },3000);
   }catch(e){btn.classList.remove('sending');toast('발송 실패',1)}
 }
-async function delRes(id){if(!confirm('예약을 취소할까요?'))return;await sb.from('clinics').delete().eq('id',id);toast('취소됨');await loadRes()}
+async function delRes(id){if(!confirm('예약을 취소할까요?'))return;await sb.from('clinics').delete().eq('id',id);toast('취소됨');await loadRes();await loadSchedule()}
+
+/* ── 클리닉 일정표(11-30): 오늘부터 2주, 날짜별 · 요일 장소 · 문자 상태 ── */
+const SCH_LOC={1:'새움 3관 503호',2:'새움 3관 501호',3:'새움 3관 503호',5:'새움 3관 503호'};   // getDay(): 1=월 … 5=금, 목은 미정
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+async function loadSchedule(){
+  const now=new Date(),today=ymd(now),tom=ymd(new Date(now.getTime()+86400000)),end=ymd(new Date(now.getTime()+14*86400000));
+  const{data,error}=await sb.from('clinics').select('*').gte('clinic_date',today).lte('clinic_date',end).order('clinic_date').order('clinic_time');
+  const el=document.getElementById('schedule-list');
+  if(error){el.innerHTML='<div class="empty-msg">일정을 불러오지 못했습니다</div>';return}
+  const rows=data||[];
+  document.getElementById('sch-today').textContent=rows.filter(r=>r.clinic_date===today).length+'명';
+  document.getElementById('sch-tom').textContent=rows.filter(r=>r.clinic_date===tom).length+'명';
+  document.getElementById('sch-all').textContent=rows.length+'명';
+  if(!rows.length){el.innerHTML='<div class="empty-msg">앞으로 2주 안에 잡힌 클리닉이 없습니다</div>';return}
+  const days='일월화수목금토',by={};
+  rows.forEach(r=>(by[r.clinic_date]=by[r.clinic_date]||[]).push(r));
+  el.innerHTML=Object.entries(by).map(([d,list])=>{
+    const dt=new Date(d+'T00:00:00'),wd=dt.getDay();
+    let rowLoc='';try{const l=JSON.parse(list[0].location||'');rowLoc=l.name||''}catch(e){rowLoc=list[0].location||''}
+    const loc=SCH_LOC[wd]||rowLoc||'장소 미정';
+    const tag=d===today?' · 오늘':d===tom?' · 내일':'';
+    return `<div class="sch-day"><div class="sch-head${d===today?' today':''}"><span>${dt.getMonth()+1}/${dt.getDate()} (${days[wd]})${tag} · ${list.length}명</span><span class="loc">📍 ${esc(loc)}</span></div>`+
+      list.map(r=>{const s=allStudents.find(x=>x.id===r.member_id);
+        return `<div class="sch-row"><span class="t">${esc((r.clinic_time||'').slice(0,5))}</span><span class="n">${esc(s?s.name:(r.member_name||''))}</span>`+
+          `<span class="m">${s?esc(classLabel(s)):''}${r.memo?' · '+esc(r.memo):''}</span>`+
+          `<span class="st${r.reminder_sent?' ok':''}">${r.reminder_sent?'안내 문자 보냄':'문자 대기'}</span></div>`}).join('')+'</div>';
+  }).join('');
+}
 
 /* ── Templates ── */
 function loadTpl(){
