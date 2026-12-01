@@ -222,7 +222,7 @@ $('nextBtn').onclick = function(){
 
 function loadSentence(){
   var s = list[si]; bi = 0; blanks = [];
-  $('src').textContent = s.src;
+  $('src').textContent = SET_KEY === 'vq' ? String(s.src || '').split(' · ')[0] : s.src;   // 단어장 예문 퀴즈는 출처 «Day 38 · obsess» 에 정답 표제어가 들어 있어 Day 만 보인다(12-01)
   var box = $('sentence'); box.innerHTML = ''; var n = 0;
   s.parts.forEach(function(p){
     if (typeof p === 'string') { box.appendChild(document.createTextNode(p)); return; }
