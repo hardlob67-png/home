@@ -162,7 +162,7 @@
     </style>
     <div class="sch-sum"><div><span>오늘</span><b id="sch-today">-</b></div><div><span>내일</span><b id="sch-tom">-</b></div><div><span>2주 안</span><b id="sch-all">-</b></div></div>
     <div id="schedule-list"></div>
-    <div class="sch-note">안내 문자는 클리닉 전날 오후 6시에 보호자·학생에게 자동으로 나갑니다(못 나가면 당일 오전 10시~오후 3시에 «오늘»로). 장소: 월·수·금 새움 3관 503호, 화 501호.</div>
+    <div class="sch-note">안내 문자는 클리닉 전날 오후 6시에 보호자·학생에게 자동으로 나갑니다(못 나가면 당일 오전 10시~오후 3시에 «오늘»로). 장소: 월·수·금 새움 3관 503호, 화 501호, 목 시대인재 7관 컴포즈 3층.</div>
   </div>
 
   <div id="tab-students" class="tab-panel">
@@ -475,7 +475,7 @@ async function clinicSms(studentId,phone,type,i){
 async function delRes(id){if(!confirm('예약을 취소할까요?'))return;await sb.from('clinics').delete().eq('id',id);toast('취소됨');await loadRes();await loadSchedule()}
 
 /* ── 클리닉 일정표(11-30): 오늘부터 2주, 날짜별 · 요일 장소 · 문자 상태 ── */
-const SCH_LOC={1:'새움 3관 503호',2:'새움 3관 501호',3:'새움 3관 503호',5:'새움 3관 503호'};   // getDay(): 1=월 … 5=금, 목은 미정
+const SCH_LOC={1:'새움 3관 503호',2:'새움 3관 501호',3:'새움 3관 503호',4:'시대인재 7관 컴포즈 3층',5:'새움 3관 503호'};   // getDay(): 1=월 … 5=금 (목 = 12-01 추가)
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 async function loadSchedule(){
   const now=new Date(),today=ymd(now),tom=ymd(new Date(now.getTime()+86400000)),end=ymd(new Date(now.getTime()+14*86400000));
