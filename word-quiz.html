@@ -63,6 +63,13 @@ body{font-family:"Noto Sans KR","Outfit",sans-serif;background:var(--bg);color:v
 
 .combo-timer-wrap{position:absolute;top:0;left:0;right:0;height:3px;background:transparent;z-index:50;overflow:hidden}
 .combo-timer-bar{height:100%;width:100%;background:linear-gradient(90deg,var(--combo-gold),var(--combo-fire));transform-origin:left;transition:none}
+.combo-timer-bar.fever{background:linear-gradient(90deg,#FF3D7F,#FF1744);box-shadow:0 0 8px rgba(255,23,68,0.7)}
+.combo-timer-bar.hyper{background:linear-gradient(90deg,#FF1744,#D500F9);box-shadow:0 0 12px rgba(213,0,249,0.8)}
+.combo-timer-wrap.fever{height:5px}
+.fever-flash{position:fixed;top:30%;left:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:101;display:none;font-family:"Outfit",sans-serif;font-size:54px;font-weight:900;letter-spacing:4px;white-space:nowrap;background:linear-gradient(180deg,#FFD700,#FF1744);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;filter:drop-shadow(0 0 24px rgba(255,23,68,0.6))}
+.fever-flash.small{font-size:36px}
+.fever-flash.playing{display:block;animation:feverIn 1.3s ease forwards}
+@keyframes feverIn{0%{opacity:0;transform:translate(-50%,-50%) scale(0.4) rotate(-6deg)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(2deg)}35%{transform:translate(-50%,-50%) scale(1) rotate(0)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.1)}}
 
 .streak-indicator{display:flex;align-items:center;gap:4px;font-family:"DM Sans",sans-serif;font-size:13px;font-weight:700;color:var(--combo-gold);min-width:50px;justify-content:flex-end;opacity:0;transition:opacity .2s}
 .streak-indicator.active{opacity:1}
@@ -252,6 +259,7 @@ html[data-theme=light] .choice,html[data-theme=light] .card{box-shadow:0 1px 3px
 
 <!-- Combo overlays -->
 <div class="combo-badge" id="comboBadge"><div class="combo-badge-inner"><div class="combo-badge-num" id="comboBadgeNum">2</div><div class="combo-badge-label">COMBO</div></div></div>
+<div class="fever-flash" id="feverFlash"></div>
 <div class="combo-flash" id="comboFlash"><div class="combo-flash-num" id="comboFlashNum">5</div><div class="combo-flash-label">COMBO!</div></div>
 
 <script>
@@ -283,7 +291,23 @@ var GROUP_LABELS=[];
 
 var QUIZ_SIZE=10;
 var ORIG_QS=10;
-var COMBO_TIME_LIMIT=5000; // 5s
+var COMBO_TIME_LIMIT=5000; // 5s (단어장 기본 시간)
+// 피버(12-02 사용자): 콤보 30 → 기본의 80%·40 → 70%·50 → 2.5초·70 → 2초(마지막). 2초보다 짧은 기본 시간은 그대로.
+function comboLimit(c){
+  var v=COMBO_TIME_LIMIT;
+  if(c>=30) v=COMBO_TIME_LIMIT*0.8;
+  if(c>=40) v=COMBO_TIME_LIMIT*0.7;
+  if(c>=50) v=Math.min(v,2500);
+  if(c>=70) v=Math.min(v,2000);
+  return Math.round(Math.max(v,Math.min(COMBO_TIME_LIMIT,2000)));
+}
+var FEVER_STEPS={30:'FEVER!',40:'SPEED UP',50:'SUPER FEVER!',70:'MAX SPEED'};
+function showFever(t){
+  var f=document.getElementById('feverFlash');
+  f.textContent=t;f.classList.toggle('small',t.length>10);
+  f.classList.remove('playing');f.offsetHeight;f.classList.add('playing');
+  setTimeout(function(){f.classList.remove('playing')},1300);
+}
 var currentMode='kor2eng';
 var quizMode='normal';
 var quizWords=[];
@@ -533,12 +557,15 @@ function goHome(){cancelComboTimer();hideCombo();showScreen('homeScreen')}
 
 function startComboTimer(){
   var bar=document.getElementById('comboTimerBar');
-  var st=Date.now();
+  var st=Date.now(),lim=comboLimit(combo);
   bar.style.transform='scaleX(1)';
   bar.style.transition='none';
+  bar.classList.toggle('fever',combo>=30&&combo<50);
+  bar.classList.toggle('hyper',combo>=50);
+  bar.parentNode.classList.toggle('fever',combo>=30);
   cancelComboTimer();
   function tick(){
-    var p=Math.max(0,1-(Date.now()-st)/COMBO_TIME_LIMIT);
+    var p=Math.max(0,1-(Date.now()-st)/lim);
     bar.style.transform='scaleX('+p+')';
     if(p>0){
       comboTimerRAF=requestAnimationFrame(tick);
@@ -616,7 +643,7 @@ function renderQuestion(){
   });
   questionStartTime=Date.now();
   if(combo>=1) startComboTimer();
-  else document.getElementById('comboTimerBar').style.transform='scaleX(0)';
+  else{var tb=document.getElementById('comboTimerBar');tb.style.transform='scaleX(0)';tb.classList.remove('fever','hyper');tb.parentNode.classList.remove('fever')}
   updateStreakUI();
 }
 
@@ -627,12 +654,13 @@ function handleAnswer(btn,isCorrect){
     var bs=document.querySelectorAll('.choice-btn');
     for(var i=0;i<bs.length;i++) bs[i].classList.add('disabled');
     btn.classList.add('correct');
-    var tsl=lastCorrectTime?(now-lastCorrectTime):Infinity;
-    if(combo===0||tsl<=COMBO_TIME_LIMIT) combo++;
+    // 막대와 같은 기준: 이 문제가 뜬 뒤 걸린 시간 ≤ 이 콤보의 제한 시간
+    if(combo===0||answerTime<=comboLimit(combo)) combo++;
     else combo=1;
     lastCorrectTime=now;
     if(combo>maxCombo) maxCombo=combo;
     if(combo>=2) showComboPopup(combo);
+    if(FEVER_STEPS[combo]) showFever(FEVER_STEPS[combo]);
     updateStreakUI();
     if(!quizQueue[currentIndex]._wrong) score++;
     answerLog.push({word:quizQueue[currentIndex],correct:true,combo:combo,time:answerTime});
