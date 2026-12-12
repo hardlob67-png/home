@@ -670,7 +670,7 @@ let _memberClassMapCache = {};
 async function loadMembers(){
   try{
     const [mRes, cmRes, cRes] = await Promise.all([
-      fetch(`${SUPA_URL}/rest/v1/members?select=*&order=name.asc`,{headers:HDR}),
+      fetch(`${SUPA_URL}/rest/v1/members?select=id,name,phone,student_phone,role,joined,school,pw_changed_at,has_pw&order=name.asc`,{headers:HDR}),   /* 12-12: 비밀번호 해시는 내려받지 않음(DB 열 권한) */
       fetch(`${SUPA_URL}/rest/v1/class_members?select=member_id,class_id`,{headers:HDR}),
       fetch(`${SUPA_URL}/rest/v1/classes?select=id,name`,{headers:HDR})
     ]);
@@ -880,7 +880,7 @@ function openEditMember(id){
   document.getElementById('edit-member-phone').value=m.phone||'';
   document.getElementById('edit-member-sphone').value=m.student_phone||'';
   // 학생 본인 비밀번호(2026-11-30): 정했으면 «본인 비밀번호 사용 중», 초기화하면 다시 보호자번호·수험번호로 로그인
-  const own = !!m.pw_hash;
+  const own = !!m.has_pw;
   document.getElementById('edit-member-pwstate').textContent = own ? '본인 비밀번호 사용 중' + (m.pw_changed_at ? ' (' + String(m.pw_changed_at).slice(0,10) + ' 설정)' : '') : '로그인: 보호자번호 또는 수험번호';
   document.getElementById('edit-member-pwreset').style.display = own ? '' : 'none';
   document.getElementById('edit-member-newpw').value = '';
@@ -1081,7 +1081,7 @@ async function uploadExcelMembers(){
     try{
       const body = {name:r.name,phone:r.phone,role:'user'};
       if(r.studentPhone) body.student_phone = r.studentPhone;
-      const res = await fetch(`${SUPA_URL}/rest/v1/members`,{
+      const res = await fetch(`${SUPA_URL}/rest/v1/members?select=id`,{
         method:'POST',
         headers:{...HDR,'Prefer':'return=representation'},
         body:JSON.stringify(body)
@@ -1574,7 +1574,7 @@ async function findOrCreateMember(name, phone, studentPhone){
   // 새 회원 등록 (학생번호 함께)
   const body = {name, phone, role:'user'};
   if(studentPhone) body.student_phone = studentPhone;
-  const createRes = await fetch(`${SUPA_URL}/rest/v1/members`,{
+  const createRes = await fetch(`${SUPA_URL}/rest/v1/members?select=id`,{
     method:'POST', headers:{...HDR,'Prefer':'return=representation'},
     body:JSON.stringify(body)
   });

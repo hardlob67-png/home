@@ -337,6 +337,9 @@ async function beat(force){
   if (r === 'kicked') {
     kicked = true; try { yt.pauseVideo(); } catch (e) {}
     setPaused(true, '다른 기기에서 보기 시작해서 여기는 멈췄어요 · 누르면 여기서 다시 보기');
+  } else if (r === 'locked') {   // 12-12: 수강 기간이 끝났거나 회수됨
+    kicked = true; try { yt.pauseVideo(); } catch (e) {}
+    setPaused(true, '수강 기간이 끝났어요. 강좌 목록에서 다시 확인해 주세요');
   }
 }
 function startTick(){

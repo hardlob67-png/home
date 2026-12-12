@@ -258,8 +258,8 @@ async function loadOrders(){
     if (live) {
       const rv = el('button', 'btn ghost sm', '회수'); rv.type = 'button'; arm(rv, '정말 회수', async () => { await send('/rest/v1/lecture_enrollments?id=eq.' + e.id, 'PATCH', {status: 'revoked'}); refreshOrders(); });
       const rf = el('button', 'btn ghost sm', '환불 표시'); rf.type = 'button'; arm(rf, '환불로 닫기', async () => {
-        await send('/rest/v1/lecture_enrollments?id=eq.' + e.id, 'PATCH', {status: 'refunded'});
-        await send('/rest/v1/lecture_orders?member_id=eq.' + e.member_id + '&course_id=eq.' + e.course_id + '&status=eq.approved', 'PATCH', {status: 'refunded', updated_at: new Date().toISOString()});
+        // 12-12: 이 수강권과 가장 최근 승인 주문 하나만, DB 에서 한 번에
+        try { const r = await rpc('lecture_refund', {p_enroll: e.id}); if (r !== 'ok') alert('환불 표시를 하지 못했어요: ' + r); } catch (err) { alert('환불 표시를 하지 못했어요: ' + err.message); }
         refreshOrders();
       });
       bx.appendChild(rv); bx.appendChild(rf);

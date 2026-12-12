@@ -305,21 +305,15 @@ async function load(){
       const testSetIds = [...new Set(allResponses.map(r=>r.test_set_id).filter(Boolean))];
       let classAvgMap={}, classMaxMap={}, classPctMap={};
       if(testSetIds.length){
-        const classRes = await fetch(`${SUPA_URL}/rest/v1/test_responses?test_set_id=in.(${testSetIds.join(',')})&select=test_set_id,total_score,total_points`,{headers:HDR});
-        const classData = await classRes.json();
+        // 12-12: 반 평균·최고·상위 30% 는 DB 에서 계산(다른 학생 답안을 화면으로 내려받지 않음)
+        const classRes = await fetch(`${SUPA_URL}/rest/v1/rpc/test_class_stats`,{method:'POST',headers:HDR,body:JSON.stringify({p_tests:testSetIds})});
+        const classData = classRes.ok ? await classRes.json() : [];
         if(Array.isArray(classData)){
-          const grouped={};
-          classData.forEach(r=>{
-            if(!grouped[r.test_set_id]) grouped[r.test_set_id]=[];
-            const p=r.total_points>0?Math.round(r.total_score/r.total_points*100):0;
-            grouped[r.test_set_id].push(p);
-          });
-          Object.entries(grouped).forEach(([id,arr])=>{
-            classAvgMap[id]=Math.round(arr.reduce((a,b)=>a+b,0)/arr.length);
-            classMaxMap[id]=Math.max(...arr);
-            const sorted=[...arr].sort((a,b)=>b-a);
-            const idx=Math.max(0,Math.ceil(sorted.length*0.3)-1);
-            classPctMap[id]=sorted[idx]||0;
+          classData.forEach(x=>{
+            if(!x.n) return;
+            classAvgMap[x.test_set_id]=x.avg_pct;
+            classMaxMap[x.test_set_id]=x.max_pct;
+            classPctMap[x.test_set_id]=x.p30_pct||0;
           });
         }
       }

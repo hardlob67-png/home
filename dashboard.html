@@ -457,13 +457,20 @@ document.getElementById('hero-name').textContent = user.name;
     const get = p => fetch(SUPA_URL + p, {headers:HDR}).then(r => r.ok ? r.json() : []);
     const [hw, done, qd, pd, rt] = await Promise.all([
       get('/rest/v1/planner_homework?select=id,quiz,start_day&start_day=lte.'+today+'&due=gte.'+today),
-      get('/rest/v1/planner_hw_done?select=hw_id&member_id=eq.'+user.id),
-      get('/rest/v1/quiz_done?select=quiz,at&member_id=eq.'+user.id+'&order=at.desc&limit=200'),
+      Promise.resolve(null), Promise.resolve(null),   // 12-12: 숙제 완료는 아래에서 보이는 숙제만 골라 읽는다
       get('/rest/v1/planner_days?select=todo,rdone,minutes&member_id=eq.'+user.id+'&day=eq.'+today),
       get('/rest/v1/planner_routines?select=id,days,start_day,end_day&member_id=eq.'+user.id)
     ]);
-    const dset = new Set((done||[]).map(x => x.hw_id));
-    const left = (hw||[]).filter(h => !dset.has(h.id) && !(h.quiz && (qd||[]).some(q => q.quiz === h.quiz && q.at.slice(0,10) >= h.start_day))).length;
+    const hl = hw||[], hwIds = hl.map(h => h.id), qs = [...new Set(hl.filter(h => h.quiz).map(h => h.quiz))];
+    const minStart = hl.reduce((m, h) => (!m || h.start_day < m ? h.start_day : m), '');
+    const pgl = a => '(' + a.map(v => '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"').join(',') + ')';
+    const [done2, qd2] = await Promise.all([
+      hwIds.length ? get('/rest/v1/planner_hw_done?select=hw_id&member_id=eq.'+user.id+'&hw_id=in.('+hwIds.join(',')+')') : [],
+      qs.length ? get('/rest/v1/quiz_done?select=quiz,at&member_id=eq.'+user.id+'&quiz=in.'+encodeURIComponent(pgl(qs))+'&at=gte.'+encodeURIComponent(minStart+'T00:00:00+09:00')) : []
+    ]);
+    const kday = t => new Date(new Date(t).getTime() + 9*3600e3).toISOString().slice(0,10);   // DB 시각(UTC) → 한국 날짜
+    const dset = new Set((done2||[]).map(x => x.hw_id));
+    const left = hl.filter(h => !dset.has(h.id) && !(h.quiz && (qd2||[]).some(q => q.quiz === h.quiz && kday(q.at) >= h.start_day))).length;
     if(left){ const b = document.getElementById('planner-badge'); b.textContent = '숙제 ' + left; b.style.display = ''; }
     // 오늘 요약(11-30): 할 일 완료 수(반복 포함)·공부 시간·남은 숙제
     const p = (pd||[])[0] || {}, todo = Array.isArray(p.todo) ? p.todo : [], rdone = p.rdone || {};
@@ -912,8 +919,10 @@ function sentenceQuizCard(classNameMap, isAdmin){
   return sch ? one(sch) : '';
 }
 
+let _quizSeq = 0;   // 12-12: 퀴즈를 빨리 바꿔 열 때 늦게 온 앞 퀴즈 응답은 버린다
 async function openQuiz(id, type, titleHint){
   type = type || 'quiz';
+  const seq = ++_quizSeq;
   // 뒤로 가기(2026-11-30): 퀴즈 창을 열 때 기록 하나 — «뒤로» = 퀴즈 창 닫기
   if(!(history.state && history.state.quiz)) history.pushState({quiz: 1, view: (history.state && history.state.view) || null}, '');
   document.getElementById('quiz-panel').classList.add('open');
@@ -953,13 +962,14 @@ async function openQuiz(id, type, titleHint){
   }
 
   try{
-    const res = await fetch(`${SUPA_URL}/rest/v1/quizzes?id=eq.${id}&select=title,html_content`,{headers:HDR});
+    const res = await fetch(`${SUPA_URL}/rest/v1/quizzes?id=eq.${encodeURIComponent(id)}&select=title,html_content`,{headers:HDR});
     const data = await res.json();
+    if(seq !== _quizSeq) return;
     if(!data||!data.length){ closeQuiz(); alert('퀴즈를 불러오지 못했어요'); return; }
     document.getElementById('quiz-panel-title').textContent = data[0].title || '';
     sessionStorage.setItem('qhub_current_quiz_title', data[0].title || '');
     mount('srcdoc', data[0].html_content);
-  }catch(e){ closeQuiz(); alert('오류가 발생했어요') }
+  }catch(e){ if(seq !== _quizSeq) return; closeQuiz(); alert('오류가 발생했어요') }
 }
 
 function onIframeLoad(){
@@ -968,6 +978,7 @@ function onIframeLoad(){
 }
 
 function closeQuiz(fromPop){
+  _quizSeq++;
   // 닫기 버튼으로 닫으면 열 때 남긴 기록도 하나 되돌린다(뒤 popstate 가 닫기를 다시 부름)
   if(!fromPop && history.state && history.state.quiz){ history.back(); return; }
   document.getElementById('quiz-panel').classList.remove('open');
@@ -1006,7 +1017,8 @@ function logout(){ sessionStorage.clear(); location.href='index.html' }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
 </script>
 <script>
-const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY);
+const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {global:{headers:_token?{Authorization:'Bearer '+_token}:{}}});
+if(_token){ try{ sb.realtime.setAuth(_token); }catch(e){} }   // 12-12: 실시간 답장 알림에도 로그인 토큰
 
 function toggleChat(){
   const p=document.getElementById('chat-panel');
@@ -1033,8 +1045,10 @@ function renderMsg(m){
 async function loadChat(){
   if(!user) return;
   try{
-    const res=await fetch(`${SUPA_URL}/rest/v1/chats?member_id=eq.${user.id}&select=*&order=created_at.asc&limit=100`,{headers:HDR});
-    const msgs=await res.json();
+    // 12-12: 최근 200개를 최신순으로 받아 뒤집는다(옛 100개만 보이던 문제)
+    const res=await fetch(`${SUPA_URL}/rest/v1/chats?member_id=eq.${user.id}&select=*&order=created_at.desc,id.desc&limit=200`,{headers:HDR});
+    const raw=await res.json();
+    const msgs=Array.isArray(raw)?raw.reverse():raw;
     const el=document.getElementById('chat-messages');
     if(!Array.isArray(msgs)||!msgs.length){el.innerHTML='<div class="chat-empty">선생님께 메시지를 보내보세요 😊</div>';} 
     else{el.innerHTML=msgs.map(renderMsg).join('');}
@@ -1070,19 +1084,24 @@ async function loadChat(){
 async function sendChat(){
   const input=document.getElementById('chat-input');
   const msg=input.value.trim();
-  if(!msg||!user) return;
-  input.value='';
+  if(!msg||!user||sendChat.busy) return;
+  // 12-12: 저장된 뒤에만 말풍선을 붙이고, 실패하면 쓴 글을 입력창에 남긴다
+  sendChat.busy=true; input.disabled=true;
+  let ok=false;
+  try{
+    const r=await fetch(`${SUPA_URL}/rest/v1/chats`,{
+      method:'POST',headers:{...HDR,'Prefer':'return=minimal'},
+      body:JSON.stringify({member_id:user.id,sender:'parent',message:msg})
+    });
+    ok=r.ok;
+  }catch(e){console.error(e)}
+  sendChat.busy=false; input.disabled=false;
+  if(!ok){ alert('메시지를 보내지 못했어요. 인터넷 연결을 확인하고 다시 보내 주세요'); input.focus(); return; }
+  if(input.value.trim()===msg) input.value='';
   const el=document.getElementById('chat-messages');
   if(el.querySelector('.chat-empty')) el.innerHTML='';
   el.innerHTML+=renderMsg({message:msg,sender:'parent',created_at:new Date().toISOString()});
   el.scrollTop=el.scrollHeight;
-
-  try{
-    await fetch(`${SUPA_URL}/rest/v1/chats`,{
-      method:'POST',headers:{...HDR,'Prefer':'return=minimal'},
-      body:JSON.stringify({member_id:user.id,sender:'parent',message:msg})
-    });
-  }catch(e){console.error(e)}
 }
 
 loadChat();
@@ -1168,12 +1187,12 @@ async function loadLeaderboard(){
     var ids=lbQuizzes.map(function(q){return q.id});
     
     // Get top records for these quizzes
-    var rRes=await fetch(SUPA_URL+'/rest/v1/combo_records?quiz_id=in.('+ids.join(',')+')'+'&select=quiz_id,quiz_title,streak,played_at,player_name&order=streak.desc&limit=50',{headers:HDR});
-    if(!rRes.ok){
-      // player_name 컬럼 미존재(마이그레이션 전) — 이름 없이 재조회해 리더보드 자체는 유지
-      rRes=await fetch(SUPA_URL+'/rest/v1/combo_records?quiz_id=in.('+ids.join(',')+')'+'&select=quiz_id,quiz_title,streak,played_at&order=streak.desc&limit=50',{headers:HDR});
-    }
-    var records=await rRes.json();
+    // 12-12: 퀴즈마다 따로 상위 10개(한 퀴즈 기록이 많으면 다른 퀴즈 순위가 사라지던 문제)
+    var lists=await Promise.all(ids.map(function(id){
+      return fetch(SUPA_URL+'/rest/v1/combo_records?quiz_id=eq.'+encodeURIComponent(id)+'&select=quiz_id,quiz_title,streak,played_at,player_name&order=streak.desc,played_at.asc&limit=10',{headers:HDR})
+        .then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; });
+    }));
+    var records=[].concat.apply([], lists.map(function(x){ return Array.isArray(x) ? x : []; }));
     
     // Group by quiz
     var byQuiz={};

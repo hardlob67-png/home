@@ -307,6 +307,7 @@ const CHEERS = [
   '매일 더 멋진 내가 되고 있어요! 🌈',
 ];
 
+function rEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function getValueClass(val){
   if(!val || val==='-') return 'none';
   if(val==='통과' || val==='완료') return 'pass';
@@ -321,7 +322,7 @@ function getValueClass(val){
 }
 
 function getCheerMessage(scores){
-  const vals = Object.values(scores).filter(v=>v && v!=='-');
+  const vals = Object.values(scores).filter(v=>(v===0||v) && v!=='-');
   const passCount = vals.filter(v=>v==='통과'||v==='완료'||Number(v)>=80).length;
   if(passCount === vals.length && vals.length > 0) return '전 항목 통과! 정말 대단해요! 🎉🏆';
   if(passCount >= vals.length * 0.7) return '거의 다 해냈어요! 조금만 더 파이팅! 💪🔥';
@@ -403,20 +404,21 @@ async function loadReport(){
       <div class="grade-list">`;
 
     columns.forEach(col=>{
-      const val = scores[col]||'-';
+      const raw = scores[col];
+      const val = (raw===0||raw)?String(raw):'-';   // 12-12: 숫자 0점도 0 으로
       const icon = ICONS[col]||ICONS['default'];
       const cls = getValueClass(val);
       const testId = testMap[col];
       if(testId && val && val!=='-'){
         html += `<a href="test-detail.html?test=${testId}&member=${memberId}&from=${fromUrl}" style="text-decoration:none;color:inherit;display:block">
           <div class="grade-item">
-            <div class="grade-label"><div class="grade-icon">${icon}</div>${col}</div>
-            <div class="grade-value ${cls} clickable">${val}</div>
+            <div class="grade-label"><div class="grade-icon">${icon}</div>${rEsc(col)}</div>
+            <div class="grade-value ${cls} clickable">${rEsc(val)}</div>
           </div></a>`;
       } else {
         html += `<div class="grade-item">
-          <div class="grade-label"><div class="grade-icon">${icon}</div>${col}</div>
-          <div class="grade-value ${cls}">${val||'-'}</div>
+          <div class="grade-label"><div class="grade-icon">${icon}</div>${rEsc(col)}</div>
+          <div class="grade-value ${cls}">${rEsc(val||'-')}</div>
         </div>`;
       }
     });
@@ -463,14 +465,17 @@ async function loadReport(){
 
 // ── 성적 추이 차트 ──
 function parseScore(val){
-  if(!val||val==='-') return null;
-  if(val==='통과'||val==='완료') return 100;
-  if(val==='미통과'||val==='미완료'||val==='불합격') return 0;
-  // "8/10" 형식
-  const frac=val.match(/^(\d+)\s*\/\s*(\d+)$/);
-  if(frac) return Math.round((Number(frac[1])/Number(frac[2]))*100);
-  const num=Number(val);
-  return isNaN(num)?null:num;
+  // 12-12: 숫자로 저장된 점수(80·0)·소수 분수(7.5/10)·«불통과»도 읽는다 — DB 함수 score_val 과 같은 규칙
+  if(val===null||val===undefined) return null;
+  if(typeof val==='number') return isFinite(val)?val:null;
+  const s=String(val).trim();
+  if(!s||s==='-') return null;
+  if(s==='통과'||s==='완료') return 100;
+  if(s==='미통과'||s==='미완료'||s==='불합격'||s==='불통과') return 0;
+  const frac=s.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+  if(frac) return Number(frac[2])>0?Math.round((Number(frac[1])/Number(frac[2]))*100):null;
+  if(!/^-?\d+(?:\.\d+)?$/.test(s)) return null;
+  return Number(s);
 }
 
 function avgScore(scores){
@@ -503,10 +508,16 @@ async function renderScoreChart(classId, myMemberId, chartOpts){
 
     const sessionIds=sessions.map(s=>s.id);
 
-    // 이 반의 모든 성적 로드
-    const gRes=await fetch(`${SUPA_URL}/rest/v1/grades?session_id=in.(${sessionIds.join(',')})&select=session_id,member_id,scores`,{headers:HDR});
-    const allGrades=await gRes.json();
-    if(!Array.isArray(allGrades)||!allGrades.length) return;
+    // 12-12: 반 평균·최고·상위 % 는 DB 에서 계산(다른 학생 성적을 화면으로 내려받지 않음) · 내 성적만 따로
+    const [stRes,gRes]=await Promise.all([
+      fetch(`${SUPA_URL}/rest/v1/rpc/class_grade_stats`,{method:'POST',headers:HDR,body:JSON.stringify({p_class:classId,p_pct:pctValue})}),
+      fetch(`${SUPA_URL}/rest/v1/grades?session_id=in.(${sessionIds.join(',')})&member_id=eq.${encodeURIComponent(myMemberId)}&select=session_id,member_id,scores`,{headers:HDR})
+    ]);
+    const stats=stRes.ok?await stRes.json():[];
+    const myGrades=gRes.ok?await gRes.json():[];
+    const statBy={}; (Array.isArray(stats)?stats:[]).forEach(x=>{statBy[x.session_id]=x;});
+    const allGrades=Array.isArray(myGrades)?myGrades:[];
+    if(!allGrades.length&&!Object.keys(statBy).length) return;
 
     // 세션별 데이터 계산
     const labels=[];
@@ -517,7 +528,8 @@ async function renderScoreChart(classId, myMemberId, chartOpts){
 
     sessions.forEach(s=>{
       const sessionGrades=allGrades.filter(g=>g.session_id===s.id);
-      if(!sessionGrades.length) return;
+      const st=statBy[s.id];
+      if(!sessionGrades.length&&!(st&&st.n)) return;
 
       const date=new Date(s.created_at);
       labels.push(`${date.getMonth()+1}/${date.getDate()}`);
@@ -527,23 +539,10 @@ async function renderScoreChart(classId, myMemberId, chartOpts){
       const myParsed=myGrade?avgScore(typeof myGrade.scores==='string'?JSON.parse(myGrade.scores):myGrade.scores):null;
       myScores.push(myParsed);
 
-      // 반 전체 점수
-      const allParsed=sessionGrades.map(g=>{
-        const sc=typeof g.scores==='string'?JSON.parse(g.scores):g.scores;
-        return avgScore(sc);
-      }).filter(v=>v!==null);
-
-      avgScores.push(allParsed.length?Math.round(allParsed.reduce((a,b)=>a+b,0)/allParsed.length):null);
-      maxScores.push(allParsed.length?Math.max(...allParsed):null);
-
-      // 상위 퍼센트
-      if(showPct&&allParsed.length){
-        const sorted=[...allParsed].sort((a,b)=>b-a);
-        const idx=Math.max(0,Math.ceil(sorted.length*pctValue/100)-1);
-        pctScores.push(sorted[idx]||null);
-      } else {
-        pctScores.push(null);
-      }
+      // 반 전체 점수(DB 계산)
+      avgScores.push(st&&st.n?st.avg_score:null);
+      maxScores.push(st&&st.n?st.max_score:null);
+      pctScores.push(showPct&&st&&st.n?st.pct_score:null);
     });
 
     // 데이터가 없으면 차트 불필요

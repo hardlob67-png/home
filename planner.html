@@ -337,19 +337,31 @@ function loadAll(){
   return Promise.all([
     loadDay(day),
     api('/rest/v1/planner_days?select=day,minutes,by_sub&member_id=eq.' + user.id + '&day=gte.' + from).then(function(r){ return r.json(); }).then(function(rows){ hist = {}; (rows||[]).forEach(function(x){ hist[x.day] = {minutes: x.minutes|0, by_sub: x.by_sub || {}}; }); }),
-    api('/rest/v1/planner_homework?select=id,title,subject,start_day,due,quiz&due=gte.' + addDays(TODAY, -21) + '&order=due').then(function(r){ return r.json(); }).then(function(rows){ hwList = Array.isArray(rows) ? rows : []; }),
+    api('/rest/v1/planner_homework?select=id,title,subject,start_day,due,quiz&due=gte.' + addDays(TODAY, -21) + '&order=due').then(function(r){ return r.json(); }).then(function(rows){ hwList = Array.isArray(rows) ? rows : []; return loadHwDone(); }),
     api('/rest/v1/planner_routines?select=id,title,subject,days,start_day,end_day&member_id=eq.' + user.id + '&order=id').then(function(r){ return r.json(); }).then(function(rows){ routines = Array.isArray(rows) ? rows : []; }),
-    api('/rest/v1/planner_hw_done?select=hw_id&member_id=eq.' + user.id).then(function(r){ return r.json(); }).then(function(rows){ hwDone = {}; (rows||[]).forEach(function(x){ hwDone[x.hw_id] = true; }); }),
-    api('/rest/v1/quiz_done?select=quiz,score,total,at&member_id=eq.' + user.id + '&at=gte.' + addDays(TODAY, -45) + '&order=at.desc').then(function(r){ return r.json(); }).then(function(rows){ quizDone = Array.isArray(rows) ? rows : []; })
   ]);
 }
+// 12-12: 숙제 완료는 지금 보이는 숙제만 골라 읽는다(1,000행 한도·45일 창 때문에 완료가 빠지던 문제)
+function pgList(arr){ return '(' + arr.map(function(v){ return '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; }).join(',') + ')'; }
+function loadHwDone(){
+  var ids = hwList.map(function(h){ return h.id; });
+  var qs = []; hwList.forEach(function(h){ if (h.quiz && qs.indexOf(h.quiz) < 0) qs.push(h.quiz); });
+  var minStart = hwList.reduce(function(m, h){ return !m || h.start_day < m ? h.start_day : m; }, '');
+  hwDone = {}; quizDone = [];
+  return Promise.all([
+    ids.length ? api('/rest/v1/planner_hw_done?select=hw_id&member_id=eq.' + user.id + '&hw_id=in.(' + ids.join(',') + ')').then(function(r){ return r.json(); }).then(function(rows){ (rows||[]).forEach(function(x){ hwDone[x.hw_id] = true; }); }) : null,
+    qs.length ? api('/rest/v1/quiz_done?select=quiz,score,total,at&member_id=eq.' + user.id + '&quiz=in.' + encodeURIComponent(pgList(qs)) + '&at=gte.' + encodeURIComponent(minStart + 'T00:00:00+09:00') + '&order=at.desc').then(function(r){ return r.json(); }).then(function(rows){ quizDone = Array.isArray(rows) ? rows : []; }) : null
+  ]);
+}
+// 한국 날짜(YYYY-MM-DD) — DB 시각은 UTC 로 오므로 앞 10자를 그대로 쓰면 오전 9시 전 기록이 전날이 된다
+function kday(t){ return new Date(new Date(t).getTime() + 9 * 3600e3).toISOString().slice(0, 10); }
 
 // ---- 숙제 ----
 function autoDone(h){
   if (!h.quiz) return null;
   for (var i = 0; i < quizDone.length; i++) {
     var q = quizDone[i];
-    if (q.quiz === h.quiz && q.at.slice(0,10) >= h.start_day) return q;
+    if (q.quiz === h.quiz && kday(q.at) >= h.start_day) return q;
   }
   return null;
 }
@@ -370,6 +382,7 @@ function renderHw(){
     var b = el('button', 'chk', done ? '✓' : ''); b.type = 'button';
     b.setAttribute('aria-pressed', done ? 'true' : 'false'); b.setAttribute('aria-label', h.title + (done ? ' 완료됨' : ' 완료 표시'));
     if (a) b.disabled = true;
+    else if (h.quiz && !hwDone[h.id]) { b.disabled = true; b.title = '퀴즈를 끝까지 풀면 자동으로 체크돼요'; }   // 12-12: 퀴즈 숙제는 손 체크 안 됨
     else b.onclick = function(){ toggleHw(h); };
     var t = el('div', 't'); t.appendChild(el('span', null, h.title));
     var meta = el('div', 'meta'); meta.appendChild(el('span', 'tag hw', '숙제')); meta.appendChild(el('span', 'tag', NAME[okSub(h.subject)]));
@@ -462,7 +475,7 @@ $('add-form').addEventListener('submit', function(e){
   var days = repDays(), s = okSub($('add-sub').value);
   if ($('rep-sel').value === 'c' && !days) { toast('반복할 요일을 골라 주세요'); return; }
   if (days) {
-    if (routines.length >= 30) { toast('반복 할 일은 30개까지예요'); return; }
+    if (routines.filter(function(r){ return !r.end_day || r.end_day >= TODAY; }).length >= 30) { toast('반복 할 일은 30개까지예요'); return; }   // 12-12: 끝난 반복은 세지 않음
     api('/rest/v1/planner_routines', {method:'POST', headers: Object.assign({}, HDR, {'Prefer':'return=representation'}), body: JSON.stringify({member_id: user.id, title: v, subject: s, days: days, start_day: day})})
       .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function(rows){ routines.push(rows[0]); i.value = ''; resetRep(); renderToday(); toast('반복 할 일 · ' + daysLabel(days) + '에 나와요'); })
@@ -548,8 +561,11 @@ $('log-form').addEventListener('submit', function(e){
 
 // 타이머: 시작 시각은 이 기기에 남겨 화면을 나갔다 와도 이어짐 · 멈추면 지금까지 10분 칸을 칠함(오늘만)
 var tIv = null;
-function tState(){ try { return JSON.parse(localStorage.getItem('planner_timer') || 'null'); } catch (e) { return null; } }
-function tSet(v){ try { if (v) localStorage.setItem('planner_timer', JSON.stringify(v)); else localStorage.removeItem('planner_timer'); } catch (e) {} }
+// 12-12: 타이머는 회원별로 저장(공용 기기에서 앞 학생 타이머를 이어받던 문제) · 옛 공용 키는 지운다
+var TKEY = 'planner_timer:' + user.id;
+try { localStorage.removeItem('planner_timer'); } catch (e) {}
+function tState(){ try { var v = JSON.parse(localStorage.getItem(TKEY) || 'null'); return v && v.uid === user.id ? v : null; } catch (e) { return null; } }
+function tSet(v){ try { if (v) localStorage.setItem(TKEY, JSON.stringify(Object.assign({uid: user.id}, v))); else localStorage.removeItem(TKEY); } catch (e) {} }
 function tick(){ var s = tState(); if (!s) return; var sec = Math.floor((Date.now() - s.start) / 1000); var h = Math.floor(sec/3600), m = Math.floor(sec/60) % 60; $('clock').textContent = (h ? h + ':' : '') + String(m).padStart(2,'0') + ':' + String(sec % 60).padStart(2,'0'); }
 function renderTimer(){
   var s = tState(), b = $('timer-btn');
@@ -562,13 +578,21 @@ $('timer-btn').addEventListener('click', function(){
   tSet(null);
   var min = Math.round((Date.now() - s.start) / 60000);
   if (min < 5) { renderTimer(); toast('5분 넘게 해야 기록돼요'); return; }
-  var n = Math.min(HOURS * 6, Math.max(1, Math.round(min / 10)));
+  var stopAt = Date.now();
+  TODAY = ymd(new Date(stopAt));   // 자정을 넘겨 켜 둔 화면도 오늘 날짜로
+  // 12-12: 실제로 공부한 시각과 5분 넘게 겹치는 10분 칸만 칠한다 · 칸 밖(06시 전) 시간은 «한 일 기록»에 더한다 · 어제 부분은 빠짐
   var go = function(){
-    var d = new Date(), end = (d.getHours() - START_H) * 6 + Math.floor(d.getMinutes() / 10);
-    for (var k = 0; k < n; k++) { var i = end - k; if (i >= 0 && i < HOURS*6) page.cells[i] = okSub(s.sub); }
-    save(); paintTT(); renderBars(); renderToday(); renderTimer(); toast(NAME[okSub(s.sub)] + ' ' + n * 10 + '분을 칠했어요');
+    var d0 = parse(TODAY).getTime(), from = Math.max(s.start, d0), painted = 0, sub = okSub(s.sub);
+    for (var i = 0; i < HOURS * 6; i++) {
+      var a = d0 + (START_H * 60 + i * 10) * 60000, ov = Math.min(stopAt, a + 600000) - Math.max(from, a);
+      if (ov >= 300000) { page.cells[i] = sub; painted += 10; }
+    }
+    var todayMin = Math.max(0, Math.round((stopAt - from) / 60000)), rest = Math.max(0, todayMin - painted), msg = NAME[sub] + ' ' + painted + '분을 칠했어요';
+    if (rest >= 5 && page.log.length < 40) { page.log.unshift({t: '타이머 기록', s: sub, m: rest}); msg += ' · ' + rest + '분은 한 일 기록에 더했어요'; }
+    if (s.start < d0) msg += ' (어제 부분은 빠졌어요)';
+    save(); paintTT(); renderBars(); renderLog(); renderToday(); renderTimer(); toast(msg);
   };
-  if (day !== TODAY) { setDay(TODAY).then(go); } else go();
+  if (day !== TODAY) { setDay(TODAY).then(function(){ if (ready) go(); else toast('오늘 플래너를 불러오지 못해 기록하지 못했어요'); }); } else go();
 });
 
 // ---- 달력 ----

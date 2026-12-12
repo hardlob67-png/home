@@ -90,6 +90,10 @@ if (user.role !== 'admin') { location.replace('dashboard.html'); return; }
 var HDR = {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'};
 function api(path, opt){ return fetch(SUPA_URL + path, Object.assign({headers: HDR}, opt || {})).then(function(r){ if (r.status === 401) { sessionStorage.clear(); location.replace('index.html'); throw new Error('401'); } return r; }); }
 function j(path){ return api(path).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }); }
+// 12-12: 1,000행이 넘어도 끝까지 읽는다(정렬 고정 + 1,000행씩)
+function jAll(path, acc){ acc = acc || []; return j(path + '&limit=1000&offset=' + acc.length).then(function(rows){ acc = acc.concat(rows); return rows.length === 1000 ? jAll(path, acc) : acc; }); }
+function kday(t){ return new Date(new Date(t).getTime() + 9 * 3600e3).toISOString().slice(0, 10); }   // DB 시각(UTC) → 한국 날짜
+function pgList(arr){ return '(' + arr.map(function(v){ return '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; }).join(',') + ')'; }
 function $(id){ return document.getElementById(id); }
 function el(tag, cls, txt){ var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 function ymd(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
@@ -128,7 +132,7 @@ function renderTabs(){
 }
 
 var hwRows = [], members = [], days = {}, hwDone = {}, qDone = [];
-function autoDone(h, mid){ if (!h.quiz) return false; return qDone.some(function(q){ return q.member_id === mid && q.quiz === h.quiz && q.at.slice(0,10) >= h.start_day; }); }
+function autoDone(h, mid){ if (!h.quiz) return false; return qDone.some(function(q){ return q.member_id === mid && q.quiz === h.quiz && kday(q.at) >= h.start_day; }); }
 function isDone(h, mid){ return !!(hwDone[mid + ':' + h.id]) || autoDone(h, mid); }
 
 function loadClass(){
@@ -144,10 +148,13 @@ function loadClass(){
     members = r[1].map(function(x){ return x.members; }).filter(function(m){ return m && m.role !== 'admin'; }).sort(function(a, b){ return a.name.localeCompare(b.name, 'ko'); });
     if (!members.length) { hwDone = {}; qDone = []; days = {}; render(); return; }
     var ids = members.map(function(m){ return m.id; }).join(',');
+    // 12-12: 퀴즈 기록은 이 숙제들의 퀴즈만, 가장 이른 시작일(한국 자정)부터 — 35일 창·행 한도로 완료가 빠지던 문제
+    var qs = []; hwRows.forEach(function(h){ if (h.quiz && qs.indexOf(h.quiz) < 0) qs.push(h.quiz); });
+    var minStart = hwRows.reduce(function(m, h){ return !m || h.start_day < m ? h.start_day : m; }, '');
     return Promise.all([
-      j('/rest/v1/planner_days?select=member_id,day,minutes,goal,todo,log,rdone&member_id=in.(' + ids + ')&day=gte.' + from),
-      hwRows.length ? j('/rest/v1/planner_hw_done?select=member_id,hw_id&member_id=in.(' + ids + ')&hw_id=in.(' + hwRows.map(function(h){ return h.id; }).join(',') + ')') : Promise.resolve([]),
-      j('/rest/v1/quiz_done?select=member_id,quiz,score,total,at&member_id=in.(' + ids + ')&at=gte.' + addDays(TODAY, -35))
+      jAll('/rest/v1/planner_days?select=member_id,day,minutes,goal,todo,log,rdone&member_id=in.(' + ids + ')&day=gte.' + from + '&order=member_id,day'),
+      hwRows.length ? jAll('/rest/v1/planner_hw_done?select=member_id,hw_id&member_id=in.(' + ids + ')&hw_id=in.(' + hwRows.map(function(h){ return h.id; }).join(',') + ')&order=member_id,hw_id') : Promise.resolve([]),
+      qs.length ? jAll('/rest/v1/quiz_done?select=member_id,quiz,score,total,at&member_id=in.(' + ids + ')&quiz=in.' + encodeURIComponent(pgList(qs)) + '&at=gte.' + encodeURIComponent(minStart + 'T00:00:00+09:00') + '&order=id') : Promise.resolve([])
     ]).then(function(r2){
       if (cid !== cur) return;
       days = {}; r2[0].forEach(function(d){ (days[d.member_id] = days[d.member_id] || {})[d.day] = d; });
