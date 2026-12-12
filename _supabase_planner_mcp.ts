@@ -19,7 +19,14 @@ function kstToday() { return new Date(Date.now() + 9 * 3600e3).toISOString().sli
 function addDays(d: string, n: number) { const t = new Date(d + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); }
 function dowBit(d: string) { const w = new Date(d + "T00:00:00Z").getUTCDay(); return 1 << ((w + 6) % 7); }
 function sub(s?: string) { if (!s) return "etc"; const k = String(s).trim().toLowerCase(); return SUBJECTS[k] ? k : (SUB_ALIAS[k] || SUB_ALIAS[String(s).trim()] || "etc"); }
-function okDate(d?: string) { return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : kstToday(); }
+// 12-12: 날짜를 안 주면 오늘, 잘못 주면 거절(엉뚱하게 오늘 기록을 바꾸지 않게)
+function okDate(d?: string) {
+  if (d == null || String(d).trim() === "") return kstToday();
+  const s = String(d).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || new Date(s + "T00:00:00Z").toISOString().slice(0, 10) !== s) throw new Error(`날짜 «${s}»를 알아볼 수 없어요. YYYY-MM-DD 로 적어 주세요`);
+  return s;
+}
+function kday(t: string) { return new Date(new Date(t).getTime() + 9 * 3600e3).toISOString().slice(0, 10); }
 function hm(m: number) { return `${Math.floor(m / 60)}시간 ${m % 60}분`; }
 function daysLabel(n: number) { if (n === 127) return "매일"; if (n === 31) return "평일"; if (n === 96) return "주말"; return DOW.filter((_, i) => n & (1 << i)).join("·"); }
 async function sha256(s: string) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join(""); }
@@ -39,10 +46,12 @@ async function memberFromKey(key: string | null) {
 }
 
 // ---- 플래너 한 장 읽고 쓰기(planner.html 과 같은 꼴) ----
-type Page = { goal: string; todo: any[]; cells: Record<string, string>; log: any[]; rdone: Record<string, any> };
+// 12-12: 못 읽으면 빈 장으로 덮어쓰지 않고 멈춘다 · 저장은 읽은 판(updated_at)이 그대로일 때만(동시 저장 덮어쓰기 방지)
+type Page = { goal: string; todo: any[]; cells: Record<string, string>; log: any[]; rdone: Record<string, any>; exists?: boolean; ver?: string | null };
 async function loadPage(mid: string, day: string): Promise<Page> {
-  const { data } = await sb.from("planner_days").select("goal,todo,cells,log,rdone").eq("member_id", mid).eq("day", day).maybeSingle();
-  return { goal: data?.goal || "", todo: Array.isArray(data?.todo) ? data!.todo : [], cells: data?.cells || {}, log: Array.isArray(data?.log) ? data!.log : [], rdone: data?.rdone || {} };
+  const { data, error } = await sb.from("planner_days").select("goal,todo,cells,log,rdone,updated_at").eq("member_id", mid).eq("day", day).maybeSingle();
+  if (error) throw new Error("플래너를 불러오지 못했어요. 잠시 뒤 다시 해 주세요");
+  return { goal: data?.goal || "", todo: Array.isArray(data?.todo) ? data!.todo : [], cells: (data?.cells && typeof data.cells === "object") ? data.cells : {}, log: Array.isArray(data?.log) ? data!.log : [], rdone: (data?.rdone && typeof data.rdone === "object" && !Array.isArray(data.rdone)) ? data.rdone : {}, exists: !!data, ver: data ? (data.updated_at ?? null) : null };
 }
 function minutesBySub(p: Page) {
   const m: Record<string, number> = { en: 0, ma: 0, ko: 0, sc: 0, etc: 0 };
@@ -50,10 +59,28 @@ function minutesBySub(p: Page) {
   for (const l of p.log) m[sub(l.s)] += (l.m | 0);
   return m;
 }
-async function savePage(mid: string, day: string, p: Page) {
+async function savePage(mid: string, day: string, p: Page): Promise<boolean> {
   const by = minutesBySub(p); const tot = Math.min(1440, Object.values(by).reduce((a, b) => a + b, 0));
-  const { error } = await sb.from("planner_days").upsert({ member_id: mid, day, goal: p.goal.slice(0, 100), todo: p.todo.slice(0, 40), cells: p.cells, log: p.log.slice(0, 40), rdone: p.rdone, minutes: tot, by_sub: by, updated_at: new Date().toISOString() }, { onConflict: "member_id,day" });
-  if (error) throw new Error(error.message);
+  const row = { goal: p.goal.slice(0, 100), todo: p.todo.slice(0, 40), cells: p.cells, log: p.log.slice(0, 40), rdone: p.rdone, minutes: tot, by_sub: by, updated_at: new Date().toISOString() };
+  if (p.exists) {
+    let q = sb.from("planner_days").update(row).eq("member_id", mid).eq("day", day);
+    q = p.ver == null ? q.is("updated_at", null) : q.eq("updated_at", p.ver);
+    const { data, error } = await q.select("day");
+    if (error) throw new Error("저장하지 못했어요");
+    return (data || []).length > 0;
+  }
+  const { error } = await sb.from("planner_days").insert({ member_id: mid, day, ...row });
+  if (error) { if ((error as any).code === "23505") return false; throw new Error("저장하지 못했어요"); }
+  return true;
+}
+// 읽고-고치고-쓰기를 몇 번까지 다시 해 본다(그사이 다른 곳에서 고쳤으면 새로 읽어 다시 적용)
+async function mutate(mid: string, day: string, fn: (p: Page) => string): Promise<string> {
+  for (let i = 0; i < 4; i++) {
+    const p = await loadPage(mid, day);
+    const msg = fn(p);
+    if (await savePage(mid, day, p)) return msg;
+  }
+  throw new Error("다른 곳에서 동시에 고치고 있어 저장하지 못했어요. 다시 해 주세요");
 }
 async function routinesFor(mid: string, day: string) {
   const { data } = await sb.from("planner_routines").select("id,title,subject,days,start_day,end_day").eq("member_id", mid);
@@ -64,10 +91,13 @@ async function homework(mid: string, day: string) {
   const ids = (cls || []).map((c: any) => c.class_id);
   if (!ids.length) return [];
   const { data: hw } = await sb.from("planner_homework").select("id,title,subject,start_day,due,quiz").in("class_id", ids).lte("start_day", day).gte("due", addDays(day, -7)).order("due");
-  const { data: done } = await sb.from("planner_hw_done").select("hw_id").eq("member_id", mid);
-  const { data: qd } = await sb.from("quiz_done").select("quiz,at").eq("member_id", mid).gte("at", addDays(day, -45));
+  // 12-12: 보이는 숙제만 골라 완료를 읽고, 퀴즈 시각은 한국 날짜로 비교
+  const list = hw || [], hwIds = list.map((h: any) => h.id), quizzes = [...new Set(list.filter((h: any) => h.quiz).map((h: any) => h.quiz))];
+  const minStart = list.reduce((m: string, h: any) => (!m || h.start_day < m ? h.start_day : m), "");
+  const { data: done } = hwIds.length ? await sb.from("planner_hw_done").select("hw_id").eq("member_id", mid).in("hw_id", hwIds) : { data: [] as any[] };
+  const { data: qd } = quizzes.length ? await sb.from("quiz_done").select("quiz,at").eq("member_id", mid).in("quiz", quizzes).gte("at", minStart + "T00:00:00+09:00") : { data: [] as any[] };
   const dset = new Set((done || []).map((x: any) => x.hw_id));
-  return (hw || []).map((h: any) => ({ ...h, done: dset.has(h.id) || (!!h.quiz && (qd || []).some((q: any) => q.quiz === h.quiz && String(q.at).slice(0, 10) >= h.start_day)) }));
+  return list.map((h: any) => ({ ...h, done: dset.has(h.id) || (!!h.quiz && (qd || []).some((q: any) => q.quiz === h.quiz && kday(q.at) >= h.start_day)) }));
 }
 
 // ---- 도구 ----
@@ -87,8 +117,16 @@ function parseRepeat(r?: string): number {
   if (["daily", "매일", "everyday"].includes(s)) return 127;
   if (["weekdays", "평일"].includes(s)) return 31;
   if (["weekends", "주말"].includes(s)) return 96;
-  let n = 0; DOW.forEach((d, i) => { if (s.includes(d)) n |= 1 << i; });
-  const en = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]; en.forEach((d, i) => { if (s.includes(d)) n |= 1 << i; });
+  // 12-12: 낱말 단위로 정확히 맞춘다(«월요일»을 월·일로 읽던 문제)
+  const en = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  let n = 0;
+  for (let tok of s.split(/[\s,·/、]+/).filter(Boolean)) {
+    tok = tok.replace(/요일$/, "");
+    const k = DOW.indexOf(tok); if (k >= 0) { n |= 1 << k; continue; }
+    const e = en.findIndex((x) => tok === x || (tok.length >= 3 && x.startsWith(tok.slice(0, 3)) && /^[a-z]+$/.test(tok)));
+    if (e >= 0) { n |= 1 << e; continue; }
+    throw new Error(`반복 요일 «${tok}»를 알아볼 수 없어요. 매일·평일·주말 또는 월,수,금 처럼 적어 주세요`);
+  }
   return n;
 }
 
@@ -109,40 +147,54 @@ async function callTool(m: { id: string; name: string }, name: string, a: any): 
     const title = String(a.title || "").trim().slice(0, 80); if (!title) throw new Error("할 일 제목이 비었어요");
     const days = parseRepeat(a.repeat);
     if (days) {
-      const { count } = await sb.from("planner_routines").select("id", { count: "exact", head: true }).eq("member_id", m.id);
+      const { count } = await sb.from("planner_routines").select("id", { count: "exact", head: true }).eq("member_id", m.id).or(`end_day.is.null,end_day.gte.${kstToday()}`);   // 끝난 반복은 세지 않음
       if ((count || 0) >= 30) throw new Error("반복 할 일은 30개까지예요");
       const { error } = await sb.from("planner_routines").insert({ member_id: m.id, title, subject: sub(a.subject), days, start_day: day });
       if (error) throw new Error(error.message);
       return `반복 할 일 «${title}» 추가 (${daysLabel(days)}, ${day}부터)`;
     }
-    const p = await loadPage(m.id, day);
-    if (p.todo.length >= 40) throw new Error("할 일은 하루 40개까지예요");
-    p.todo.push({ id: Date.now(), t: title, s: sub(a.subject), done: false }); await savePage(m.id, day, p);
-    return `${day} 할 일 «${title}» 추가`;
+    return await mutate(m.id, day, p => {
+      if (p.todo.length >= 40) throw new Error("할 일은 하루 40개까지예요");
+      p.todo.push({ id: Date.now(), t: title, s: sub(a.subject), done: false });
+      return `${day} 할 일 «${title}» 추가`;
+    });
   }
   if (name === "complete_todo") {
     const q = String(a.title_contains || "").trim(); if (!q) throw new Error("찾을 제목이 비었어요");
-    const p = await loadPage(m.id, day), undo = !!a.undo;
-    const t = p.todo.find((x: any) => String(x.t).includes(q));
-    if (t) { t.done = !undo; await savePage(m.id, day, p); return `«${t.t}» ${undo ? "완료 취소" : "완료"} (${day})`; }
-    const r = (await routinesFor(m.id, day)).find((x: any) => String(x.title).includes(q));
-    if (r) { if (undo) delete p.rdone[r.id]; else p.rdone[r.id] = true; await savePage(m.id, day, p); return `반복 할 일 «${r.title}» ${undo ? "완료 취소" : "완료"} (${day})`; }
-    throw new Error(`${day}에 «${q}»가 들어간 할 일이 없어요`);
+    const undo = !!a.undo, rts = await routinesFor(m.id, day);
+    return await mutate(m.id, day, p => {
+      // 12-12: 제목이 정확히 같은 것 먼저, 아니면 일부가 맞는 것 중 바꿀 수 있는 것 — 둘 이상이면 고르게 묻는다
+      type C = { label: string; apply: () => void; done: boolean };
+      const cands: C[] = [
+        ...p.todo.map((x: any): C => ({ label: String(x.t), done: !!x.done, apply: () => { x.done = !undo; } })),
+        ...rts.filter((r: any) => p.rdone[r.id] !== "skip").map((r: any): C => ({ label: String(r.title), done: p.rdone[r.id] === true, apply: () => { if (undo) delete p.rdone[r.id]; else p.rdone[r.id] = true; } })),
+      ];
+      const exact = cands.filter((c) => c.label === q);
+      let pick = exact.length ? exact : cands.filter((c) => c.label.includes(q));
+      if (pick.length > 1) { const open = pick.filter((c) => c.done === undo); if (open.length) pick = open; }
+      if (!pick.length) throw new Error(`${day}에 «${q}»가 들어간 할 일이 없어요`);
+      if (pick.length > 1) throw new Error(`«${q}»에 맞는 할 일이 여러 개예요: ${pick.map((c) => "«" + c.label + "»").join(", ")} — 제목을 정확히 알려 주세요`);
+      pick[0].apply();
+      return `«${pick[0].label}» ${undo ? "완료 취소" : "완료"} (${day})`;
+    });
   }
   if (name === "log_study") {
     const what = String(a.what || "").trim().slice(0, 80), mins = Math.min(600, Math.max(5, Math.round(Number(a.minutes) || 0)));
     if (!what) throw new Error("무엇을 했는지 비었어요");
-    const p = await loadPage(m.id, day);
-    if (p.log.length >= 40) throw new Error("기록은 하루 40개까지예요");
-    p.log.unshift({ t: what, s: sub(a.subject), m: mins }); await savePage(m.id, day, p);
-    return `${day} «${what}» ${mins}분 기록 (${SUBJECTS[sub(a.subject)]})`;
+    return await mutate(m.id, day, p => {
+      if (p.log.length >= 40) throw new Error("기록은 하루 40개까지예요");
+      const now = Object.values(minutesBySub(p)).reduce((x, y) => x + y, 0);
+      if (now + mins > 1440) throw new Error(`하루는 24시간이라 더 기록할 수 없어요(지금 ${hm(now)})`);   // 12-12: 합계가 하루를 넘지 않게
+      p.log.unshift({ t: what, s: sub(a.subject), m: mins });
+      return `${day} «${what}» ${mins}분 기록 (${SUBJECTS[sub(a.subject)]})`;
+    });
   }
   if (name === "set_goal") {
-    const p = await loadPage(m.id, day); p.goal = String(a.goal || "").trim().slice(0, 100); await savePage(m.id, day, p);
-    return `${day} 목표: ${p.goal}`;
+    const goal = String(a.goal || "").trim().slice(0, 100);
+    return await mutate(m.id, day, p => { p.goal = goal; return `${day} 목표: ${goal}`; });
   }
   if (name === "week_summary") {
-    const today = kstToday(), from = addDays(today, -90);
+    const today = kstToday(), from = addDays(today, -400);   // 12-12: 연속 일수 계산 범위와 맞춤
     const { data } = await sb.from("planner_days").select("day,minutes,by_sub").eq("member_id", m.id).gte("day", from);
     const H: Record<string, any> = {}; (data || []).forEach((d: any) => H[d.day] = d);
     const tot: Record<string, number> = { en: 0, ma: 0, ko: 0, sc: 0, etc: 0 }; const rows: string[] = []; let all = 0;

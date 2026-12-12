@@ -52,9 +52,19 @@ Deno.serve(async (req) => {
 
     if (!user) return json({ error: "invalid_credentials" }, 401);
 
-    // 세션 번호(12-12): 비밀번호를 바꾸면 DB 의 token_ver 가 올라가 그 전 토큰의 관리자 권한이 바로 무효
-    const { data: tvRow } = await sb.from("members").select("token_ver").eq("id", user.id).maybeSingle();
-    const tv = Number(tvRow?.token_ver ?? 0) || 0;
+    // 세션 번호(12-12): 비밀번호를 바꾸면 DB 의 token_ver 가 올라가 그 전 토큰은 바로 무효.
+    // 12-13: 로그인 함수가 비밀번호를 확인한 바로 그 행의 token_ver 를 함께 돌려준다(따로 읽으면 그 사이 바뀐 번호를 받을 수 있음).
+    //        1212j 적용 전 DB(돌려주지 않음)에서만 따로 읽고, 읽기에 실패하면 토큰을 만들지 않는다.
+    let tv: number;
+    if (user.token_ver !== undefined && user.token_ver !== null) {
+      tv = Number(user.token_ver);
+    } else {
+      const { data: tvRow, error: tvErr } = await sb.from("members").select("token_ver").eq("id", user.id).maybeSingle();
+      if (tvErr || !tvRow) return json({ error: "db_error" }, 500);
+      tv = Number(tvRow.token_ver ?? 0);
+    }
+    if (!Number.isFinite(tv)) return json({ error: "db_error" }, 500);
+    delete user.token_ver;
 
     // Supabase JWT secret으로 sign — auth.jwt()가 자동으로 인식
     const key = await crypto.subtle.importKey(

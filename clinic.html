@@ -512,16 +512,27 @@ async function _sendRemindersNow(){
 
   if(!clinics.length){ showToast('내일 일정이 없거나 이미 발송됨','err'); return; }
 
-  let sent=0, failed=0;
+  // 12-13: 보내기 직전에 회원 표의 지금 번호로(예약 때 복사해 둔 번호가 바뀌었거나 회원이 지워졌으면 보내지 않고 보류)
+  const ids=[...new Set(clinics.map(c=>c.member_id).filter(Boolean))];
+  const curPhone={};
+  try{
+    for(let k=0;k<ids.length;k+=100){
+      const mr=await fetch(`${SUPA_URL}/rest/v1/members?id=in.(${ids.slice(k,k+100).join(',')})&select=id,phone`,{headers:HDR});
+      if(!mr.ok) throw new Error('members '+mr.status);
+      (await mr.json()).forEach(m=>{ curPhone[m.id]=m.phone; });
+    }
+  }catch(e){ showToast('회원 번호를 확인하지 못해 보내지 않았어요. 잠시 뒤 다시 해 주세요','err'); return; }
+  let sent=0, failed=0, held=0;
   for(const c of clinics){
-    if(!c.member_phone) continue;
+    const to = c.member_id ? curPhone[c.member_id] : null;
+    if(!to){ held++; continue; }
     const msg = buildClinicSms(c);
 
     try{
       const smsRes = await fetch(`${SUPA_URL}/functions/v1/send-sms`,{
         method:'POST',
         headers:{'Content-Type':'application/json','Authorization':HDR.Authorization},
-        body:JSON.stringify({to:c.member_phone, text:msg})
+        body:JSON.stringify({to, text:msg})
       });
       let data={}; try{ data = await smsRes.json(); }catch(e){}
       if(smsRes.ok && data.success){
@@ -533,7 +544,7 @@ async function _sendRemindersNow(){
     }catch(e){ failed++; }
   }
 
-  if(failed) showToast(`${sent}명 발송 · ${failed}명 실패 — 실패한 학생은 다시 보내 주세요`,'err');   // 12-12: 실패 수도 알림
+  if(failed||held) showToast(`${sent}명 발송`+(failed?` · ${failed}명 실패(다시 보내 주세요)`:'')+(held?` · ${held}명 보류(회원 번호 없음 — 회원 정보를 확인해 주세요)`:''),'err');   // 12-12: 실패 수도 알림
   else showToast(`${sent}명 리마인드 발송 완료 ✓`,'ok');
   loadClinics();
 }

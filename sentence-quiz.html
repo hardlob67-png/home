@@ -170,9 +170,11 @@ function onePick(it){
 }
 var list = [], si = 0, bi = 0, blanks = [], wrongTotal = 0, missedTotal = 0, blankTotal = 0, missedHere = false, startIdx = 0;
 // 12-12: 저장 공간이 차거나 막힌 브라우저에서도 퀴즈는 계속 넘어가게(저장만 건너뜀)
-function lsGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
-function lsSet(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
-function lsDel(k){ try { localStorage.removeItem(k); } catch (e) {} }
+// 12-13: 퀴즈 기록은 로그인한 사람별로(같은 기기를 여러 학생이 쓰면 섞이던 문제). 예전 키의 기록은 처음 연 사람에게 한 번 옮긴다
+var UPFX = 'u:' + ((user && user.id) || 'guest') + ':';
+function lsGet(k){ try { var v = localStorage.getItem(UPFX + k); if (v === null) { var o = localStorage.getItem(k); if (o !== null) { localStorage.setItem(UPFX + k, o); localStorage.removeItem(k); return o; } } return v; } catch (e) { return null; } }
+function lsSet(k, v){ try { localStorage.setItem(UPFX + k, v); } catch (e) {} }
+function lsDel(k){ try { localStorage.removeItem(UPFX + k); localStorage.removeItem(k); } catch (e) {} }
 function $(id){ return document.getElementById(id); }
 function show(id){ document.querySelectorAll('.screen').forEach(function(s){ s.classList.toggle('active', s.id === id); }); window.scrollTo(0, 0); }
 function shuffle(a){ a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }

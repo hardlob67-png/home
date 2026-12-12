@@ -151,7 +151,7 @@ let courses = [], selC = null, lessons = [], editL = null, enrolls = [];
 async function loadCourses(){
   courses = await j('/rest/v1/lecture_courses?select=*&order=sort,id');
   const counts = await jAll('/rest/v1/lecture_lessons?select=course_id&order=id');
-  enrolls = await jAll('/rest/v1/lecture_enrollments?select=id,member_id,course_id,starts_at,ends_at,status,members(name,phone)&order=ends_at.desc,id.desc');
+  enrolls = await jAll('/rest/v1/lecture_enrollments?select=id,member_id,course_id,starts_at,ends_at,status,members(name,contact_phone)&order=ends_at.desc,id.desc');
   const b = $('cBody'); b.innerHTML = '';
   if (!courses.length) { const tr = el('tr'); const td = el('td', 'empty', '아직 강좌가 없어요. 아래에서 첫 강좌를 만드세요.'); td.colSpan = 6; tr.appendChild(td); b.appendChild(tr); }
   courses.forEach(c => {
@@ -167,7 +167,10 @@ async function loadCourses(){
   });
   ['gCourse', 'pCourse'].forEach(id => { const s = $(id), v = s.value; s.innerHTML = ''; courses.forEach(c => { const o = el('option', null, c.title); o.value = c.id; s.appendChild(o); }); if (v) s.value = v; });
 }
+// 12-13: «지우기»를 한 번 누른 뒤 다른 강좌로 바꾸면 무장을 푼다(두 번째 누름이 다른 강좌를 지우지 않게)
+function disarmDel(){ const b = $('cDel'); if (b.dataset.armed === '1') { b.dataset.armed = ''; b.textContent = '강좌 지우기'; } b.dataset.cid = ''; }
 function fillCourse(c){
+  disarmDel();
   $('cFormTitle').textContent = c ? '강좌 고치기' : '새 강좌'; $('cFormSub').textContent = c ? c.title : '';
   $('cTitle').value = c ? c.title : ''; $('cSubtitle').value = c ? (c.subtitle || '') : ''; $('cPrice').value = c ? c.price : 0;
   $('cDays').value = c ? c.days : 90; $('cSort').value = c ? c.sort : 0; $('cPub').checked = c ? c.published : false; $('cDesc').value = c ? (c.description || '') : '';
@@ -184,7 +187,19 @@ $('cForm').onsubmit = async e => {
     await loadCourses(); fillCourse(courses.find(c => c.id === selC)); loadLessons();
   } catch (err) { flash('cMsg', '저장하지 못했어요: ' + err.message); }
 };
-arm($('cDel'), '정말 지우기(강의·수강권 모두)', async () => { try { await send('/rest/v1/lecture_courses?id=eq.' + selC, 'DELETE'); selC = null; fillCourse(null); $('lBox').hidden = true; loadCourses(); } catch (err) { flash('cMsg', '지우지 못했어요: ' + err.message); } });
+$('cDel').onclick = async () => {
+  const b = $('cDel');
+  if (b.dataset.armed !== '1') {           // 첫 누름: 지금 강좌를 붙잡아 두고 이름을 보여 준다
+    if (!selC) return;
+    const c = courses.find(x => x.id === selC);
+    b.dataset.armed = '1'; b.dataset.cid = String(selC); b.textContent = '«' + (c ? c.title : '') + '» 정말 지우기(강의·수강권 모두)';
+    setTimeout(() => { if (b.isConnected && b.dataset.cid === String(selC)) disarmDel(); }, 4000);
+    return;
+  }
+  const cid = b.dataset.cid; disarmDel();
+  if (!cid || cid !== String(selC)) return;  // 그 사이 다른 강좌를 골랐다
+  try { await send('/rest/v1/lecture_courses?id=eq.' + cid, 'DELETE'); selC = null; fillCourse(null); $('lBox').hidden = true; loadCourses(); } catch (err) { flash('cMsg', '지우지 못했어요: ' + err.message); }
+};
 
 // ---- 강의 ----
 async function loadLessons(){
@@ -221,10 +236,11 @@ $('lForm').onsubmit = async e => {
 
 // ---- 신청·수강생 ----
 const ST = {requested: '신청', paid: '결제됨', approved: '수강권 줌', canceled: '취소', refunded: '환불'};
-function who(m){ return m ? m.name + (m.phone ? ' ' + String(m.phone).replace(/\D/g, '').slice(-4) : '') : '—'; }
+// 12-13: 인강 계정의 members.phone 은 «g_구글id»라 실제 연락처(contact_phone) 끝 4자리로 구분한다
+function who(m){ const p = m && String(m.contact_phone || '').replace(/\D/g, ''); return m ? m.name + (p ? ' ' + p.slice(-4) : ' (연락처 없음)') : '—'; }
 async function loadOrders(){
   // 12-12: 처리 안 한 신청(신청·결제됨)은 오래돼도 전부 + 최근 200건
-  const sel = '/rest/v1/lecture_orders?select=id,member_id,course_id,amount,status,created_at,members(name,phone)';
+  const sel = '/rest/v1/lecture_orders?select=id,member_id,course_id,amount,status,created_at,members(name,contact_phone)';
   const [open, recent] = await Promise.all([jAll(sel + '&status=in.(requested,paid)&order=created_at.desc,id.desc'), j(sel + '&order=created_at.desc,id.desc&limit=200')]);
   const seen = new Set(), orders = open.concat(recent).filter(o => !seen.has(o.id) && seen.add(o.id)).sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : b.id - a.id));
   const b = $('oBody'); b.innerHTML = '';
@@ -242,7 +258,8 @@ async function loadOrders(){
       const g = el('button', 'btn sm', '입금 확인 · 수강권 주기'); g.type = 'button';
       arm(g, (c.days || 90) + '일 열기 — 누르면 확정', async () => { try { await grant({p_member: o.member_id, p_course: o.course_id, p_days: c.days || 90, p_order: o.id}); refreshOrders(); } catch (err) { alert('수강권을 주지 못했어요: ' + err.message); } });
       const x = el('button', 'btn ghost sm', '신청 취소'); x.type = 'button';
-      arm(x, '정말 취소', async () => { try { await send('/rest/v1/lecture_orders?id=eq.' + o.id, 'PATCH', {status: 'canceled', updated_at: new Date().toISOString()}); refreshOrders(); } catch (err) {} });
+      // 12-13: 서버가 «아직 신청·입금 상태»일 때만 취소(그 사이 승인된 주문은 취소하지 않음)
+      arm(x, '정말 취소', async () => { try { const r = await rpc('lecture_order_cancel', {p_order: o.id}); if (r !== 'ok') alert(r === 'not_open' ? '그 사이 이미 승인·취소된 신청이에요' : '취소하지 못했어요: ' + r); } catch (err) { alert('취소하지 못했어요: ' + err.message); } refreshOrders(); });
       bx.appendChild(g); bx.appendChild(x);
     }
     ta.appendChild(bx); tr.appendChild(ta); b.appendChild(tr);
@@ -264,7 +281,7 @@ async function loadOrders(){
       const rv = el('button', 'btn ghost sm', '회수'); rv.type = 'button'; arm(rv, '정말 회수', async () => { await send('/rest/v1/lecture_enrollments?id=eq.' + e.id, 'PATCH', {status: 'revoked'}); refreshOrders(); });
       const rf = el('button', 'btn ghost sm', '환불 표시'); rf.type = 'button'; arm(rf, '환불로 닫기', async () => {
         // 12-12: 이 수강권과 가장 최근 승인 주문 하나만, DB 에서 한 번에
-        try { const r = await rpc('lecture_refund', {p_enroll: e.id}); if (r !== 'ok') alert('환불 표시를 하지 못했어요: ' + r); } catch (err) { alert('환불 표시를 하지 못했어요: ' + err.message); }
+        try { const r = await rpc('lecture_refund', {p_enroll: e.id}); if (r !== 'ok') alert(r === 'already' ? '이미 환불·회수된 수강권이에요' : '환불 표시를 하지 못했어요: ' + r); } catch (err) { alert('환불 표시를 하지 못했어요: ' + err.message); }
         refreshOrders();
       });
       bx.appendChild(rv); bx.appendChild(rf);
@@ -277,7 +294,7 @@ async function refreshOrders(){ await loadCourses(); await loadOrders(); }
 async function grant(args){
   const r = await rpc('lecture_grant', args);
   if (r === 'ok') return true;
-  const why = {not_learner: '인강 계정(learner)에게만 수강권을 줄 수 있어요', already: '이미 승인된 신청이에요'};
+  const why = {not_learner: '인강 계정(learner)에게만 수강권을 줄 수 있어요', already: '이미 승인된 신청이에요', bad_order: '그 사이 취소·환불됐거나 다른 신청이에요 — 목록을 새로 보고 다시 해 주세요'};
   throw new Error(why[r] || ('거절됨: ' + r));
 }
 $('gForm').onsubmit = async e => {
@@ -285,9 +302,9 @@ $('gForm').onsubmit = async e => {
   const name = $('gName').value.trim(), cid = +$('gCourse').value, c = courses.find(x => x.id === cid);
   if (!name || !c) return;
   try {
-    const ms = await j('/rest/v1/members?select=id,name,phone&role=eq.learner&name=eq.' + encodeURIComponent(name));
+    const ms = await j('/rest/v1/members?select=id,name,contact_phone&role=eq.learner&name=eq.' + encodeURIComponent(name));
     if (!ms.length) { flash('gMsg', '«' + name + '» 인강 계정을 찾지 못했어요(학원 회원 계정에는 줄 수 없어요)'); return; }
-    if (ms.length > 1) { flash('gMsg', '같은 이름이 ' + ms.length + '명이에요(' + ms.map(m => String(m.phone || '').slice(-4)).join(', ') + ') — 신청 목록에서 승인해 주세요'); return; }
+    if (ms.length > 1) { flash('gMsg', '같은 이름이 ' + ms.length + '명이에요(' + ms.map(m => String(m.contact_phone || '').replace(/\D/g, '').slice(-4) || '번호 없음').join(', ') + ') — 신청 목록에서 승인해 주세요'); return; }
     await grant({p_member: ms[0].id, p_course: cid, p_days: c.days});
     $('gName').value = ''; flash('gMsg', name + ' 학생에게 «' + c.title + '» ' + c.days + '일을 열었어요'); refreshOrders();
   } catch (err) { flash('gMsg', '주지 못했어요: ' + err.message); }

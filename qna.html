@@ -171,6 +171,16 @@ function fmt(t){
 }
 
 let classes = [], cur = null, pickedBlob = null;
+// 12-13: 쓰기 시작한 반(draftCls). 반 탭을 바꿔도 작성 중인 글·사진은 쓰기 시작한 반에 올라가고, 옮길지는 물어본다
+let draftCls = null;
+const clsName = id => (classes.find(c => c.id === id) || {}).name || '';
+function writeTarget(){ return draftCls || cur; }
+function hasDraft(){ return !!(document.getElementById('body').value.trim() || pickedBlob || _shrinking); }
+function renderWriteLabel(){
+  const multi = classes.length > 1, t = writeTarget();
+  document.querySelector('#write .write-title').textContent = multi && t ? '질문하기 · ' + clsName(t) : '질문하기';
+  document.getElementById('send').innerHTML = esc(multi && t ? clsName(t) + '에 질문 올리기' : '질문 올리기') + '<span class="arr">→</span>';
+}
 if (user && user.role === 'admin') document.getElementById('admin-link').style.display = '';
 
 async function loadClasses(){
@@ -191,13 +201,20 @@ async function loadClasses(){
     document.getElementById('list').innerHTML = '<div class="empty">아직 반이 배정되지 않았어요. 선생님께 말씀해 주세요.</div>';
     return;
   }
+  renderWriteLabel();
   loadList();
 }
 function renderTabs(){
   const el = document.getElementById('tabs');
   if (classes.length < 2) { el.innerHTML = ''; return; }
   el.innerHTML = classes.map(c => '<button class="tab' + (c.id === cur ? ' on' : '') + '" data-id="' + esc(c.id) + '">' + esc(c.name) + '</button>').join('');
-  el.querySelectorAll('.tab').forEach(b => b.onclick = () => { cur = b.dataset.id; sessionStorage.setItem('qna_class', cur); renderTabs(); loadList(); });
+  el.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+    const to = b.dataset.id;
+    if (draftCls && draftCls !== to && hasDraft()) {
+      if (confirm('작성 중인 질문을 ' + clsName(to) + '으로 옮길까요?\n(취소하면 ' + clsName(draftCls) + '에 올라가요)')) draftCls = to;
+    }
+    cur = to; sessionStorage.setItem('qna_class', cur); renderTabs(); renderWriteLabel(); loadList();
+  });
 }
 
 async function signUrls(paths){
@@ -272,6 +289,7 @@ const fileIn = document.getElementById('file'), prev = document.getElementById('
 let _picSeq = 0, _shrinking = false;
 fileIn.onchange = async () => {
   const f = fileIn.files[0], seq = ++_picSeq;
+  if (f && !draftCls) { draftCls = cur; renderWriteLabel(); }
   pickedBlob = null; prev.style.display = 'none'; clr.style.display = 'none';
   if (!f) return;
   _shrinking = true;
@@ -283,20 +301,24 @@ fileIn.onchange = async () => {
   pickedBlob = b;
   prev.src = URL.createObjectURL(pickedBlob); prev.style.display = 'block'; clr.style.display = '';
 };
-clr.onclick = () => { _picSeq++; _shrinking = false; pickedBlob = null; fileIn.value = ''; prev.style.display = 'none'; clr.style.display = 'none'; };
+clr.onclick = () => { _picSeq++; _shrinking = false; pickedBlob = null; fileIn.value = ''; prev.style.display = 'none'; clr.style.display = 'none'; if (!hasDraft()) { draftCls = null; renderWriteLabel(); } };
 
 const bodyEl = document.getElementById('body');
-bodyEl.oninput = () => document.getElementById('count').textContent = bodyEl.value.length + ' / 2000';
+bodyEl.oninput = () => {
+  document.getElementById('count').textContent = bodyEl.value.length + ' / 2000';
+  if (bodyEl.value.trim() && !draftCls) { draftCls = cur; renderWriteLabel(); }
+  else if (!hasDraft() && draftCls) { draftCls = null; renderWriteLabel(); }
+};
 function setMsg(t, k){ const m = document.getElementById('msg'); m.textContent = t; m.className = 'msg ' + (k || ''); }
 
 document.getElementById('send').onclick = async () => {
   const body = bodyEl.value.trim();
   if (body.length < 2) { setMsg('질문을 적어 주세요.', 'err'); return; }
   if (_shrinking) { setMsg('사진을 준비하는 중이에요. 잠시 뒤 다시 눌러 주세요.', 'err'); return; }
-  const cls = cur, blob = pickedBlob;   // 12-12: 누른 순간의 반·사진으로 올린다
+  const cls = writeTarget(), blob = pickedBlob;   // 12-12: 누른 순간의 반·사진으로 · 12-13: 쓰기 시작한 반으로
   const btn = document.getElementById('send'); btn.disabled = true; setMsg('올리는 중…');
   let path = null, uploaded = false;
-  const why = {not_member: '이 반의 학생만 질문할 수 있어요.', bad_body: '질문은 2~2000자로 적어 주세요.', bad_image: '사진을 다시 붙여 주세요.', too_many: '질문은 하루 10개까지 올릴 수 있어요.'};
+  const why = {not_member: '이 반의 학생만 질문할 수 있어요.', bad_body: '질문은 2~2000자로 적어 주세요.', bad_image: '사진이 다 올라가지 않았어요. 다시 «올리기»를 눌러 주세요(사진은 새로 올라가요).', too_many: '질문은 하루 10개까지 올릴 수 있어요.'};
   // 12-12: 올리다 실패한 사진은 지운다(주인 없는 사진이 쌓이지 않게)
   const dropUpload = async () => { if (uploaded && path) { try { await api('/storage/v1/object/' + BUCKET + '/' + path, {method: 'DELETE', headers: {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token}}); } catch (_) {} } };
   try {
@@ -314,7 +336,8 @@ document.getElementById('send').onclick = async () => {
     if (res !== 'ok') { await dropUpload(); setMsg(why[res] || '올리지 못했어요.', 'err'); btn.disabled = false; return; }
     if (bodyEl.value.trim() === body) { bodyEl.value = ''; bodyEl.oninput(); }
     if (pickedBlob === blob) clr.onclick();
-    setMsg('질문을 올렸어요. 답변이 달리면 여기에서 볼 수 있어요.', 'ok');
+    if (!hasDraft()) { draftCls = null; renderWriteLabel(); }
+    setMsg(clsName(cls) && classes.length > 1 ? clsName(cls) + '에 질문을 올렸어요. 답변이 달리면 여기에서 볼 수 있어요.' : '질문을 올렸어요. 답변이 달리면 여기에서 볼 수 있어요.', 'ok');
     loadList();
   } catch (e) {
     await dropUpload();

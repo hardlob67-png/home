@@ -446,10 +446,14 @@ function toggleClinicSms(i){
 }
 
 async function clinicSms(studentId,phone,type,i){
-  const student=allStudents.find(s=>s.id===studentId)||allStudents.find(s=>s.phone===phone);
-  const name=student?student.name:'학생';
-  // 12-12: 예약 때 적어 둔 번호가 아니라 지금 회원 정보의 번호로 보낸다(번호를 바꾼 뒤 옛 번호로 가던 문제)
-  const parentPhone=(student&&student.phone)||phone;
+  // 12-13: 예약의 회원 id 로 «지금» 회원 표를 다시 읽어 그 번호로만 보낸다.
+  //        회원이 지워졌거나 못 읽으면 보내지 않는다(예약 때 번호·같은 번호의 다른 회원으로 대신 보내지 않음)
+  if(!studentId){toast('회원 정보가 없는 예약이라 보내지 않았어요. 예약을 다시 등록해 주세요',1);return}
+  const{data:student,error:se}=await sb.from('members').select('id,name,phone,student_phone').eq('id',studentId).maybeSingle();
+  if(se){toast('회원 정보를 불러오지 못했어요. 잠시 뒤 다시 해 주세요',1);return}
+  if(!student){toast('지워진 회원이라 보내지 않았어요',1);return}
+  const name=student.name||'학생';
+  const parentPhone=student.phone;
   if(!parentPhone){toast('전화번호 없음',1);return}
   if(!confirm(`${name} 학생 ${type==='a'?'등원':'하원'} 문자를 보낼까요?`))return;
 
@@ -462,7 +466,7 @@ async function clinicSms(studentId,phone,type,i){
   const tpl=localStorage.getItem(key)||(type==='a'?TPL_A:TPL_D);
   const msg=tpl.replace(/{이름}/g,name).replace(/{시간}/g,t);
 
-  const targets=[...new Set([parentPhone,student&&student.student_phone].filter(Boolean))];
+  const targets=[...new Set([parentPhone,student.student_phone].filter(Boolean))];
 
   try{
     const rs=await Promise.allSettled(targets.map(to=>sb.functions.invoke('send-sms',{body:{to,text:msg}})));

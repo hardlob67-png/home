@@ -125,7 +125,13 @@ function goBack(){
   try{ if(window.parent && window.parent!==window){ window.parent.postMessage({type:'wordquiz-close'},'*'); } }catch(e){}
   if(cur>=0){ showList(); } else { location.href='dashboard.html'; }
 }
-function bestKey(no){ return 'ldict_best_'+(ROUND?ROUND.id:'')+'_'+no; }
+// 12-13: 퀴즈 기록은 로그인한 사람별로(같은 기기를 여러 학생이 쓰면 섞이던 문제). 예전 키의 기록은 처음 연 사람에게 한 번 옮긴다
+var UPFX='u:'+((user&&user.id)||'guest')+':';
+function bestKey(no){
+  var k='ldict_best_'+(ROUND?ROUND.id:'')+'_'+no;
+  try{ if(localStorage.getItem(UPFX+k)===null){ var o=localStorage.getItem(k); if(o!==null){ localStorage.setItem(UPFX+k,o); localStorage.removeItem(k); } } }catch(e){}
+  return UPFX+k;
+}
 
 async function init(){
   try{

@@ -17,7 +17,7 @@ async function issue(user: any) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(JWT_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const token = await signJWT({ alg: "HS256", typ: "JWT" }, {
     iss: "supabase", aud: "authenticated", sub: user.id, role: "authenticated",
-    app_role: user.role || "learner", name: user.name, email: `${user.id}@meta-english.local`,
+    app_role: user.role || "learner", tv: Number(user.token_ver ?? 0), name: user.name, email: `${user.id}@meta-english.local`,   // 12-13: tv = 세션 번호(user_id() 가 대조)
     iat: getNumericDate(0), exp: getNumericDate(60 * 60 * 8),
   }, key);
   return { token, user: { id: user.id, name: user.name, phone: user.contact_phone || user.phone, student_phone: null, role: user.role || "learner" } };
@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     const hint = au.user_metadata?.full_name || au.user_metadata?.name || "";
     const sb = createClient(SUPABASE_URL, SERVICE_KEY);
     // 2) 이미 이어진 회원이면 바로 로그인
-    const { data: found, error: fe } = await sb.from("members").select("id, name, phone, contact_phone, role").eq("auth_uid", au.id).maybeSingle();
+    const { data: found, error: fe } = await sb.from("members").select("id, name, phone, contact_phone, role, token_ver").eq("auth_uid", au.id).maybeSingle();
     if (fe) return json({ error: "db_error" }, 500);
     if (found) return json(await issue(found));
     // 3) 처음: 이름·휴대폰·동의가 없으면 받아 오라고 알림
@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
     // members.phone 은 (이름, 번호) 고유 제약이 있어 학원생과 겹치지 않게 «g_구글id» 로 두고, 실제 연락처는 contact_phone 에.
     const { data: created, error: ce } = await sb.from("members")
       .insert({ name: nm, phone: "g_" + au.id, contact_phone: ph, role: "learner", auth_uid: au.id, email, provider, agreed_at: new Date().toISOString() })
-      .select("id, name, phone, contact_phone, role").single();
+      .select("id, name, phone, contact_phone, role, token_ver").single();
     if (ce) return json({ error: "db_error", detail: ce.message }, 500);
     return json(await issue(created));
   } catch (e) {

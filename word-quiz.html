@@ -327,7 +327,10 @@ var answerLog=[];
 var questionStartTime=0;
 var quizStartTime=0;
 var totalTime=0;
-var infBest=parseInt(localStorage.getItem('infBest_'+wordlistId)||'0');
+// 12-13: 퀴즈 기록은 로그인한 사람별로(같은 기기를 여러 학생이 쓰면 섞이던 문제). 예전 키의 기록은 처음 연 사람에게 한 번 옮긴다
+var UPFX='u:'+((user&&user.id)||'guest')+':';
+function lsGetU(k){ try{ var v=localStorage.getItem(UPFX+k); if(v===null){ var o=localStorage.getItem(k); if(o!==null){ localStorage.setItem(UPFX+k,o); localStorage.removeItem(k); return o; } } return v; }catch(e){ return null; } }
+var infBest=parseInt(lsGetU('infBest_'+wordlistId)||'0');
 
 function showScreen(id){
   var ss=document.querySelectorAll('.screen');
@@ -816,11 +819,11 @@ function showInfiniteResult(){
   var isFullRun = (currentLessonLabel === '전체');
   // localStorage 개인 최고 기록은 단원/그룹/전체 분리 저장
   var bestKey = 'infBest_'+wordlistId+'_'+currentLessonLabel;
-  var localBest = parseInt(localStorage.getItem(bestKey)||'0');
+  var localBest = parseInt(lsGetU(bestKey)||'0');
   var isNew = total > localBest;
   if(isNew){
     localBest = total;
-    try{localStorage.setItem(bestKey,String(localBest))}catch(e){}
+    try{localStorage.setItem(UPFX+bestKey,String(localBest))}catch(e){}
   }
   infBest = localBest;
   totalTime=Date.now()-quizStartTime;

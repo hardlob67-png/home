@@ -280,7 +280,7 @@ body::after{
 <script>
 const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
-const HDR = {'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY};
+const HDR = {'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'};   // 12-13: RPC(POST) 통계 호출에 꼭 필요
 const _token = sessionStorage.getItem('qhub_token');
 if(_token) HDR.Authorization = 'Bearer ' + _token;
 const _origFetch = window.fetch;

@@ -669,6 +669,8 @@ let _classMapCache = {};
 let _memberClassMapCache = {};
 
 async function loadMembers(){
+  window._cmComplete = false;   // 12-13: 다시 읽는 동안·실패하면 분반 기준 일괄 작업을 막는다
+  window._membersOk = false;
   try{
     const [mRes, cmRes, cRes] = await Promise.all([
       fetchAllR(`${SUPA_URL}/rest/v1/members?select=id,name,phone,student_phone,role,joined,school,pw_changed_at,has_pw&order=name.asc,id.asc`),   /* 12-12: 비밀번호 해시는 내려받지 않음(DB 열 권한) */
@@ -690,6 +692,7 @@ async function loadMembers(){
       if(_classMapCache[cm.class_id]) _memberClassMapCache[cm.member_id].push({id:cm.class_id,name:_classMapCache[cm.class_id]});
     });
     _membersCache = Array.isArray(members) ? members : [];
+    window._membersOk = mRes.ok && Array.isArray(members);
 
     // 일괄 작업 박스 드롭다운 갱신 (현재 선택값 유지)
     const filterSel = document.getElementById('member-filter-class');
@@ -697,8 +700,11 @@ async function loadMembers(){
     const curFilter = filterSel ? filterSel.value : '';
     const curTarget = targetSel ? targetSel.value : '';
     if(filterSel){
+      // 12-13: 보던 분반이 사라졌으면 «전체»로 바뀌지 않게 «(사라진 분반)»으로 남긴다(일괄 작업이 전체 회원으로 번지지 않게)
+      const gone = curFilter && curFilter!=='__none__' && !window._allClasses.some(c=>c.id===curFilter);
       filterSel.innerHTML = '<option value="">전체</option><option value="__none__">분반 없음</option>' +
-        window._allClasses.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+        window._allClasses.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('') +
+        (gone ? `<option value="${esc(curFilter)}">(사라진 분반)</option>` : '');
       filterSel.value = curFilter;
     }
     if(targetSel){
@@ -753,14 +759,16 @@ function renderMembers(){
         const cls = memberClassMap[m.id]||[];
         const currentClassId = cls.length?cls[0].id:'';
         const classOpts = window._allClasses.map(c=>`<option value="${c.id}" ${c.id===currentClassId?'selected':''}>${esc(c.name)}</option>`).join('');
-        const clsHtml = `<select onchange="changeMemberClass(${ja(m.id)},this.value)" style="font-size:13px;padding:4px 8px;border:0.5px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font-family:inherit;cursor:pointer"><option value="">없음</option>${classOpts}</select>`;
+        // 12-13: 분반은 학생(user)만 — 관리자·클리닉 관리자·인강 계정은 고를 수 없게
+        const clsHtml = (m.role||'user')!=='user' ? '<span style="color:var(--muted)">-</span>'
+          : `<select onchange="changeMemberClass(${ja(m.id)},this.value)" style="font-size:13px;padding:4px 8px;border:0.5px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font-family:inherit;cursor:pointer"><option value="">없음</option>${classOpts}</select>`;
         return `<tr>
           <td style="color:var(--muted)">${i+1}</td>
           <td style="font-weight:500">${m.role!=='admin'?`<a href="#" onclick="showMemberPopup(event,${ja(m.id)})" style="color:var(--text);text-decoration:none;border-bottom:1px dotted var(--muted)">${esc(m.name)}</a>`:esc(m.name)}</td>
           <td style="font-family:monospace;font-size:15px">${esc(m.phone)}</td>
           <td style="font-family:monospace;font-size:15px;color:var(--muted)">${esc(m.student_phone||'-')}</td>
           <td>${clsHtml}</td>
-          <td>${m.role==='admin'?'<span class="badge-admin">관리자</span>':'<span class="badge-user">회원</span>'}</td>
+          <td>${m.role==='admin'?'<span class="badge-admin">관리자</span>':m.role==='clinic_admin'?'<span class="badge-admin">클리닉 관리자</span>':m.role==='learner'?'<span class="badge-user">인강</span>':'<span class="badge-user">회원</span>'}</td>
           <td style="white-space:nowrap">${m.role!=='admin'?`<button class="btn-del-sm" style="background:rgba(13,19,43,.06);color:#5A6474;margin-right:4px" onclick="openEditMember('${m.id}')">수정</button><button class="btn-del-sm" onclick="deleteMember('${m.id}')">삭제</button>`:''}</td>
         </tr>`}).join('')}
       </tbody>
@@ -804,9 +812,18 @@ async function rpcA(fn, args){
   if(!r.ok){ let m=''; try{ m=(await r.json()).message||''; }catch(_){} throw new Error(m||('HTTP '+r.status)); }
   return r.json();
 }
+// 12-13: 지금 필터가 «사라진 분반»이면 멈춘다 · 서버에 넘길 조건(p_scope)
+function _filterScope(){
+  const v = document.getElementById('member-filter-class').value;
+  if(v==='') return {ok:true, scope:null};
+  if(v==='__none__') return {ok:true, scope:'none'};
+  return (window._allClasses||[]).some(c=>c.id===v) ? {ok:true, scope:v} : {ok:false};
+}
 async function bulkDeleteByFilter(){
   await loadMembers();   // 12-12: 다른 곳에서 분반을 바꿨을 수 있으니 실행 직전 최신 명단으로
-  if(!window._cmComplete){ showToast('분반 정보를 다 불러오지 못해 일괄 삭제를 막았어요. 새로고침 뒤 다시 해 주세요','err'); return; }
+  if(!window._cmComplete || !window._membersOk){ showToast('회원·분반 정보를 다 불러오지 못해 일괄 삭제를 막았어요. 새로고침 뒤 다시 해 주세요','err'); return; }
+  const fs = _filterScope();
+  if(!fs.ok){ showToast('고른 분반이 사라졌어요. 필터를 다시 골라 주세요','err'); return; }
   let ids = _getFilteredMemberIds();
   if(!ids.length){ showToast('대상 회원이 없어요','err'); return; }
   const label = _filterLabelText();
@@ -825,8 +842,9 @@ async function bulkDeleteByFilter(){
   }catch(e){ showToast('서버 오류','err'); return; }
   try{
     // 12-12: 분반 연결과 회원을 DB 한 번에(중간 실패로 소속만 사라지지 않게) · 학생만
-    const n = await rpcA('members_delete', {p_ids: ids});
-    showToast(`${n}명 삭제 완료 ✓`, n===ids.length?'ok':'err'); loadMembers();
+    // 12-13: 서버가 «지금도 이 분반(또는 분반 없음)인 학생»만 지운다(확인 뒤 새로 배정된 학생은 남김)
+    const n = await rpcA('members_delete', {p_ids: ids, p_scope: fs.scope});
+    showToast(n===ids.length ? `${n}명 삭제 완료 ✓` : `${n}명 삭제 · ${ids.length-n}명은 그 사이 분반이 바뀌어 남겼어요`, n===ids.length?'ok':'err'); loadMembers();
   }catch(e){ showToast('삭제 실패: '+e.message,'err'); loadMembers(); }
 }
 
@@ -834,6 +852,8 @@ async function bulkChangeByFilter(){
   const targetClassId = document.getElementById('bulk-target-class').value;
   if(!targetClassId){ showToast('대상 분반을 선택하세요','err'); return; }
   await loadMembers();   // 12-12: 실행 직전 최신 명단으로
+  if(!window._cmComplete || !window._membersOk){ showToast('회원·분반 정보를 다 불러오지 못해 일괄 변경을 막았어요. 새로고침 뒤 다시 해 주세요','err'); return; }
+  if(!_filterScope().ok){ showToast('고른 분반이 사라졌어요. 필터를 다시 골라 주세요','err'); return; }
   const ids = _getFilteredMemberIds();
   if(!ids.length){ showToast('대상 회원이 없어요','err'); return; }
   const targetName = targetClassId==='__none__' ? '분반 없음(해제)' : ((window._allClasses||[]).find(c=>c.id===targetClassId)?.name || '?');
@@ -889,9 +909,12 @@ function openEditMember(id){
   // 학생 본인 비밀번호(2026-11-30): 정했으면 «본인 비밀번호 사용 중», 초기화하면 다시 보호자번호·수험번호로 로그인
   const own = !!m.has_pw;
   document.getElementById('edit-member-pwstate').textContent = own ? '본인 비밀번호 사용 중' + (m.pw_changed_at ? ' (' + String(m.pw_changed_at).slice(0,10) + ' 설정)' : '') : '로그인: 보호자번호 또는 수험번호';
-  document.getElementById('edit-member-pwreset').style.display = own ? '' : 'none';
+  // 12-13: 클리닉 관리자는 «초기화»가 없다(초기화하면 비밀번호 없이 들어오게 되므로) — 새 비밀번호 지정만
+  document.getElementById('edit-member-pwreset').style.display = (own && (m.role||'user')==='user') ? '' : 'none';
   document.getElementById('edit-member-newpw').value = '';
-  if(m.role==='clinic_admin' && !own) document.getElementById('edit-member-pwstate').textContent = '클리닉 관리자 — 비밀번호 미지정(이름+전화번호로 로그인 중). 비밀번호를 지정하면 그 비밀번호로만 들어옵니다';
+  if(m.role==='clinic_admin') document.getElementById('edit-member-pwstate').textContent = own
+    ? '클리닉 관리자 — 지정한 비밀번호로만 로그인. 잊었으면 아래에서 새 비밀번호를 지정하세요(초기화는 없음)'
+    : '클리닉 관리자 — 비밀번호가 없어 로그인할 수 없어요. 아래에서 비밀번호(10자 이상)를 지정하세요';
   document.getElementById('edit-member-modal').style.display='flex';
 }
 async function resetMemberPw(){
@@ -901,7 +924,8 @@ async function resetMemberPw(){
     const r=await fetch(`${SUPA_URL}/rest/v1/rpc/admin_reset_password`,{method:'POST',headers:HDR,body:JSON.stringify({p_member:id})});
     const res=r.ok?await r.json():'error';
     if(res==='ok'){showToast('비밀번호 초기화 완료 ✓','ok');closeEditMember();loadMembers()}
-    else if(res==='bad_role'){showToast('관리자 계정은 초기화할 수 없어요','err')}
+    else if(res==='bad_role'){showToast('학생 계정만 초기화할 수 있어요(클리닉 관리자는 새 비밀번호 지정)','err')}
+    else if(res==='no_member'){showToast('그 사이 지워진 회원이에요','err');closeEditMember();loadMembers()}
     else{showToast('초기화 실패','err')}
   }catch(e){showToast('서버 오류','err')}
 }
@@ -1949,6 +1973,8 @@ async function saveEditWordlist(){
   try{
     // 12-12: 제목·분반을 DB 한 번에(중간 실패로 분반 연결이 사라지지 않게)
     const r = await rpcA('wordlist_set_classes', {p_wordlist: id, p_title: title, p_classes: classIds});
+    if(r === 'class_gone'){ showToast('고른 분반 중 그 사이 지워진 반이 있어 바꾸지 않았어요. 분반을 다시 골라 주세요','err'); loadWordlists(); return; }
+    if(r === 'not_found'){ showToast('그 사이 지워진 단어장이에요','err'); closeEditWordlist(); loadWordlists(); return; }
     if(r !== 'ok') throw new Error('단어장 수정 실패('+r+')');
     closeEditWordlist();
     showToast('수정했어요','ok');

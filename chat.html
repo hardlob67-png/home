@@ -360,7 +360,6 @@ async function sendReply(){
   // 12-12: 보내기 시작한 순간의 대화·학생·번호로 끝까지(중간에 다른 대화를 눌러도 엉뚱한 보호자에게 가지 않게)
   const conv=currentConv;
   const memberId=conv.member_id, sessionId=conv.session_id;
-  const phone=memberMap[memberId]?.phone;
   const name=memberMap[memberId]?.name||'학생';
   const input=document.getElementById('admin-reply');
   const msg=input.value.trim();
@@ -385,14 +384,24 @@ async function sendReply(){
     done(); return;
   }
 
-  // 보호자에게 알림 SMS
-  if(phone){
+  // 보호자에게 알림 SMS — 12-13: 보내는 순간 회원 표에서 지금 번호를 다시 읽는다(화면을 연 뒤 번호가 바뀌었어도 옛 번호로 가지 않게)
+  let cur=null;
+  try{
+    const r=await fetch(`${SUPA_URL}/rest/v1/members?id=eq.${encodeURIComponent(memberId)}&select=name,phone`,{headers:HDR});
+    if(r.ok){ const rows=await r.json(); cur=rows[0]||null; }
+  }catch(_){}
+  if(!cur){ alert('답장은 저장했지만 보호자 번호를 확인하지 못해 알림 문자는 보내지 않았어요.'); done(); return; }
+  if(cur.phone){
+    memberMap[memberId]={name:cur.name,phone:cur.phone};
     const host=location.hostname;
     const reportLink=`https://${host}/report.html?member=${memberId}&chat=1`;
-    const smsText=`[META ENGLISH] ${name} 보호자님, 선생님이 답장을 보냈습니다.\n${reportLink}`;
+    const smsText=`[META ENGLISH] ${cur.name||name} 보호자님, 선생님이 답장을 보냈습니다.\n${reportLink}`;
+    let smsOk=false;
     try{
-      await sb.functions.invoke('send-sms',{body:{to:phone,text:smsText}});
-    }catch(e){console.log('SMS 발송 실패',e)}
+      const {data,error}=await sb.functions.invoke('send-sms',{body:{to:cur.phone,text:smsText}});
+      smsOk=!error && !(data && data.error);
+    }catch(e){}
+    if(!smsOk) alert('답장은 저장했지만 알림 문자를 보내지 못했어요. 필요하면 보호자께 직접 연락해 주세요.');
   }
 
   done();

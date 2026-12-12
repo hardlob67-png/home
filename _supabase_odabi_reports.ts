@@ -28,7 +28,11 @@ async function isAdmin(req: Request): Promise<boolean> {
   try {
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(JWT_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
     const p: any = await verify(tok, key);
-    return p && p.app_role === "admin";
+    if (!p || p.app_role !== "admin") return false;
+    // 12-12: 토큰만 믿지 않고 DB 의 is_admin()(지금 역할·세션 번호)으로 다시 확인
+    const u = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: `Bearer ${tok}` } } });
+    const { data, error } = await u.rpc("is_admin");
+    return !error && data === true;
   } catch (_) {
     return false;
   }
@@ -80,6 +84,20 @@ Deno.serve(async (req) => {
     }
     await Promise.all(Array.from({ length: 16 }, worker));   // 11-30: 8 → 16 (빠르게)
     out.sort((a, b) => String(a.name).localeCompare(String(b.name), "ko"));
+    // 12-12: 오다비가 실패한 학생은 저장본을 덮지 않는다 — 전부 실패면 저장도 하지 않고 오류로 알린다
+    const linked = out.filter((s) => s.linked), bad = linked.filter((s) => s.error);
+    if (linked.length && bad.length === linked.length) return json({ error: "odabi_unavailable" }, 502);
+    if (bad.length) {
+      const { data: old } = await sb.from("odabi_report_cache").select("data").eq("class_id", cls.id).maybeSingle();
+      const od: any = old?.data || {};
+      const prev = new Map<string, any>((od.students || []).map((s: any) => [s.member_id, s]));
+      for (let k = 0; k < out.length; k++) {
+        const p = prev.get(out[k].member_id);
+        if (out[k].error && p && !p.error) out[k] = { ...p, stale: true };
+      }
+      for (const s of od.sessions || []) if (!sessions.has(s.seq)) sessions.set(s.seq, s.date || null);
+      for (const it of od.items || []) if (!items.has(it.name)) items.set(it.name, it.type);
+    }
     const result = {
       class: { id: cls.id, name: cls.name, odabi_class_id: cls.odabi_class_id },
       sessions: [...sessions.entries()].sort((a, b) => a[0] - b[0]).map(([seq, date]) => ({ seq, date })),

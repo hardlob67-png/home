@@ -331,7 +331,17 @@ async function deleteTest(){
 }
 
 // ===== 시험 상세 =====
+let savedQ = {}, savingAll = false;
+function qKey(q){ try{ return JSON.stringify(typeof q==='string'?JSON.parse(q):(q||[])); }catch(e){ return String(q); } }
+function unsavedVersions(){ return (currentVersions||[]).filter(v=>savedQ[v.id]!==undefined && qKey(v.questions)!==savedQ[v.id]); }
+function blockIfUnsaved(){
+  const u=unsavedVersions();
+  if(!u.length) return false;
+  showToast(`저장 안 된 문항(정답·배점)이 있어요: ${u.map(v=>v.name||'버전').join(', ')} — «문항 저장»을 먼저 눌러 주세요`,'err');
+  return true;
+}
 async function openTest(id){
+  if(savingAll){ showToast('전체 저장이 끝난 뒤에 다른 시험을 열어 주세요','err'); return; }
   const res = await fetch(`${SUPA_URL}/rest/v1/test_sets?id=eq.${id}&select=*`,{headers:HDR});
   const data = await res.json();
   if(!data.length) return;
@@ -350,6 +360,8 @@ async function openTest(id){
 async function loadVersions(){
   const res = await fetch(`${SUPA_URL}/rest/v1/test_versions?test_set_id=eq.${currentTest.id}&select=*&order=created_at`,{headers:HDR});
   currentVersions = await res.json();
+  // 12-13: DB 에 저장된 문항(정답·배점) 사본 — 화면에서 고치고 저장 못 한 정답으로 성적을 확정하지 않게
+  savedQ = {}; (Array.isArray(currentVersions)?currentVersions:[]).forEach(v=>{ savedQ[v.id]=qKey(v.questions); });
 
   const tabs = document.getElementById('version-tabs');
   if(!currentVersions.length){
@@ -551,6 +563,8 @@ function parseExamText(text){
   }
 
   // 문제별 본문 추출
+  // 12-13: «[각 N점]» 구역 배점은 다음 구역 머리(다른 [각 N점]·다른 카테고리)가 나올 때까지 이어진다
+  let sectPts=0, sectCat=null;
   for(let qi=0;qi<qPositions.length;qi++){
     const qp=qPositions[qi];
     const startLine=qp.lineIdx;
@@ -568,11 +582,17 @@ function parseExamText(text){
 
     // 배점 감지
     let points=0;
-    // 12-12: 배점은 이 문항 줄에서 찾고, 없을 때만 바로 앞 줄의 «[각 N점]»(구역 머리)을 쓴다 — 앞 문항 배점을 가져오던 문제
-    const own=mainLines.slice(startLine,Math.min(endLine,startLine+4)).join(' ');
-    let ptMatch=own.match(/\[(?:각\s*)?(\d+)점/);
-    if(!ptMatch && startLine>0) ptMatch=String(mainLines[startLine-1]||'').match(/\[각\s*(\d+)점/);
+    // 12-12: 배점은 이 문항 줄에서 먼저 찾는다 · 12-13: 없으면 이 문항 앞(앞 문항 시작 뒤)의 마지막 «[각 N점]» 구역 배점
+    {
+      const from=qi>0?qPositions[qi-1].lineIdx+1:0;
+      for(let j=startLine-1;j>=from;j--){ const h=String(mainLines[j]||'').match(/\[각\s*(\d+)점/); if(h){ sectPts=parseInt(h[1]); sectCat=qp.category; break; } }
+      if(sectCat!==qp.category){ sectPts=0; sectCat=null; }
+    }
+    const nextHead=qi<qPositions.length-1?qPositions[qi+1].lineIdx:mainLines.length;
+    const ownLines=mainLines.slice(startLine,Math.min(nextHead,startLine+4)).filter((l,k)=>k===0||!/\[각\s*\d+점/.test(l));
+    const ptMatch=ownLines.join(' ').match(/\[(?:각\s*)?(\d+)점/);
     if(ptMatch) points=parseInt(ptMatch[1]);
+    else if(sectPts) points=sectPts;
 
     const isMc=body.match(/[①②③④⑤]/);
     const type=qp.category.includes('서술형')?'sa':(isMc?'mc':'sa');
@@ -595,18 +615,7 @@ function parseExamText(text){
     questions.sort((a,b)=>a.num-b.num);
   }
 
-  // 배점 자동 배분
-  const withPoints=questions.filter(q=>q.points>0);
-  const withoutPoints=questions.filter(q=>q.points===0);
-  if(withoutPoints.length){
-    const usedPoints=withPoints.reduce((s,q)=>s+q.points,0);
-    const remaining=Math.max(0, 100-usedPoints);
-    const each=withoutPoints.length>0?Math.floor(remaining/withoutPoints.length):0;
-    const leftover=remaining-each*withoutPoints.length;
-    withoutPoints.forEach((q,i)=>{
-      q.points=each+(i<leftover?1:0);
-    });
-  }
+  // 12-13: 배점을 못 읽은 문항은 0점으로 두고 미리보기에서 알린다(남은 점수를 몰아 주던 자동 배분 없앰)
 
   return questions;
 }
@@ -630,6 +639,7 @@ function previewParsedExam(){
   preview.innerHTML=`
     <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:16px">
       <div style="font-size:16px;font-weight:700;margin-bottom:10px">📊 인식 결과: ${parsedQuestions.length}문항 · 총 ${parsedQuestions.reduce((s,q)=>s+q.points,0)}점</div>
+      ${parsedQuestions.some(q=>!q.points)?`<div style="color:#C0392B;font-weight:700;margin-bottom:10px">배점을 못 읽은 문항: ${parsedQuestions.filter(q=>!q.points).map(q=>q.num).join(', ')}번 — 적용한 뒤 문항 표에서 배점을 넣어 주세요</div>`:''}
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
         ${Object.entries(catCount).map(([c,n])=>`<span style="font-size:14px;padding:4px 10px;border-radius:6px;background:rgba(103,118,211,.08);color:#4C5BC4">${c} ${n}문항</span>`).join('')}
       </div>
@@ -665,6 +675,7 @@ async function applyParsedExam(){
   }))){ showToast('문항을 저장하지 못했어요. 다시 눌러 주세요','err'); return; }
 
   v.questions=parsedQuestions;
+  savedQ[v.id]=qKey(v.questions);
   parsedQuestions=[];
   showVersionDetail();
   showToast(`${v.questions.length}문항 자동 생성 완료 ✓`,'ok');
@@ -691,6 +702,7 @@ async function generateQuestions(){
   }))){ showToast('문항을 만들지 못했어요. 다시 눌러 주세요','err'); return; }
 
   v.questions = questions;
+  savedQ[v.id]=qKey(questions);
   showVersionDetail();
   showToast(`${count}문항 생성 완료 — 배점과 정답을 입력하세요`,'ok');
 }
@@ -756,6 +768,7 @@ async function saveQuestions(){
     body:JSON.stringify({questions})
   }))){ showToast('문항을 저장하지 못했어요. 다시 눌러 주세요','err'); return; }
 
+  savedQ[v.id]=qKey(questions);
   showToast('문항 저장 완료 ✓','ok');
 }
 
@@ -1006,6 +1019,7 @@ function recalcStudent(memberId){
 
 async function saveStudentScore(memberId, quiet){
   if(!currentTest) return false;
+  if(!quiet && (savingAll || blockIfUnsaved())) { if(savingAll) showToast('전체 저장 중이에요. 끝난 뒤에 다시 해 주세요','err'); return false; }
   // 12-12: 저장 시작 때 시험·성적표·점수를 붙잡아 둔다(저장 중 다른 시험을 열어도 섞이지 않게)
   const test = currentTest;
   const r = scoringResponses[memberId] ? JSON.parse(JSON.stringify(scoringResponses[memberId])) : null;
@@ -1039,13 +1053,22 @@ async function saveStudentScore(memberId, quiet){
 }
 
 async function saveAllScores(){
+  if(savingAll) return;
+  if(!currentTest || blockIfUnsaved()) return;
+  // 12-13: 저장하는 동안 시험·반 바꾸기를 막고, 시작할 때의 시험·학생 목록으로만 저장한다
+  const test=currentTest, members=scoringMembers.slice();
+  savingAll=true;
+  const sc=document.getElementById('score-class'); if(sc) sc.disabled=true;
   let count=0, fail=0;
-  for(const m of scoringMembers.slice()){
-    if(scoringResponses[m.id] && Object.keys(scoringResponses[m.id].responses||{}).length){
-      recalcStudent(m.id);   // 12-12: 정답·배점을 고쳤으면 지금 기준으로 다시 채점해 저장
-      (await saveStudentScore(m.id, true)) ? count++ : fail++;
+  try{
+    for(const m of members){
+      if(currentTest!==test) { fail++; continue; }
+      if(scoringResponses[m.id] && Object.keys(scoringResponses[m.id].responses||{}).length){
+        recalcStudent(m.id);   // 12-12: 정답·배점을 고쳤으면 지금 기준으로 다시 채점해 저장
+        (await saveStudentScore(m.id, true)) ? count++ : fail++;
+      }
     }
-  }
+  } finally { savingAll=false; if(sc) sc.disabled=false; }
   if(fail) showToast(`${count}명 저장 · ${fail}명 실패 — 실패한 학생은 다시 저장해 주세요`,'err');
   else showToast(`${count}명 전체 저장 완료 ✓`,'ok');
 }
