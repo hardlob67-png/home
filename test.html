@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script>/* 12-12: 로그아웃·계정 바꾼 뒤 «뒤로 가기»로 옛 화면이 보이지 않게 */(function(){var t0=sessionStorage.getItem('qhub_token');addEventListener('pageshow',function(e){if(e.persisted&&sessionStorage.getItem('qhub_token')!==t0)location.reload()})})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>META ENGLISH - 실전테스트</title>
@@ -333,6 +334,9 @@ async function openTest(id){
   const data = await res.json();
   if(!data.length) return;
   currentTest = data[0];
+  // 12-12: 다른 시험의 채점 데이터가 남지 않게 비운다
+  scoringMembers = []; scoringResponses = {};
+  { const sb=document.getElementById('score-body'); if(sb) sb.innerHTML=''; const sc=document.getElementById('score-class'); if(sc) sc.value=''; }
   document.getElementById('d-title').textContent = currentTest.title;
   document.getElementById('d-link').textContent = new Date(currentTest.created_at).toLocaleDateString('ko-KR');
 
@@ -794,6 +798,13 @@ function batchSetCategory(){
 async function removeQuestion(idx){
   const v = currentVersions.find(v=>v.id===selectedVersionId);
   if(!v) return;
+  // 12-12: 이미 채점한 학생이 있으면 문항을 지우지 않는다(뒤 문항 번호와 학생 답이 어긋남)
+  try{
+    const c = await fetch(`${SUPA_URL}/rest/v1/test_responses?test_set_id=eq.${currentTest.id}&test_version_id=eq.${v.id}&select=member_id&limit=1`,{headers:HDR});
+    const rows = c.ok ? await c.json() : null;
+    if(!Array.isArray(rows)){ showToast('채점 기록을 확인하지 못해 지우지 않았어요','err'); return }
+    if(rows.length){ showToast('이미 채점한 학생이 있어 문항을 지울 수 없어요 — 배점을 0으로 바꿔 주세요','err'); return }
+  }catch(_){ showToast('채점 기록을 확인하지 못해 지우지 않았어요','err'); return }
   const questions = typeof v.questions==='string'?JSON.parse(v.questions):[...v.questions];
   questions.splice(idx,1);
   questions.forEach((q,i)=>q.num=i+1);
@@ -838,7 +849,11 @@ async function loadClassesForScoring(){
   }
 }
 
+let _scoringSeq = 0;
 async function loadScoringGrid(){
+  const seq = ++_scoringSeq;   // 12-12: 늦게 도착한 옛 응답은 버린다
+  const testAtStart = currentTest;
+  scoringMembers = []; scoringResponses = {};
   const classId = document.getElementById('score-class').value;
   const body = document.getElementById('score-body');
   const empty = document.getElementById('score-empty');
@@ -852,12 +867,15 @@ async function loadScoringGrid(){
 
   // 반 학생 로드
   const cmRes = await fetch(`${SUPA_URL}/rest/v1/class_members?class_id=eq.${classId}&select=member_id,members(id,name)&order=members(name)`,{headers:HDR});
-  const cmData = await cmRes.json();
-  scoringMembers = cmData.map(cm=>cm.members).filter(Boolean);
-
+  const cmData = cmRes.ok ? await cmRes.json().catch(()=>null) : null;
   // 기존 응답 로드
-  const rRes = await fetch(`${SUPA_URL}/rest/v1/test_responses?test_set_id=eq.${currentTest.id}&select=*`,{headers:HDR});
-  const existing = await rRes.json();
+  const rRes = await fetch(`${SUPA_URL}/rest/v1/test_responses?test_set_id=eq.${testAtStart.id}&select=*`,{headers:HDR});
+  const existing = rRes.ok ? await rRes.json().catch(()=>null) : null;
+  if(seq !== _scoringSeq || currentTest !== testAtStart) return;
+  if(!Array.isArray(cmData) || !Array.isArray(existing)){
+    body.innerHTML=''; showToast('학생·채점 기록을 불러오지 못했어요 — 다시 골라 주세요','err'); return;
+  }
+  scoringMembers = cmData.map(cm=>cm.members).filter(Boolean);
   scoringResponses = {};
   existing.forEach(r=>{
     scoringResponses[r.member_id] = {
@@ -982,16 +1000,19 @@ function recalcStudent(memberId){
   window._statsTimer=setTimeout(renderStats,500);
 }
 
-async function saveStudentScore(memberId){
-  const r = scoringResponses[memberId];
-  if(!r) return;
+async function saveStudentScore(memberId, quiet){
+  if(!currentTest) return false;
+  // 12-12: 저장 시작 때 시험·성적표·점수를 붙잡아 둔다(저장 중 다른 시험을 열어도 섞이지 않게)
+  const test = currentTest;
+  const r = scoringResponses[memberId] ? JSON.parse(JSON.stringify(scoringResponses[memberId])) : null;
+  if(!r) return false;
   const member = scoringMembers.find(m=>m.id===memberId);
 
   const res = await fetch(`${SUPA_URL}/rest/v1/test_responses?on_conflict=test_set_id,member_id`,{
     method:'POST',
     headers:{...HDR,'Prefer':'resolution=merge-duplicates, return=minimal'},
     body:JSON.stringify({
-      test_set_id: currentTest.id,
+      test_set_id: test.id,
       test_version_id: r.version_id,
       member_id: memberId,
       member_name: member?member.name:'',
@@ -1004,55 +1025,41 @@ async function saveStudentScore(memberId){
   });
 
   if(res.ok){
-    showToast(`${member?member.name:''} 저장 완료 ✓`,'ok');
+    if(!quiet) showToast(`${member?member.name:''} 저장 완료 ✓`,'ok');
     // 성적표 연동
-    if(currentTest.grade_session_id && currentTest.grade_column){
-      await pushToGrade(memberId, r.total_score, r.total_points);
+    if(test.grade_session_id && test.grade_column){
+      return await pushToGrade(memberId, r.total_score, r.total_points, test.grade_session_id, test.grade_column, member?member.name:'');
     }
-  } else { showToast('저장 실패','err') }
+    return true;
+  } else { showToast(`${member?member.name:''} 저장 실패`,'err'); return false }
 }
 
 async function saveAllScores(){
-  let count=0;
-  for(const m of scoringMembers){
+  let count=0, fail=0;
+  for(const m of scoringMembers.slice()){
     if(scoringResponses[m.id] && Object.keys(scoringResponses[m.id].responses||{}).length){
-      await saveStudentScore(m.id);
-      count++;
+      recalcStudent(m.id);   // 12-12: 정답·배점을 고쳤으면 지금 기준으로 다시 채점해 저장
+      (await saveStudentScore(m.id, true)) ? count++ : fail++;
     }
   }
-  showToast(`${count}명 전체 저장 완료 ✓`,'ok');
+  if(fail) showToast(`${count}명 저장 · ${fail}명 실패 — 실패한 학생은 다시 저장해 주세요`,'err');
+  else showToast(`${count}명 전체 저장 완료 ✓`,'ok');
 }
 
 // 성적표 자동 반영
-async function pushToGrade(memberId, score, total){
-  const member = scoringMembers.find(m=>m.id===memberId);
+async function pushToGrade(memberId, score, total, gradeSessionId, gradeColumn, memberName){
+  const member = {name: memberName||''};
   const scoreText = `${score}/${total}`;
 
   // 기존 성적 가져오기
-  // 12-12: 기존 성적을 못 읽으면 쓰지 않는다(빈 값으로 덮어써 다른 칸이 지워지는 사고 방지)
-  const gRes = await fetch(`${SUPA_URL}/rest/v1/grades?session_id=eq.${currentTest.grade_session_id}&member_id=eq.${memberId}&select=scores`,{headers:HDR});
-  const gData = gRes.ok ? await gRes.json().catch(()=>null) : null;
-  if(!Array.isArray(gData)){ showToast(`${member?member.name:''} 성적표 반영 실패 — 다시 저장해 주세요`,'err'); return }
-  let scores = {};
-  if(gData.length && gData[0].scores){
-    try{ scores = typeof gData[0].scores==='string'?JSON.parse(gData[0].scores):gData[0].scores; }
-    catch(_){ showToast('성적표 기존 값을 읽지 못해 반영하지 않았어요','err'); return }
-  }
-  scores[currentTest.grade_column] = scoreText;
-
-  const pRes = await fetch(`${SUPA_URL}/rest/v1/grades?on_conflict=session_id,member_id`,{
-    method:'POST',
-    headers:{...HDR,'Prefer':'resolution=merge-duplicates, return=minimal'},
-    body:JSON.stringify({
-      session_id: currentTest.grade_session_id,
-      member_id: memberId,
-      member_name: member?member.name:'',
-      scores: scores,
-      updated_at: new Date().toISOString(),
-      updated_by: user.name||''
-    })
+  // 12-12: 이 칸만 DB 에서 합친다(다른 칸·다른 선생님 입력은 그대로)
+  const pRes = await fetch(`${SUPA_URL}/rest/v1/rpc/grade_patch`,{
+    method:'POST', headers:HDR,
+    body:JSON.stringify({p_session: gradeSessionId, p_member: memberId, p_member_name: member?member.name:'',
+                         p_patch: {[gradeColumn]: scoreText}, p_by: user.name||''})
   });
-  if(!pRes.ok) showToast(`${member?member.name:''} 성적표 반영 실패`,'err');
+  if(!pRes.ok){ showToast(`${member.name} 성적표 반영 실패`,'err'); return false }
+  return true;
 }
 
 // ===== 유틸 =====

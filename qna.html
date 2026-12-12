@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script>/* 12-12: 로그아웃·계정 바꾼 뒤 «뒤로 가기»로 옛 화면이 보이지 않게 */(function(){var t0=sessionStorage.getItem('qhub_token');addEventListener('pageshow',function(e){if(e.persisted&&sessionStorage.getItem('qhub_token')!==t0)location.reload()})})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>META ENGLISH - 질의응답</title>
@@ -281,20 +282,28 @@ document.getElementById('send').onclick = async () => {
   const body = bodyEl.value.trim();
   if (body.length < 2) { setMsg('질문을 적어 주세요.', 'err'); return; }
   const btn = document.getElementById('send'); btn.disabled = true; setMsg('올리는 중…');
-  let path = null;
+  let path = null, uploaded = false;
+  const why = {not_member: '이 반의 학생만 질문할 수 있어요.', bad_body: '질문은 2~2000자로 적어 주세요.', bad_image: '사진을 다시 붙여 주세요.', too_many: '질문은 하루 10개까지 올릴 수 있어요.'};
+  // 12-12: 올리다 실패한 사진은 지운다(주인 없는 사진이 쌓이지 않게)
+  const dropUpload = async () => { if (uploaded && path) { try { await api('/storage/v1/object/' + BUCKET + '/' + path, {method: 'DELETE', headers: {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token}}); } catch (_) {} } };
   try {
     if (pickedBlob) {
-      path = cur + '/' + user.id + '/' + Date.now() + '.jpg';
+      // 12-12: 서버가 내준 1회용 사진 자리(표)에만 올릴 수 있다
+      const slot = await rpc('qna_image_slot', {p_class: cur});
+      if (slot === 'not_member' || slot === 'too_many') { setMsg(slot === 'too_many' ? '사진은 하루 30장까지 올릴 수 있어요.' : why.not_member, 'err'); btn.disabled = false; return; }
+      if (typeof slot !== 'string' || !/^[0-9a-f-]{36}$/i.test(slot)) throw new Error('slot');
+      path = cur + '/' + slot + '/' + Date.now() + '.jpg';
       const r = await api('/storage/v1/object/' + BUCKET + '/' + path, {method: 'POST', headers: {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token, 'Content-Type': 'image/jpeg', 'x-upsert': 'false'}, body: pickedBlob});
       if (!r.ok) throw new Error('upload ' + r.status);
+      uploaded = true;
     }
     const res = await rpc('qna_post', {p_class: cur, p_body: body, p_image: path});
-    const why = {not_member: '이 반의 학생만 질문할 수 있어요.', bad_body: '질문은 2~2000자로 적어 주세요.', bad_image: '사진을 다시 붙여 주세요.', too_many: '질문은 하루 10개까지 올릴 수 있어요.'};
-    if (res !== 'ok') { setMsg(why[res] || '올리지 못했어요.', 'err'); btn.disabled = false; return; }
+    if (res !== 'ok') { await dropUpload(); setMsg(why[res] || '올리지 못했어요.', 'err'); btn.disabled = false; return; }
     bodyEl.value = ''; bodyEl.oninput(); clr.onclick();
     setMsg('질문을 올렸어요. 답변이 달리면 여기에서 볼 수 있어요.', 'ok');
     loadList();
   } catch (e) {
+    await dropUpload();
     setMsg('올리지 못했어요. 잠시 뒤 다시 해 주세요.', 'err');
   }
   btn.disabled = false;

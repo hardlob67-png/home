@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script>/* 12-12: 로그아웃·계정 바꾼 뒤 «뒤로 가기»로 옛 화면이 보이지 않게 */(function(){var t0=sessionStorage.getItem('qhub_token');addEventListener('pageshow',function(e){if(e.persisted&&sessionStorage.getItem('qhub_token')!==t0)location.reload()})})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>META ENGLISH - 클리닉 관리</title>
@@ -370,12 +371,19 @@ async function loadClasses(){
     classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
 }
 
+let classStudentsFor = null, _csSeq = 0;
 async function loadClassStudents(){
   const classId = document.getElementById('c-class').value;
-  if(!classId){ document.getElementById('c-student').innerHTML='<option value="">학생 선택</option>'; classStudents=[]; return; }
+  // 12-12: 반을 바꾸면 옛 명단을 바로 비우고, 늦게 온 옛 반 응답은 버린다
+  const seq = ++_csSeq; classStudents = []; classStudentsFor = null;
+  document.getElementById('c-student').innerHTML='<option value="">학생 선택</option>';
+  if(!classId) return;
   const res = await fetch(`${SUPA_URL}/rest/v1/class_members?class_id=eq.${classId}&select=member_id,members(id,name,phone)&order=members(name)`,{headers:HDR});
-  const data = await res.json();
+  const data = res.ok ? await res.json().catch(()=>null) : null;
+  if(seq !== _csSeq) return;
+  if(!Array.isArray(data)){ showToast('반 학생을 불러오지 못했어요','err'); return; }
   classStudents = data.map(cm=>cm.members).filter(Boolean);
+  classStudentsFor = classId;
   document.getElementById('c-student').innerHTML = '<option value="">학생 선택</option>' +
     classStudents.map(m=>`<option value="${m.id}" data-name="${esc(m.name)}" data-phone="${esc(m.phone)}">${esc(m.name)}</option>`).join('');
 }
@@ -389,7 +397,7 @@ async function addClinic(){
   const memo = document.getElementById('c-memo').value.trim();
   const location = getSelectedLocationJson();
 
-  await fetch(`${SUPA_URL}/rest/v1/clinics`,{
+  const r = await fetch(`${SUPA_URL}/rest/v1/clinics`,{
     method:'POST',headers:HDR,
     body:JSON.stringify({
       member_id:opt.value,
@@ -401,6 +409,7 @@ async function addClinic(){
       location:location
     })
   });
+  if(!r.ok){ showToast('등록하지 못했어요','err'); return; }
 
   document.getElementById('c-memo').value='';
   showToast(`${opt.getAttribute('data-name')} 클리닉 등록 완료 ✓`,'ok');
@@ -410,24 +419,26 @@ async function addClinic(){
 async function addBulkClinic(){
   const classId = document.getElementById('c-class').value;
   if(!classId){ showToast('반을 선택해주세요','err'); return; }
+  if(classStudentsFor !== classId){ showToast('반 학생을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요','err'); return; }
   if(!classStudents.length){ showToast('학생이 없어요','err'); return; }
+  const list = classStudents.slice();
   const date = document.getElementById('c-date').value;
   if(!date){ showToast('날짜를 선택해주세요','err'); return; }
   const memo = document.getElementById('c-memo').value.trim();
   const location = getSelectedLocationJson();
 
-  let count=0;
-  for(const m of classStudents){
-    await fetch(`${SUPA_URL}/rest/v1/clinics`,{
+  let count=0, fail=0;
+  for(const m of list){
+    const r = await fetch(`${SUPA_URL}/rest/v1/clinics`,{
       method:'POST',headers:HDR,
       body:JSON.stringify({
         member_id:m.id, member_name:m.name, member_phone:m.phone,
         clinic_date:date, clinic_time:selectedTime, memo:memo, location:location
       })
-    });
-    count++;
+    }).catch(()=>null);
+    (r && r.ok) ? count++ : fail++;
   }
-  showToast(`${count}명 전체 등록 완료 ✓`,'ok');
+  showToast(fail ? `${count}명 등록 · ${fail}명 실패` : `${count}명 전체 등록 완료 ✓`, fail?'err':'ok');
   loadClinics();
 }
 
@@ -484,7 +495,13 @@ async function loadClinics(){
 }
 
 // 수동 리마인드 발송 (내일 일정)
+let _remindBusy = false;
 async function sendRemindersNow(){
+  if(_remindBusy){ showToast('이미 보내는 중이에요','err'); return; }   // 12-12: 두 번 눌러 두 번 가는 것 방지
+  _remindBusy = true;
+  try{ await _sendRemindersNow(); } finally { _remindBusy = false; }
+}
+async function _sendRemindersNow(){
   const tomorrow = new Date(Date.now()+86400000).toISOString().split('T')[0];
   const res = await fetch(`${SUPA_URL}/rest/v1/clinics?clinic_date=eq.${tomorrow}&reminder_sent=eq.false&select=*`,{headers:HDR});
   const clinics = await res.json();
@@ -772,9 +789,13 @@ function toggleBulkCheckAll(val){
   renderBulkList();
 }
 
-async function sendOne(idx){
-  const b = bulkList[idx];
+async function sendOne(idx, snap){
+  // 12-12: 일괄 발송은 시작할 때 붙잡은 항목·번호·문구로 보낸다(보내는 중 목록을 고쳐도 엉뚱한 사람에게 가지 않게)
+  const b = snap ? snap.b : bulkList[idx];
   if(!b) return false;
+  if(snap && (b.phone !== snap.phone || b.message !== snap.message || !bulkList.includes(b))){
+    showToast(`${b.name||'#'}: 보내는 중에 바뀌어 건너뛰었어요`,'err'); return false;
+  }
   if(!b.message || !b.message.trim()){
     showToast(`${b.name||'#'+(idx+1)}: 메시지가 비었어요`,'err');
     return false;
@@ -821,9 +842,10 @@ async function sendOne(idx){
   return b.status === 'success';
 }
 
+let _bulkBusy = false;
 async function sendAllBulk(){
   const pending = bulkList
-    .map((b,i)=>({b,i}))
+    .map((b,i)=>({b,i,phone:b.phone,message:b.message}))
     .filter(x => x.b.checked && (x.b.message||'').trim());
   if(!pending.length){
     showToast('체크된 항목이 없거나 메시지가 비어있어요','err');
@@ -836,12 +858,16 @@ async function sendAllBulk(){
   if(btn) btn.disabled = true;
   let done = 0;
 
-  for(const {i} of pending){
+  if(_bulkBusy) return;
+  _bulkBusy = true;
+  try{
+  for(const x of pending){
     if(prog) prog.textContent = `${done+1}/${pending.length} 발송 중...`;
-    await sendOne(i);
+    await sendOne(null, x);
     done++;
     await new Promise(r=>setTimeout(r, 250));
   }
+  } finally { _bulkBusy = false; }
   if(prog) prog.textContent = '';
   if(btn) btn.disabled = false;
 

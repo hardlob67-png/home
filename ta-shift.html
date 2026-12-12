@@ -72,13 +72,18 @@ async function rpc(fn, body){
 
 function say(text, kind){ const m=$('msg'); m.textContent=text; m.className='msg '+(kind||''); }
 
+// 12-12: 서버는 이름을 가려(홍○○) 보내므로 «신청됨»은 이 기기에서 신청에 성공한 자리로만 표시한다(같은 칸 중복은 서버가 dup 으로 막음)
+function myKey(){ return 'ta_mine:' + normName(nm.value); }
+function myCodes(){ try{ return JSON.parse(localStorage.getItem(myKey())||'[]'); }catch(_){ return []; } }
+function addMine(code){ try{ const a=myCodes(); if(!a.includes(code)){ a.push(code); localStorage.setItem(myKey(), JSON.stringify(a)); } }catch(_){} }
 function render(){
   const me = normName(nm.value);
+  const mineCodes = me ? myCodes() : [];
   $('slots').innerHTML = slots.map(s => {
     const names = s.names || [];
     const left = s.cap - names.length;
     const full = left <= 0;
-    const mine = me && names.includes(me);
+    const mine = me && mineCodes.includes(s.code);
     const btn = mine ? `<button class="mine" disabled>신청됨</button>`
               : full ? `<button disabled>마감</button>`
               : `<button data-slot="${esc(s.code)}" ${busy?'disabled':''}>신청</button>`;
@@ -105,6 +110,7 @@ $('slots').addEventListener('click', async ev => {
   try{
     const res = await rpc('ta_shift_apply', {p_slot:b.dataset.slot, p_name:name});
     const label = slot ? slot.label : '';
+    if(res === 'ok' || res === 'dup') addMine(b.dataset.slot);
     if(res === 'ok')        say(`${label} 신청 완료!`, 'ok');
     else if(res === 'full') say(`${label}은(는) 방금 마감됐어요.`, 'err');
     else if(res === 'dup')  say(`이미 ${label}에 신청돼 있어요.`, 'ok');

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script>/* 12-12: 로그아웃·계정 바꾼 뒤 «뒤로 가기»로 옛 화면이 보이지 않게 */(function(){var t0=sessionStorage.getItem('qhub_token');addEventListener('pageshow',function(e){if(e.persisted&&sessionStorage.getItem('qhub_token')!==t0)location.reload()})})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>META ENGLISH - 채팅 관리</title>
@@ -276,6 +277,10 @@ async function openConv(memberId,sessionId){
   const conv=conversations.find(c=>c.member_id===memberId&&String(c.session_id||'none')===String(sessionId||'none'));
   if(!conv) return;
   currentConv=conv;
+  // 12-12: 먼저 화면을 바꾼다(읽음 처리 응답을 기다리는 사이 다른 대화를 누르면 옛 대화가 덮어쓰던 문제)
+  renderConvList();
+  renderChatArea(conv);
+  document.getElementById('chat-layout').classList.add('chatting');
 
   // 읽음 처리
   if(conv.unread>0){
@@ -285,12 +290,9 @@ async function openConv(memberId,sessionId){
     else readUrl+=`&session_id=is.null`;
     await fetch(readUrl,{
       method:'PATCH',headers:{...HDR,'Prefer':'return=minimal'},body:JSON.stringify({is_read:true})
-    });
+    }).catch(()=>{});
+    if(currentConv===conv) renderConvList();
   }
-
-  renderConvList();
-  renderChatArea(conv);
-  document.getElementById('chat-layout').classList.add('chatting');
 }
 
 function renderChatArea(conv){
@@ -332,33 +334,48 @@ function goBack(){
   document.getElementById('chat-area').innerHTML='<div class="chat-empty-area">왼쪽에서 대화를 선택하세요</div>';
 }
 
+let replying=false;
 async function sendReply(){
-  if(!currentConv) return;
+  if(!currentConv || replying) return;
+  // 12-12: 보내기 시작한 순간의 대화·학생·번호로 끝까지(중간에 다른 대화를 눌러도 엉뚱한 보호자에게 가지 않게)
+  const conv=currentConv;
+  const memberId=conv.member_id, sessionId=conv.session_id;
+  const phone=memberMap[memberId]?.phone;
+  const name=memberMap[memberId]?.name||'학생';
   const input=document.getElementById('admin-reply');
   const msg=input.value.trim();
   if(!msg) return;
+  replying=true;
   input.value='';
-  document.getElementById('send-btn').disabled=true;
+  const btn=document.getElementById('send-btn'); if(btn) btn.disabled=true;
+  const done=()=>{ replying=false; const b=document.getElementById('send-btn'); if(b) b.disabled=false; };
 
-  // DB에 저장
-  await fetch(`${SUPA_URL}/rest/v1/chats`,{
-    method:'POST',headers:{...HDR,'Prefer':'return=minimal'},
-    body:JSON.stringify({member_id:currentConv.member_id,session_id:currentConv.session_id,sender:'admin',message:msg})
-  });
+  // DB에 저장 — 실패하면 문자도 보내지 않고 글을 되돌려 놓는다
+  let saved=false;
+  try{
+    const r=await fetch(`${SUPA_URL}/rest/v1/chats`,{
+      method:'POST',headers:{...HDR,'Prefer':'return=minimal'},
+      body:JSON.stringify({member_id:memberId,session_id:sessionId,sender:'admin',message:msg})
+    });
+    saved=r.ok;
+  }catch(_){}
+  if(!saved){
+    if(currentConv===conv){ const i=document.getElementById('admin-reply'); if(i && !i.value) i.value=msg; }
+    alert('답장을 저장하지 못했어요. 다시 보내 주세요.');
+    done(); return;
+  }
 
   // 보호자에게 알림 SMS
-  const phone=memberMap[currentConv.member_id]?.phone;
-  const name=memberMap[currentConv.member_id]?.name||'학생';
   if(phone){
     const host=location.hostname;
-    const reportLink=`https://${host}/report.html?member=${currentConv.member_id}&chat=1`;
+    const reportLink=`https://${host}/report.html?member=${memberId}&chat=1`;
     const smsText=`[META ENGLISH] ${name} 보호자님, 선생님이 답장을 보냈습니다.\n${reportLink}`;
     try{
       await sb.functions.invoke('send-sms',{body:{to:phone,text:smsText}});
     }catch(e){console.log('SMS 발송 실패',e)}
   }
 
-  document.getElementById('send-btn').disabled=false;
+  done();
 }
 
 init();

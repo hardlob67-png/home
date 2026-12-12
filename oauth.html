@@ -67,14 +67,21 @@ function fail(t){ $('wait').hidden = true; $('profile').hidden = true; $('fail')
 // 1) 시작: ?start=google → 구글 로그인 화면으로(돌아올 곳 = 이 페이지)
 const qs = new URLSearchParams(location.search);
 const start = qs.get('start');
+// 12-12: 이 탭에서 시작한 로그인만 받는다(남이 보낸 #access_token 링크로 그 사람 계정에 로그인되는 것 방지)
+function pendingOk(){ try { const t = +sessionStorage.getItem('oauth_pending'); return t > 0 && Date.now() - t < 15 * 60 * 1000; } catch (e) { return false; } }
 if (start && PROVIDERS.includes(start)) {
+  try { sessionStorage.setItem('oauth_pending', String(Date.now())); sessionStorage.removeItem('oauth_at'); } catch (e) {}
   location.replace(SUPA_URL + '/auth/v1/authorize?provider=' + start + '&redirect_to=' + encodeURIComponent(location.origin + location.pathname));
 } else {
   // 2) 돌아옴: 주소 #access_token=… (바로 지워서 기록·화면에 남지 않게)
   const h = new URLSearchParams((location.hash || '').slice(1));
   let at = h.get('access_token');
   if (h.get('error')) { history.replaceState(null, '', location.pathname); fail('구글 로그인이 취소됐거나 실패했어요. (' + (h.get('error_description') || h.get('error')) + ')'); }
-  else if (at) { history.replaceState(null, '', location.pathname); try { sessionStorage.setItem('oauth_at', at); } catch (e) {} go({}); }
+  else if (at) {
+    history.replaceState(null, '', location.pathname);
+    if (!pendingOk()) { fail('이 창에서 시작한 로그인이 아니에요. 처음 화면에서 «구글로 로그인»을 다시 눌러 주세요.'); }
+    else { try { sessionStorage.removeItem('oauth_pending'); sessionStorage.setItem('oauth_at', at); } catch (e) {} go({}); }
+  }
   else { try { at = sessionStorage.getItem('oauth_at'); } catch (e) {} if (at) go({}); else location.replace('index.html'); }
 }
 

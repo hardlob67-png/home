@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script>/* 12-12: 로그아웃·계정 바꾼 뒤 «뒤로 가기»로 옛 화면이 보이지 않게 */(function(){var t0=sessionStorage.getItem('qhub_token');addEventListener('pageshow',function(e){if(e.persisted&&sessionStorage.getItem('qhub_token')!==t0)location.reload()})})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>META ENGLISH · 클리닉 관리</title>
@@ -428,9 +429,9 @@ async function loadRes(){
         <button class="del-btn" onclick="delRes('${r.id}')">취소</button>
       </div>
       <div class="clinic-sms" id="csms-${i}">
-        <button class="sms-btn arrive" id="ca-${i}" onclick="clinicSms('${sid}','${r.member_phone}','a',${i})">
+        <button class="sms-btn arrive" id="ca-${i}" onclick="clinicSms('${idOnly(sid)}','${idOnly(r.member_phone)}','a',${i})">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12h18M12 3v18"/></svg>등원</button>
-        <button class="sms-btn depart" id="cd-${i}" onclick="clinicSms('${sid}','${r.member_phone}','d',${i})">
+        <button class="sms-btn depart" id="cd-${i}" onclick="clinicSms('${idOnly(sid)}','${idOnly(r.member_phone)}','d',${i})">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>하원</button>
       </div>
     </div>`}).join('');
@@ -444,7 +445,8 @@ function toggleClinicSms(i){
 async function clinicSms(studentId,phone,type,i){
   const student=allStudents.find(s=>s.id===studentId)||allStudents.find(s=>s.phone===phone);
   const name=student?student.name:'학생';
-  const parentPhone=phone;
+  // 12-12: 예약 때 적어 둔 번호가 아니라 지금 회원 정보의 번호로 보낸다(번호를 바꾼 뒤 옛 번호로 가던 문제)
+  const parentPhone=(student&&student.phone)||phone;
   if(!parentPhone){toast('전화번호 없음',1);return}
   if(!confirm(`${name} 학생 ${type==='a'?'등원':'하원'} 문자를 보낼까요?`))return;
 
@@ -460,11 +462,12 @@ async function clinicSms(studentId,phone,type,i){
   const targets=[...new Set([parentPhone,student&&student.student_phone].filter(Boolean))];
 
   try{
-    await Promise.allSettled(targets.map(to=>sb.functions.invoke('send-sms',{body:{to,text:msg}})));
+    const rs=await Promise.allSettled(targets.map(to=>sb.functions.invoke('send-sms',{body:{to,text:msg}})));
+    const okN=rs.filter(x=>x.status==='fulfilled'&&!x.value.error&&!(x.value.data&&x.value.data.error)).length;
     btn.classList.remove('sending');btn.classList.add('sent');
     const label=type==='a'?'등원':'하원';
-    btn.textContent=label+' ✓';
-    toast(`${name} ${label} 문자 발송 (${targets.length}건)`);
+    btn.textContent=label+(okN?' ✓':' 실패');
+    toast(`${name} ${label} 문자 ${okN}/${targets.length}건 발송`, okN<targets.length?1:0);
     setTimeout(()=>{
       btn.classList.remove('sent');
       btn.innerHTML=type==='a'
@@ -525,6 +528,7 @@ document.querySelectorAll('.tab-btn').forEach(b=>{b.addEventListener('click',()=
 })});
 
 function esc(s){const d=document.createElement('div');d.textContent=s||'';return d.innerHTML}
+function idOnly(s){return String(s==null?'':s).replace(/[^0-9A-Za-z-]/g,'')}   // 12-12: onclick 인자(번호·id)는 숫자·영문·- 만
 function mask(p){return p&&p.length>7?p.slice(0,3)+'-****-'+p.slice(-4):(p||'')}
 function toast(m,e){const el=document.getElementById('toast');el.textContent=m;el.className='toast'+(e?' error':'');setTimeout(()=>el.classList.add('show'),10);setTimeout(()=>el.classList.remove('show'),2500)}
 </script>

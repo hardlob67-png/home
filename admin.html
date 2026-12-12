@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script>/* 12-12: 로그아웃·계정 바꾼 뒤 «뒤로 가기»로 옛 화면이 보이지 않게 */(function(){var t0=sessionStorage.getItem('qhub_token');addEventListener('pageshow',function(e){if(e.persisted&&sessionStorage.getItem('qhub_token')!==t0)location.reload()})})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>META ENGLISH - 관리자</title>
@@ -626,6 +627,7 @@ window.fetch = function(...args){
 
 // XSS 방지: 사용자 입력을 innerHTML/HTML attribute에 삽입하기 전 escape
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+function ja(s){return esc(JSON.stringify(String(s==null?'':s)))}   // onclick 인자용(12-12)
 
 const user = JSON.parse(sessionStorage.getItem('qhub_user')||'null');
 if(!user) location.href='index.html';
@@ -675,6 +677,8 @@ async function loadMembers(){
     const members = await mRes.json();
     const cmData = await cmRes.json();
     const classes = await cRes.json();
+    // 12-12: 분반 연결을 다 못 읽었으면(실패·1000행 한도) 분반 기준 일괄 작업을 막는다
+    window._cmComplete = cmRes.ok && cRes.ok && Array.isArray(cmData) && cmData.length < 1000;
 
     _classMapCache = {};
     window._allClasses = Array.isArray(classes)?classes:[];
@@ -693,12 +697,12 @@ async function loadMembers(){
     const curTarget = targetSel ? targetSel.value : '';
     if(filterSel){
       filterSel.innerHTML = '<option value="">전체</option><option value="__none__">분반 없음</option>' +
-        window._allClasses.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+        window._allClasses.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
       filterSel.value = curFilter;
     }
     if(targetSel){
       targetSel.innerHTML = '<option value="">분반 변경 → 대상 선택...</option><option value="__none__">분반 없음(해제)</option>' +
-        window._allClasses.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+        window._allClasses.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
       targetSel.value = curTarget;
     }
 
@@ -710,7 +714,7 @@ async function loadMembers(){
     const cRes = await fetch(`${SUPA_URL}/rest/v1/classes?select=id,name&order=name`,{headers:HDR});
     const classes = await cRes.json();
     const sel = document.getElementById('excel-class');
-    sel.innerHTML = '<option value="">분반 없음</option>' + (Array.isArray(classes)?classes.map(c=>`<option value="${c.id}">${c.name}</option>`).join(''):'');
+    sel.innerHTML = '<option value="">분반 없음</option>' + (Array.isArray(classes)?classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join(''):'');
   }catch(e){}
 }
 
@@ -773,7 +777,7 @@ function _getFilteredMemberIds(){
   const v = document.getElementById('member-filter-class').value;
   const memberClassMap = _memberClassMapCache;
   return (_membersCache||[]).filter(m=>{
-    if(m.role==='admin') return false;
+    if((m.role||'user')!=='user') return false;   // 12-12: 일괄 작업은 학생(user)만 — 관리자·클리닉 관리자·인강 계정 제외
     const cls = memberClassMap[m.id]||[];
     if(v==='') return true;
     if(v==='__none__') return cls.length===0;
@@ -782,17 +786,29 @@ function _getFilteredMemberIds(){
 }
 
 async function bulkDeleteByFilter(){
-  const ids = _getFilteredMemberIds();
+  if(!window._cmComplete){ showToast('분반 정보를 다 불러오지 못해 일괄 삭제를 막았어요. 새로고침 뒤 다시 해 주세요','err'); return; }
+  let ids = _getFilteredMemberIds();
   if(!ids.length){ showToast('대상 회원이 없어요','err'); return; }
   const label = _filterLabelText();
   if(!confirm(`[${label}] 회원 ${ids.length}명을 영구 삭제합니다.\n관리자는 자동 제외됩니다.\n되돌릴 수 없습니다. 진행할까요?`)) return;
   if(!confirm(`정말 ${ids.length}명을 삭제할까요? 마지막 확인입니다.`)) return;
+  try{
+    // 12-12: «분반 없음» 정리는 지우기 직전에 DB 에서 분반 소속을 다시 확인
+    if(document.getElementById('member-filter-class').value==='__none__'){
+      const chk = await fetch(`${SUPA_URL}/rest/v1/class_members?select=member_id&member_id=in.(${ids.join(',')})`,{headers:HDR});
+      const has = chk.ok ? await chk.json() : null;
+      if(!Array.isArray(has)){ showToast('분반 소속을 다시 확인하지 못해 멈췄어요','err'); return; }
+      const inCls = new Set(has.map(x=>x.member_id));
+      ids = ids.filter(id=>!inCls.has(id));
+      if(!ids.length){ showToast('지울 대상이 없어요(모두 분반 소속)','err'); return; }
+    }
+  }catch(e){ showToast('서버 오류','err'); return; }
   const inClause = ids.join(',');
   try{
     // 1) class_members 매핑 먼저 제거 (외래키 안전)
     await fetch(`${SUPA_URL}/rest/v1/class_members?member_id=in.(${inClause})`,{method:'DELETE',headers:HDR});
     // 2) members 삭제 (quiz_records, badges는 cascade로 자동 정리)
-    const res = await fetch(`${SUPA_URL}/rest/v1/members?id=in.(${inClause})`,{method:'DELETE',headers:HDR});
+    const res = await fetch(`${SUPA_URL}/rest/v1/members?id=in.(${inClause})&role=eq.user`,{method:'DELETE',headers:HDR});   // DB 에서도 학생만
     if(res.ok){ showToast(`${ids.length}명 삭제 완료 ✓`,'ok'); loadMembers(); }
     else{ showToast('삭제 실패','err'); }
   }catch(e){ showToast('서버 오류','err'); }
@@ -1015,7 +1031,7 @@ function handleExcel(file){
 
     const preview = document.getElementById('excel-preview');
     document.getElementById('excel-preview-title').textContent=`${file.name} — ${excelData.length}명 확인됨`;
-    document.getElementById('excel-preview-list').innerHTML = excelData.slice(0,10).map(r=>`${r.name} · ${r.phone}${r.studentPhone?' · 학생:'+r.studentPhone:''}${r.className?' · ['+r.className+']':''}`).join('<br>') + (excelData.length>10?`<br>... 외 ${excelData.length-10}명`:'');
+    document.getElementById('excel-preview-list').innerHTML = excelData.slice(0,10).map(r=>`${esc(r.name)} · ${esc(r.phone)}${esc(r.studentPhone?' · 학생:'+r.studentPhone:'')}${esc(r.className?' · ['+r.className+']':'')}`).join('<br>') + (excelData.length>10?`<br>... 외 ${excelData.length-10}명`:'');
     preview.style.display='block';
     document.getElementById('btn-excel-upload').disabled = excelData.length===0;
   };
@@ -1181,7 +1197,15 @@ async function previewQuiz(id){
   const res = await fetch(`${SUPA_URL}/rest/v1/quizzes?id=eq.${id}&select=html_content`,{headers:HDR});
   const data = await res.json();
   if(!data||!data.length) return;
-  window.open(URL.createObjectURL(new Blob([data[0].html_content],{type:'text/html'})),'_blank');
+  // 12-12: 퀴즈 HTML 은 격리된 틀(sandbox, 별도 출처) 안에서만 실행 — 관리자 토큰·저장소에 손대지 못하게
+  const w = window.open('', '_blank');
+  if(!w){ showToast('팝업이 막혀 미리보기를 열지 못했어요','err'); return }
+  w.opener = null;
+  w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>퀴즈 미리보기</title><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style><iframe sandbox="allow-scripts allow-forms allow-modals"></iframe>');
+  w.document.close();
+  // 격리 틀에서는 저장소가 막혀 있어 퀴즈가 멈추지 않게 임시 저장소를 넣어 준다
+  const shim = '<script>(function(){function M(){var d={};return{getItem:function(k){return k in d?d[k]:null},setItem:function(k,v){d[k]=String(v)},removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}["localStorage","sessionStorage"].forEach(function(n){try{window[n].length}catch(e){try{Object.defineProperty(window,n,{value:M(),configurable:true})}catch(_){}}})})();<\/script>';
+  w.document.querySelector('iframe').srcdoc = shim + data[0].html_content;
 }
 
 async function loadQuizzes(){
@@ -1194,8 +1218,8 @@ async function loadQuizzes(){
       <div class="quiz-item">
         <div class="quiz-num">${i+1}</div>
         <div class="quiz-info">
-          <div class="quiz-title">${q.title}</div>
-          ${q.description?`<div class="quiz-desc-text">${q.description}</div>`:''}
+          <div class="quiz-title">${esc(q.title)}</div>
+          ${q.description?`<div class="quiz-desc-text">${esc(q.description)}</div>`:''}
           <div class="quiz-date">${new Date(q.added).toLocaleString('ko-KR')} 업로드</div>
         </div>
         <div class="quiz-actions">
@@ -1313,7 +1337,7 @@ async function fillQuizFilter(){
   quizOptions = data;
   const sel = document.getElementById('filter-quiz');
   const cur = sel.value;
-  sel.innerHTML = '<option value="">전체 퀴즈</option>' + data.map(q=>`<option value="${q.id}">${q.title}</option>`).join('');
+  sel.innerHTML = '<option value="">전체 퀴즈</option>' + data.map(q=>`<option value="${q.id}">${esc(q.title)}</option>`).join('');
   sel.value = cur;
 }
 
@@ -1349,7 +1373,7 @@ async function loadSmsLogs(){
         const t=new Date(l.created_at);
         const time=`${t.getMonth()+1}/${t.getDate()} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`;
         const name=phoneMap[l.phone]||'';
-        const nameLabel=name?`${name}<br><span style="font-size:13px;color:var(--muted)">${l.phone}</span>`:l.phone;
+        const nameLabel=name?`${esc(name)}<br><span style="font-size:13px;color:var(--muted)">${esc(l.phone)}</span>`:l.phone;
         const msgShort=(l.message||'').length>40?(l.message.slice(0,40)+'...'):l.message;
         const statusBadge=l.status==='sent'?'<span style="color:var(--green);font-size:14px">✓ 성공</span>':'<span style="color:var(--red);font-size:14px">✕ 실패</span>';
         return `<tr>
@@ -1429,10 +1453,10 @@ async function loadClasses(){
         background:${isSelected?'rgba(103,118,211,.12)':'var(--surface)'};
         border:1px solid ${isSelected?'var(--accent)':'var(--border)'};
         border-radius:10px;padding:14px 20px;cursor:pointer;transition:all .2s;min-width:120px;
-      " onclick="selectClass('${c.id}','${c.name.replace(/'/g,"\\'")}')">
-        <div style="font-size:15px;font-weight:700;margin-bottom:4px">${c.name}</div>
+      " onclick="selectClass('${c.id}',${ja(c.name)})">
+        <div style="font-size:15px;font-weight:700;margin-bottom:4px">${esc(c.name)}</div>
         <div style="font-size:14px;color:var(--muted)">${cnt}명</div>
-        <button class="btn-del-sm" style="margin-top:8px;font-size:13px" onclick="event.stopPropagation();deleteClass('${c.id}','${c.name.replace(/'/g,"\\'")}')">삭제</button>
+        <button class="btn-del-sm" style="margin-top:8px;font-size:13px" onclick="event.stopPropagation();deleteClass('${c.id}',${ja(c.name)})">삭제</button>
       </div>`;
     }).join('')}</div>`;
   }catch(e){ document.getElementById('class-list').innerHTML='<div class="empty-state">불러오기 실패</div>' }
@@ -1592,7 +1616,7 @@ function handleClassExcel(file){
     })).filter(r=>r.name && r.phone && r.phone.length >= 10);
 
     document.getElementById('class-excel-preview-title').textContent=`${file.name} — ${classExcelData.length}명 확인됨`;
-    document.getElementById('class-excel-preview-list').innerHTML = classExcelData.slice(0,10).map(r=>`${r.name} · ${r.phone}${r.studentPhone?' · 학생:'+r.studentPhone:''}`).join('<br>') + (classExcelData.length>10?`<br>... 외 ${classExcelData.length-10}명`:'');
+    document.getElementById('class-excel-preview-list').innerHTML = classExcelData.slice(0,10).map(r=>`${esc(r.name)} · ${esc(r.phone)}${esc(r.studentPhone?' · 학생:'+r.studentPhone:'')}`).join('<br>') + (classExcelData.length>10?`<br>... 외 ${classExcelData.length-10}명`:'');
     document.getElementById('class-excel-preview').style.display='block';
     document.getElementById('btn-class-excel-upload').disabled = classExcelData.length===0;
   };

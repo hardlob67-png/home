@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script>/* 12-12: 로그아웃·계정 바꾼 뒤 «뒤로 가기»로 옛 화면이 보이지 않게 */(function(){var t0=sessionStorage.getItem('qhub_token');addEventListener('pageshow',function(e){if(e.persisted&&sessionStorage.getItem('qhub_token')!==t0)location.reload()})})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>스터디 플래너</title>
@@ -294,24 +295,40 @@ function minutesBySub(p){
 function total(m){ var t = 0; for (var k in m) t += m[k]; return Math.min(1440, t); }
 
 // ---- 저장(0.7초 모아서 한 번) ----
-var saveT = null, saving = false, dirty = false;
-function save(){ dirty = true; $('sync').textContent = '저장 중…'; clearTimeout(saveT); saveT = setTimeout(flush, 700); }
+// 12-12: 저장은 «부르는 순간의 날짜·한 장»을 복사해 줄 세운다 — 날짜를 넘겨도 옛 날짜 내용이 새 날짜에 저장되지 않게.
+// 불러오기가 끝나기 전(ready=false)에는 고친 것을 받지 않는다(빈 장으로 덮어쓰는 사고 방지).
+var saveT = null, dirty = false, ready = false, loadSeq = 0, pend = {}, pumping = false;
+function save(){
+  if (!ready) { toast('불러오는 중이에요. 잠시 뒤 다시 해 주세요'); return; }
+  dirty = true; $('sync').textContent = '저장 중…'; clearTimeout(saveT); saveT = setTimeout(flush, 700);
+}
 function flush(){
-  if (saving) { saveT = setTimeout(flush, 400); return; }
-  if (!dirty) return;
-  saving = true; dirty = false;
+  clearTimeout(saveT);
+  if (!dirty || !ready) return;
+  dirty = false;
   var m = minutesBySub(page), tot = total(m), d = day;
-  var body = {member_id: user.id, day: d, goal: page.goal.slice(0,100), todo: page.todo.slice(0,40), cells: page.cells, log: page.log.slice(0,40), rdone: page.rdone, minutes: tot, by_sub: m, updated_at: new Date().toISOString()};
-  api('/rest/v1/planner_days?on_conflict=member_id,day', {method:'POST', headers: Object.assign({}, HDR, {'Prefer':'resolution=merge-duplicates,return=minimal'}), body: JSON.stringify(body)})
-    .then(function(r){ saving = false; if (!r.ok) throw new Error(r.status); hist[d] = {minutes: tot, by_sub: m}; $('sync').textContent = '저장됨 ' + new Date().toTimeString().slice(0,5); renderStreak(); })
-    .catch(function(e){ saving = false; if (String(e.message) !== '401') { dirty = true; $('sync').textContent = '저장 안 됨 — 다시 시도'; saveT = setTimeout(flush, 4000); } });
+  pend[d] = {member_id: user.id, day: d, goal: page.goal.slice(0,100), todo: JSON.parse(JSON.stringify(page.todo.slice(0,40))), cells: JSON.parse(JSON.stringify(page.cells)), log: JSON.parse(JSON.stringify(page.log.slice(0,40))), rdone: JSON.parse(JSON.stringify(page.rdone)), minutes: tot, by_sub: m, updated_at: new Date().toISOString()};
+  pump();
+}
+function pump(){
+  if (pumping) return;
+  var d = Object.keys(pend)[0]; if (!d) return;
+  var body = pend[d]; delete pend[d]; pumping = true;
+  api('/rest/v1/planner_days?on_conflict=member_id,day', {method:'POST', keepalive: true, headers: Object.assign({}, HDR, {'Prefer':'resolution=merge-duplicates,return=minimal'}), body: JSON.stringify(body)})
+    .then(function(r){ pumping = false; if (!r.ok) throw new Error(r.status); hist[d] = {minutes: body.minutes, by_sub: body.by_sub}; if (!Object.keys(pend).length && !dirty) $('sync').textContent = '저장됨 ' + new Date().toTimeString().slice(0,5); renderStreak(); pump(); })
+    .catch(function(e){ pumping = false; if (String(e.message) !== '401') { if (!pend[d]) pend[d] = body; $('sync').textContent = '저장 안 됨 — 다시 시도'; setTimeout(pump, 4000); } });
 }
 window.addEventListener('pagehide', function(){ if (dirty) flush(); });
+window.addEventListener('beforeunload', function(e){ if (dirty || pumping || Object.keys(pend).length) { if (dirty) flush(); e.preventDefault(); e.returnValue = ''; } });
 
 // ---- 불러오기 ----
 function loadDay(d){
-  return api('/rest/v1/planner_days?select=goal,todo,cells,log,rdone&member_id=eq.' + user.id + '&day=eq.' + d).then(function(r){ return r.json(); }).then(function(rows){
-    var r = rows && rows[0];
+  var seq = ++loadSeq; ready = false;
+  return api('/rest/v1/planner_days?select=goal,todo,cells,log,rdone&member_id=eq.' + user.id + '&day=eq.' + d).then(function(r){ if (!r.ok) throw new Error('load ' + r.status); return r.json(); }).then(function(rows){
+    if (seq !== loadSeq) throw new Error('stale');   // 더 늦게 고른 날짜가 있으면 버린다
+    if (!Array.isArray(rows)) throw new Error('load');
+    var r = rows[0];
+    ready = true;
     page = r ? {goal: r.goal || '', todo: Array.isArray(r.todo) ? r.todo : [], cells: (r.cells && typeof r.cells === 'object') ? r.cells : {}, log: Array.isArray(r.log) ? r.log : [], rdone: (r.rdone && typeof r.rdone === 'object' && !Array.isArray(r.rdone)) ? r.rdone : {}} : blank();
   });
 }
@@ -599,9 +616,9 @@ function renderDate(){
 }
 function renderAll(){ renderDate(); renderToday(); paintTT(); renderBars(); renderLog(); renderStreak(); }
 function setDay(d){
-  if (dirty) { clearTimeout(saveT); flush(); }
+  if (dirty) flush();
   day = d; renderDate();
-  return loadDay(d).then(renderAll).catch(function(){ toast('불러오지 못했어요'); });
+  return loadDay(d).then(renderAll).catch(function(e){ if (e && e.message === 'stale') return; toast('불러오지 못했어요 — 날짜를 다시 눌러 주세요'); });
 }
 $('prevDay').onclick = function(){ setDay(addDays(day, -1)); };
 $('nextDay').onclick = function(){ if (day < TODAY) setDay(addDays(day, 1)); };
