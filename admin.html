@@ -657,10 +657,11 @@ function switchTab(t){
 }
 
 // 다른 페이지에서 돌아왔을 때 탭 자동 전환
-(function(){
+// 12-12: 스크립트 끝까지 읽은 뒤에 전환(아래쪽 변수가 준비되기 전에 풀이 기록을 열면 «불러오는 중»에서 멈추던 문제)
+setTimeout(function(){
   const saved=sessionStorage.getItem('admin_tab');
   if(saved){sessionStorage.removeItem('admin_tab');switchTab(saved)}
-})();
+},0);
 
 // ===== 회원 관리 =====
 let _membersCache = [];
@@ -670,15 +671,15 @@ let _memberClassMapCache = {};
 async function loadMembers(){
   try{
     const [mRes, cmRes, cRes] = await Promise.all([
-      fetch(`${SUPA_URL}/rest/v1/members?select=id,name,phone,student_phone,role,joined,school,pw_changed_at,has_pw&order=name.asc`,{headers:HDR}),   /* 12-12: 비밀번호 해시는 내려받지 않음(DB 열 권한) */
-      fetch(`${SUPA_URL}/rest/v1/class_members?select=member_id,class_id`,{headers:HDR}),
+      fetchAllR(`${SUPA_URL}/rest/v1/members?select=id,name,phone,student_phone,role,joined,school,pw_changed_at,has_pw&order=name.asc,id.asc`),   /* 12-12: 비밀번호 해시는 내려받지 않음(DB 열 권한) */
+      fetchAllR(`${SUPA_URL}/rest/v1/class_members?select=member_id,class_id&order=id`),
       fetch(`${SUPA_URL}/rest/v1/classes?select=id,name`,{headers:HDR})
     ]);
     const members = await mRes.json();
     const cmData = await cmRes.json();
     const classes = await cRes.json();
     // 12-12: 분반 연결을 다 못 읽었으면(실패·1000행 한도) 분반 기준 일괄 작업을 막는다
-    window._cmComplete = cmRes.ok && cRes.ok && Array.isArray(cmData) && cmData.length < 1000;
+    window._cmComplete = cmRes.ok && cRes.ok && Array.isArray(cmData);   // 끝까지 읽었으면 true
 
     _classMapCache = {};
     window._allClasses = Array.isArray(classes)?classes:[];
@@ -752,10 +753,10 @@ function renderMembers(){
         const cls = memberClassMap[m.id]||[];
         const currentClassId = cls.length?cls[0].id:'';
         const classOpts = window._allClasses.map(c=>`<option value="${c.id}" ${c.id===currentClassId?'selected':''}>${esc(c.name)}</option>`).join('');
-        const clsHtml = `<select onchange="changeMemberClass('${m.id}',this.value)" style="font-size:13px;padding:4px 8px;border:0.5px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font-family:inherit;cursor:pointer"><option value="">없음</option>${classOpts}</select>`;
+        const clsHtml = `<select onchange="changeMemberClass(${ja(m.id)},this.value)" style="font-size:13px;padding:4px 8px;border:0.5px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font-family:inherit;cursor:pointer"><option value="">없음</option>${classOpts}</select>`;
         return `<tr>
           <td style="color:var(--muted)">${i+1}</td>
-          <td style="font-weight:500">${m.role!=='admin'?`<a href="#" onclick="showMemberPopup(event,'${m.id}')" style="color:var(--text);text-decoration:none;border-bottom:1px dotted var(--muted)">${esc(m.name)}</a>`:esc(m.name)}</td>
+          <td style="font-weight:500">${m.role!=='admin'?`<a href="#" onclick="showMemberPopup(event,${ja(m.id)})" style="color:var(--text);text-decoration:none;border-bottom:1px dotted var(--muted)">${esc(m.name)}</a>`:esc(m.name)}</td>
           <td style="font-family:monospace;font-size:15px">${esc(m.phone)}</td>
           <td style="font-family:monospace;font-size:15px;color:var(--muted)">${esc(m.student_phone||'-')}</td>
           <td>${clsHtml}</td>
@@ -785,7 +786,26 @@ function _getFilteredMemberIds(){
   }).map(m=>m.id);
 }
 
+// 12-12: 쓰기 요청이 성공했는지(네트워크 오류·4xx·5xx 는 false)
+async function okF(url, opt){ try{ const r = await fetch(url, opt); return r.ok; }catch(e){ return false; } }
+// 12-12: 1,000행이 넘어도 끝까지 읽는다(정렬을 고정해 1,000행씩) — fetch 와 같은 꼴(ok·json)로 돌려준다
+async function fetchAllR(url){
+  let out=[];
+  for(;;){
+    const r = await fetch(url+'&limit=1000&offset='+out.length,{headers:HDR});
+    if(!r.ok) return r;
+    const rows = await r.json(); out = out.concat(rows);
+    if(rows.length<1000) return {ok:true, status:200, json:async()=>out};
+  }
+}
+// 12-12: DB 함수 호출(실패하면 예외)
+async function rpcA(fn, args){
+  const r = await fetch(`${SUPA_URL}/rest/v1/rpc/${fn}`,{method:'POST',headers:HDR,body:JSON.stringify(args||{})});
+  if(!r.ok){ let m=''; try{ m=(await r.json()).message||''; }catch(_){} throw new Error(m||('HTTP '+r.status)); }
+  return r.json();
+}
 async function bulkDeleteByFilter(){
+  await loadMembers();   // 12-12: 다른 곳에서 분반을 바꿨을 수 있으니 실행 직전 최신 명단으로
   if(!window._cmComplete){ showToast('분반 정보를 다 불러오지 못해 일괄 삭제를 막았어요. 새로고침 뒤 다시 해 주세요','err'); return; }
   let ids = _getFilteredMemberIds();
   if(!ids.length){ showToast('대상 회원이 없어요','err'); return; }
@@ -803,42 +823,28 @@ async function bulkDeleteByFilter(){
       if(!ids.length){ showToast('지울 대상이 없어요(모두 분반 소속)','err'); return; }
     }
   }catch(e){ showToast('서버 오류','err'); return; }
-  const inClause = ids.join(',');
   try{
-    // 1) class_members 매핑 먼저 제거 (외래키 안전)
-    await fetch(`${SUPA_URL}/rest/v1/class_members?member_id=in.(${inClause})`,{method:'DELETE',headers:HDR});
-    // 2) members 삭제 (quiz_records, badges는 cascade로 자동 정리)
-    const res = await fetch(`${SUPA_URL}/rest/v1/members?id=in.(${inClause})&role=eq.user`,{method:'DELETE',headers:HDR});   // DB 에서도 학생만
-    if(res.ok){ showToast(`${ids.length}명 삭제 완료 ✓`,'ok'); loadMembers(); }
-    else{ showToast('삭제 실패','err'); }
-  }catch(e){ showToast('서버 오류','err'); }
+    // 12-12: 분반 연결과 회원을 DB 한 번에(중간 실패로 소속만 사라지지 않게) · 학생만
+    const n = await rpcA('members_delete', {p_ids: ids});
+    showToast(`${n}명 삭제 완료 ✓`, n===ids.length?'ok':'err'); loadMembers();
+  }catch(e){ showToast('삭제 실패: '+e.message,'err'); loadMembers(); }
 }
 
 async function bulkChangeByFilter(){
   const targetClassId = document.getElementById('bulk-target-class').value;
   if(!targetClassId){ showToast('대상 분반을 선택하세요','err'); return; }
+  await loadMembers();   // 12-12: 실행 직전 최신 명단으로
   const ids = _getFilteredMemberIds();
   if(!ids.length){ showToast('대상 회원이 없어요','err'); return; }
   const targetName = targetClassId==='__none__' ? '분반 없음(해제)' : ((window._allClasses||[]).find(c=>c.id===targetClassId)?.name || '?');
   const fromLabel = _filterLabelText();
   if(!confirm(`[${fromLabel}] 의 ${ids.length}명을 [${targetName}] (으)로 일괄 변경합니다. 진행할까요?`)) return;
-  const inClause = ids.join(',');
   try{
-    // 기존 분반 매핑 모두 제거
-    await fetch(`${SUPA_URL}/rest/v1/class_members?member_id=in.(${inClause})`,{method:'DELETE',headers:HDR});
-    // '분반 없음(해제)'이 아니면 새 매핑 일괄 INSERT
-    if(targetClassId !== '__none__'){
-      const inserts = ids.map(id=>({member_id:id, class_id:targetClassId}));
-      const res = await fetch(`${SUPA_URL}/rest/v1/class_members`,{
-        method:'POST',
-        headers:{...HDR,'Prefer':'return=minimal'},
-        body: JSON.stringify(inserts)
-      });
-      if(!res.ok){ showToast('일괄 변경 실패','err'); return; }
-    }
+    // 12-12: 지우고-넣기를 DB 한 번에(두 번째가 실패하면 모든 반에서 빠지던 문제)
+    await rpcA('member_set_class', {p_members: ids, p_class: targetClassId==='__none__' ? null : targetClassId});
     showToast(`${ids.length}명 분반 변경 완료 ✓`,'ok');
-    loadMembers();
-  }catch(e){ showToast('서버 오류','err'); }
+  }catch(e){ showToast('일괄 변경 실패: '+e.message,'err'); }
+  loadMembers();
 }
 
 async function addMember(){
@@ -866,9 +872,10 @@ async function deleteMember(id){
   const name = m ? m.name : '회원';
   if(!confirm(`${name} 님을 삭제할까요?`)) return;
   try{
-    await fetch(`${SUPA_URL}/rest/v1/members?id=eq.${id}`,{method:'DELETE',headers:HDR});
-    showToast('삭제했어요','ok'); loadMembers();
-  }catch(e){ showToast('삭제 실패','err') }
+    const n = await rpcA('members_delete', {p_ids: [id]});   // 12-12: 분반 연결까지 한 번에, 실패하면 알림
+    if(n===1) showToast('삭제했어요','ok'); else showToast('삭제하지 못했어요(학생 회원만 지울 수 있어요)','err');
+    loadMembers();
+  }catch(e){ showToast('삭제 실패: '+e.message,'err') }
 }
 
 function openEditMember(id){
@@ -935,17 +942,10 @@ async function saveEditMember(){
 // ===== 분반 드롭다운 변경 =====
 async function changeMemberClass(memberId, classId){
   try{
-    // 기존 분반 모두 삭제
-    await fetch(`${SUPA_URL}/rest/v1/class_members?member_id=eq.${memberId}`,{method:'DELETE',headers:HDR});
-    // 새 분반 추가
-    if(classId){
-      await fetch(`${SUPA_URL}/rest/v1/class_members`,{
-        method:'POST',headers:{...HDR,'Prefer':'return=minimal'},
-        body:JSON.stringify({member_id:memberId,class_id:classId})
-      });
-    }
+    await rpcA('member_set_class', {p_members: [memberId], p_class: classId || null});   // 12-12: 한 번에, 실패하면 그대로
     showToast('분반 변경 완료 ✓','ok');
-  }catch(e){showToast('분반 변경 실패','err')}
+  }catch(e){showToast('분반 변경 실패: '+e.message,'err')}
+  loadMembers();   // 화면·캐시를 실제 상태로(일괄 작업이 옛 분반 기준으로 돌지 않게)
 }
 
 // ===== 이름 클릭 팝업 =====
@@ -960,7 +960,7 @@ function showMemberPopup(e,id){
   document.getElementById('mp-report').href=`${baseUrl}/report.html?member=${id}`;
   // 학생번호 없으면 학생 버튼 비활성 표시
   const stuBtn=document.getElementById('mp-sms-student');
-  if(sphone){
+  if(mpStudentPhone){   // 12-12: 없는 변수(sphone)를 써서 팝업이 안 열리던 문제
     stuBtn.style.display='block';stuBtn.style.opacity='1';
   } else {
     stuBtn.style.display='block';stuBtn.style.opacity='.4';
@@ -989,15 +989,16 @@ function mpSendSms(target){
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':HDR.Authorization},
       body:JSON.stringify({to:p,text:msg.trim()})
-    }).then(r=>{
-      const ok=r.ok;
+    }).then(async r=>{
+      let d={}; try{ d=await r.json(); }catch(_){}
+      const ok=r.ok && d.success===true;   // 12-12: 서버가 성공이라 할 때만
       fetch(`${SUPA_URL}/rest/v1/sms_logs`,{method:'POST',headers:{...HDR,'Prefer':'return=minimal'},
         body:JSON.stringify({phone:p,message:msg.trim(),status:ok?'sent':'failed',sent_by:user.name||'관리자'})}).catch(()=>{});
       if(ok) sent++;
       return ok;
-    })
+    }).catch(()=>false)
   )).then(()=>{
-    showToast(sent?`발송 완료 (${sent}건) ✓`:'발송 실패',sent?'ok':'err');
+    showToast(sent===phones.length?`발송 완료 (${sent}건) ✓`:sent?`${sent}/${phones.length}건만 발송됐어요`:'발송 실패',sent===phones.length?'ok':'err');
   }).catch(()=>showToast('발송 실패','err'));
 }
 document.addEventListener('click',function(e){
@@ -1022,15 +1023,21 @@ function handleExcel(file){
     const firstRow = rows[0];
     const hasHeader = firstRow && (String(firstRow[0]||'').match(/이름|name|성명/i) || String(firstRow[1]||'').match(/전화|phone|번호|보호자/i));
     const dataRows = hasHeader ? rows.slice(1) : rows;
-    excelData = dataRows.map(r=>({
+    // 12-12: 숫자 칸으로 저장돼 앞 0 이 빠진 번호(1012345678)를 되살리고, 개별 등록과 같은 번호 검사를 한다
+    const normPhone = v => { let s = String(v==null?'':v).replace(/[^0-9]/g,''); if(/^1[0-9]{9,10}$/.test(s)) s = '0'+s; return s; };
+    const okPhone = s => /^01[0-9]{8,9}$/.test(s);
+    const all = dataRows.map(r=>({
       name: String(r[0]||'').trim(),
-      phone: String(r[1]||'').trim().replace(/-/g,'').replace(/\s/g,''),
-      studentPhone: String(r[2]||'').trim().replace(/-/g,'').replace(/\s/g,''),
+      phone: normPhone(r[1]),
+      studentPhone: normPhone(r[2]),
       className: String(r[3]||'').trim()
-    })).filter(r=>r.name && r.phone && r.phone.length >= 10);
+    })).filter(r=>r.name || r.phone);
+    excelData = all.filter(r=>r.name && okPhone(r.phone) && (!r.studentPhone || okPhone(r.studentPhone)));
+    window._excelBad = all.filter(r=>!(r.name && okPhone(r.phone) && (!r.studentPhone || okPhone(r.studentPhone))));
 
     const preview = document.getElementById('excel-preview');
-    document.getElementById('excel-preview-title').textContent=`${file.name} — ${excelData.length}명 확인됨`;
+    const bad = window._excelBad||[];
+    document.getElementById('excel-preview-title').textContent=`${file.name} — ${excelData.length}명 확인됨`+(bad.length?` · 번호·이름이 잘못된 ${bad.length}줄 제외(${bad.slice(0,5).map(b=>b.name||'(이름 없음)').join(', ')}${bad.length>5?' …':''})`:'');
     document.getElementById('excel-preview-list').innerHTML = excelData.slice(0,10).map(r=>`${esc(r.name)} · ${esc(r.phone)}${esc(r.studentPhone?' · 학생:'+r.studentPhone:'')}${esc(r.className?' · ['+r.className+']':'')}`).join('<br>') + (excelData.length>10?`<br>... 외 ${excelData.length-10}명`:'');
     preview.style.display='block';
     document.getElementById('btn-excel-upload').disabled = excelData.length===0;
@@ -1052,9 +1059,13 @@ async function uploadExcelMembers(){
     if(Array.isArray(classes)) classes.forEach(c=>{classCache[c.name]=c.id});
   }catch(e){}
 
+  // 12-12: 실패를 «기존 회원»으로 세지 않는다 · 엑셀에 적힌 반을 못 만들면 다른 반에 넣지 않는다
+  const rows = excelData.slice();   // 등록 중 새 파일을 끌어다 놓아도 처음 명단으로
   let added=0, skipped=0, classesCreated=0;
-  for(const r of excelData){
-    btn.textContent=`등록 중... (${added+skipped+1}/${excelData.length})`;
+  const failed=[], linkFailed=[];
+  const link = async (cid, mid) => { const r = await fetch(`${SUPA_URL}/rest/v1/class_members`,{method:'POST',headers:{...HDR,'Prefer':'return=minimal'},body:JSON.stringify({class_id:cid,member_id:mid})}).catch(()=>null); return !!(r && (r.ok || r.status===409)); };
+  for(const r of rows){
+    btn.textContent=`등록 중... (${added+skipped+failed.length+1}/${rows.length})`;
 
     // 이 학생의 분반 결정: 엑셀 4열 > 드롭다운
     let assignClassId = dropdownClassId;
@@ -1063,6 +1074,7 @@ async function uploadExcelMembers(){
         assignClassId = classCache[r.className];
       } else {
         // 반 자동 생성
+        assignClassId = null;
         try{
           const crRes = await fetch(`${SUPA_URL}/rest/v1/classes`,{
             method:'POST',headers:{...HDR,'Prefer':'return=representation'},
@@ -1075,6 +1087,7 @@ async function uploadExcelMembers(){
             classesCreated++;
           }
         }catch(e){}
+        if(!assignClassId){ failed.push(r.name+'(반 «'+r.className+'» 만들기 실패)'); continue; }
       }
     }
 
@@ -1090,18 +1103,13 @@ async function uploadExcelMembers(){
         added++;
         if(assignClassId){
           const member = (await res.json())[0];
-          if(member&&member.id){
-            await fetch(`${SUPA_URL}/rest/v1/class_members`,{
-              method:'POST',headers:{...HDR,'Prefer':'return=minimal'},
-              body:JSON.stringify({class_id:assignClassId,member_id:member.id})
-            }).catch(()=>{});
-          }
+          if(!(member&&member.id&&await link(assignClassId, member.id))) linkFailed.push(r.name);
         }
-      } else {
+      } else if(res.status===409){
         skipped++;
         // 기존 회원: student_phone 업데이트 + 분반 추가
-        const findRes = await fetch(`${SUPA_URL}/rest/v1/members?name=eq.${encodeURIComponent(r.name)}&phone=eq.${r.phone}&select=id`,{headers:HDR});
-        const found = await findRes.json();
+        const findRes = await fetch(`${SUPA_URL}/rest/v1/members?name=eq.${encodeURIComponent(r.name)}&phone=eq.${encodeURIComponent(r.phone)}&select=id`,{headers:HDR});
+        const found = findRes.ok ? await findRes.json() : [];
         if(found.length){
           const mid = found[0].id;
           if(r.studentPhone){
@@ -1110,20 +1118,17 @@ async function uploadExcelMembers(){
               body:JSON.stringify({student_phone:r.studentPhone})
             });
           }
-          if(assignClassId){
-            await fetch(`${SUPA_URL}/rest/v1/class_members`,{
-              method:'POST',headers:{...HDR,'Prefer':'return=minimal'},
-              body:JSON.stringify({class_id:assignClassId,member_id:mid})
-            }).catch(()=>{});
-          }
-        }
-      }
-    }catch(e){ skipped++ }
+          if(assignClassId && !(await link(assignClassId, mid))) linkFailed.push(r.name);
+        } else failed.push(r.name+'(같은 번호의 다른 이름 회원이 있음)');
+      } else failed.push(r.name);
+    }catch(e){ failed.push(r.name) }
   }
   let msg = `${added}명 등록 완료`;
   if(skipped) msg += ` (${skipped}명 기존 회원)`;
   if(classesCreated) msg += ` · ${classesCreated}개 반 생성`;
-  showToast(msg+' ✓','ok');
+  if(failed.length) msg += ` · 실패 ${failed.length}명: ${failed.slice(0,5).join(', ')}${failed.length>5?' …':''}`;
+  if(linkFailed.length) msg += ` · 분반 넣기 실패 ${linkFailed.length}명: ${linkFailed.slice(0,5).join(', ')}${linkFailed.length>5?' …':''}`;
+  showToast(msg+(failed.length||linkFailed.length?'':' ✓'), failed.length||linkFailed.length?'err':'ok');
   excelData=[];
   document.getElementById('excel-preview').style.display='none';
   document.getElementById('excel-input').value='';
@@ -1152,14 +1157,15 @@ function handleFiles(files){
 }
 
 async function batchUpload(files){
-  let count=0;
+  let count=0; const failedQ=[];
   for(const file of Array.from(files)){
     const html = await file.text();
     const title = file.name.replace(/\.html?$/i,'');
-    await fetch(`${SUPA_URL}/rest/v1/quizzes`,{method:'POST',headers:HDR,body:JSON.stringify({title,description:'',html_content:injectRecordCode(html)})});
-    count++;
+    if(await okF(`${SUPA_URL}/rest/v1/quizzes`,{method:'POST',headers:HDR,body:JSON.stringify({title,description:'',html_content:injectRecordCode(html)})})) count++;
+    else failedQ.push(title);
   }
-  showToast(`${count}개 퀴즈 업로드 완료 ✓`,'ok');
+  if(failedQ.length) showToast(`${count}개 올림 · 실패 ${failedQ.length}개: ${failedQ.slice(0,3).join(', ')}`,'err');
+  else showToast(`${count}개 퀴즈 업로드 완료 ✓`,'ok');
   loadQuizzes();
 }
 
@@ -1189,7 +1195,7 @@ async function uploadQuiz(){
 
 async function deleteQuiz(id){
   if(!confirm('이 퀴즈를 삭제할까요?')) return;
-  await fetch(`${SUPA_URL}/rest/v1/quizzes?id=eq.${id}`,{method:'DELETE',headers:HDR});
+  if(!(await okF(`${SUPA_URL}/rest/v1/quizzes?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',headers:HDR}))){ showToast('삭제하지 못했어요','err'); return; }
   showToast('삭제했어요','ok'); loadQuizzes();
 }
 
@@ -1285,16 +1291,24 @@ async function loadHistory(){
   if(quizVal) url += '&quiz_id=eq.'+quizVal;
   try{
     const res = await fetch(url,{headers:HDR});
+    if(!res.ok) throw new Error(res.status);
     const records = await res.json();
     if(!records.length){ list.innerHTML='<div class="empty-state">아직 풀이 기록이 없어요</div>'; return; }
-    const grouped = {};
-    const groupKey = hView==='member' ? 'member_name' : 'quiz_title';
+    // 12-12: 이름이 아니라 회원·퀴즈 번호로 묶는다(동명이인이 한 사람으로 합쳐지던 문제) · 몇 명이 몇 번 풀었는지 따로 센다
+    const grouped = {}, names = {};
     const labelKey = hView==='member' ? 'quiz_title' : 'member_name';
-    records.forEach(r=>{ if(!grouped[r[groupKey]]) grouped[r[groupKey]]=[]; grouped[r[groupKey]].push(r); });
+    records.forEach(r=>{
+      const k = hView==='member' ? (r.member_id||('n:'+r.member_name)) : (r.quiz_id||('t:'+r.quiz_title));
+      (grouped[k]=grouped[k]||[]).push(r);
+      names[k] = hView==='member' ? (r.member_name||'') : (r.quiz_title||'');
+    });
+    const sameName = {}; Object.keys(names).forEach(k=>{ sameName[names[k]]=(sameName[names[k]]||0)+1; });
     let html='';
     Object.entries(grouped).forEach(function(entry){
-      const key=entry[0], recs=entry[1];
-      const countLabel = hView==='member' ? recs.length+'회 풀이' : recs.length+'명 풀이';
+      const gk=entry[0], recs=entry[1];
+      const key = names[gk] + (sameName[names[gk]]>1 && hView==='member' ? ' ('+String(gk).replace(/-/g,'').slice(-4)+')' : '');
+      const people = new Set(recs.map(r=>r.member_id||r.member_name)).size;
+      const countLabel = hView==='member' ? recs.length+'회 풀이' : people+'명 · '+recs.length+'회 풀이';
       html += '<div class="quiz-item" style="flex-direction:column;align-items:flex-start;gap:10px;margin-bottom:10px">';
       html += '<div style="display:flex;justify-content:space-between;width:100%;align-items:center">';
       html += '<div style="font-size:15px;font-weight:700">'+esc(key)+'</div>';   // 학생이 저장하는 값 — 항상 esc(12-12)
@@ -1302,8 +1316,11 @@ async function loadHistory(){
       recs.forEach(function(r){
         const pct = Math.round(Number(r.score)/Number(r.total)*100) || 0;
         const color = pct>=80 ? 'var(--green)' : 'var(--accent2)';
-        const wrongHtml = (r.wrong_words&&r.wrong_words.length)
-          ? '<div style="font-size:14px;color:var(--accent2);margin-top:4px">틀린 단어: '+r.wrong_words.map(function(w){return esc(w&&w.eng!=null?w.eng:w);}).join(', ')+'</div>'
+        let ww = r.wrong_words;   // 12-12: 형식이 이상한 기록 하나 때문에 목록 전체가 안 보이지 않게
+        if(typeof ww==='string'){ try{ ww=JSON.parse(ww); }catch(_){ ww=[ww]; } }
+        if(!Array.isArray(ww)) ww = ww ? [ww] : [];
+        const wrongHtml = ww.length
+          ? '<div style="font-size:14px;color:var(--accent2);margin-top:4px">틀린 단어: '+ww.map(function(w){return esc(w&&typeof w==='object'?(w.eng!=null?w.eng:JSON.stringify(w)):w);}).join(', ')+'</div>'
           : '';
         html += '<div style="width:100%;background:var(--surface);border-radius:8px;padding:12px 14px">';
         html += '<div style="display:flex;justify-content:space-between;margin-bottom:4px">';
@@ -1351,18 +1368,22 @@ async function loadSmsLogs(){
   const el=document.getElementById('smslog-list');
   el.innerHTML='<div class="spinner">불러오는 중...</div>';
   try{
-    let url=`${SUPA_URL}/rest/v1/sms_logs?select=*&order=created_at.desc&limit=100`;
+    // 12-12: 날짜를 고르면 한국 시간 그날 0시~다음 날 0시 전부(1초 누락·시간대·100건 한도 고침), 안 고르면 최근 300건
     const dateVal=document.getElementById('smslog-date').value;
+    let res;
     if(dateVal){
-      url+=`&created_at=gte.${dateVal}T00:00:00&created_at=lt.${dateVal}T23:59:59`;
+      const from=new Date(dateVal+'T00:00:00+09:00'), to=new Date(from.getTime()+86400000);
+      res=await fetchAllR(`${SUPA_URL}/rest/v1/sms_logs?select=*&order=created_at.desc,id.desc&created_at=gte.${encodeURIComponent(from.toISOString())}&created_at=lt.${encodeURIComponent(to.toISOString())}`);
+    } else {
+      res=await fetch(`${SUPA_URL}/rest/v1/sms_logs?select=*&order=created_at.desc,id.desc&limit=300`,{headers:HDR});
     }
-    const res=await fetch(url,{headers:HDR});
+    if(!res.ok) throw new Error(res.status);
     const logs=await res.json();
     if(!Array.isArray(logs)||!logs.length){el.innerHTML='<div class="empty-state">발송 내역이 없어요</div>';return}
 
     // phone → name 매핑
     const phones=[...new Set(logs.map(l=>l.phone))];
-    const mRes=await fetch(`${SUPA_URL}/rest/v1/members?phone=in.(${phones.join(',')})&select=phone,name`,{headers:HDR});
+    const mRes=await fetch(`${SUPA_URL}/rest/v1/members?phone=in.${encodeURIComponent('('+phones.filter(Boolean).map(p=>'"'+String(p).replace(/"/g,'')+'"').join(',')+')')}&select=phone,name`,{headers:HDR});
     const mData=await mRes.json();
     const phoneMap={};
     if(Array.isArray(mData)) mData.forEach(m=>{phoneMap[m.phone]=m.name});
@@ -1373,15 +1394,15 @@ async function loadSmsLogs(){
         const t=new Date(l.created_at);
         const time=`${t.getMonth()+1}/${t.getDate()} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`;
         const name=phoneMap[l.phone]||'';
-        const nameLabel=name?`${esc(name)}<br><span style="font-size:13px;color:var(--muted)">${esc(l.phone)}</span>`:l.phone;
-        const msgShort=(l.message||'').length>40?(l.message.slice(0,40)+'...'):l.message;
+        const nameLabel=name?`${esc(name)}<br><span style="font-size:13px;color:var(--muted)">${esc(l.phone)}</span>`:esc(l.phone);
+        const msgShort=esc((l.message||'').length>40?(l.message.slice(0,40)+'...'):(l.message||''));   // 12-12: 이스케이프
         const statusBadge=l.status==='sent'?'<span style="color:var(--green);font-size:14px">✓ 성공</span>':'<span style="color:var(--red);font-size:14px">✕ 실패</span>';
         return `<tr>
           <td style="font-size:14px;color:var(--muted);white-space:nowrap">${time}</td>
           <td style="font-size:15px">${nameLabel}</td>
-          <td style="font-size:14px;color:var(--muted);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${(l.message||'').replace(/"/g,'&quot;')}">${msgShort}</td>
+          <td style="font-size:14px;color:var(--muted);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(l.message||'')}">${msgShort}</td>
           <td>${statusBadge}</td>
-          <td style="font-size:14px;color:var(--muted)">${l.sent_by||''}</td>
+          <td style="font-size:14px;color:var(--muted)">${esc(l.sent_by||'')}</td>
         </tr>`;
       }).join('')}</tbody>
     </table>`;
@@ -1410,7 +1431,9 @@ async function changeAdminPhone(){
         const lr = await fetch(`${SUPA_URL}/functions/v1/auth_login`,{method:'POST',
           headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
           body:JSON.stringify({name:user.name, phone:nw.replace(/-/g,'')})});
-        if(lr.ok){ const d=await lr.json(); sessionStorage.setItem('qhub_token',d.token); HDR.Authorization='Bearer '+d.token }
+        const d = lr.ok ? await lr.json() : null;
+        // 12-12: 새 토큰이 바로 이 관리자 것인지 확인한 뒤에만 바꿔 끼운다
+        if(d && d.token && d.user && d.user.id===user.id && d.user.role==='admin'){ sessionStorage.setItem('qhub_token',d.token); HDR.Authorization='Bearer '+d.token }
         else throw new Error('relogin');
       }catch(_){
         showToast('비밀번호가 바뀌었어요 — 새 비밀번호로 다시 로그인해 주세요','ok');
@@ -1441,8 +1464,8 @@ async function loadClasses(){
     if(!classes.length){ list.innerHTML='<div class="empty-state">아직 등록된 반이 없어요</div>'; return }
 
     // 각 반의 학생 수 가져오기
-    const countRes = await fetch(`${SUPA_URL}/rest/v1/class_members?select=class_id`,{headers:HDR});
-    const allCm = await countRes.json();
+    const countRes = await fetchAllR(`${SUPA_URL}/rest/v1/class_members?select=class_id&order=id`);
+    const allCm = countRes.ok ? await countRes.json() : [];
     const countMap = {};
     allCm.forEach(cm=>{ countMap[cm.class_id] = (countMap[cm.class_id]||0)+1; });
 
@@ -1477,7 +1500,7 @@ async function addClass(){
 
 async function deleteClass(id, name){
   if(!confirm(`"${name}" 반을 삭제할까요? (학생은 삭제되지 않습니다)`)) return;
-  await fetch(`${SUPA_URL}/rest/v1/classes?id=eq.${id}`,{method:'DELETE',headers:HDR});
+  if(!(await okF(`${SUPA_URL}/rest/v1/classes?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',headers:HDR}))){ showToast('반을 삭제하지 못했어요','err'); return; }
   if(selectedClassId===id){ selectedClassId=null; document.getElementById('class-detail').style.display='none'; }
   showToast('삭제했어요','ok');
   loadClasses();
@@ -1523,10 +1546,12 @@ async function loadClassMembers(){
 }
 
 async function removeFromClass(cmId){
-  await fetch(`${SUPA_URL}/rest/v1/class_members?id=eq.${cmId}`,{method:'DELETE',headers:HDR});
+  const r = await fetch(`${SUPA_URL}/rest/v1/class_members?id=eq.${encodeURIComponent(cmId)}`,{method:'DELETE',headers:HDR}).catch(()=>null);
+  if(!r || !r.ok){ showToast('제외하지 못했어요','err'); return; }
   showToast('제외했어요','ok');
   loadClassMembers();
   loadClasses();
+  loadMembers();   // 12-12: 회원 목록의 분반 정보도 새로
 }
 
 // 개별 추가
@@ -1625,18 +1650,19 @@ function handleClassExcel(file){
 
 async function uploadClassExcel(){
   if(!classExcelData.length||!selectedClassId) return;
+  const classId = selectedClassId, rows = classExcelData.slice();   // 12-12: 등록 중 다른 반을 눌러도 처음 반에
   const btn = document.getElementById('btn-class-excel-upload');
   btn.disabled=true;
   let added=0, existed=0, failed=0;
 
-  for(const r of classExcelData){
-    btn.textContent=`등록 중... (${added+existed+failed+1}/${classExcelData.length})`;
+  for(const r of rows){
+    btn.textContent=`등록 중... (${added+existed+failed+1}/${rows.length})`;
     try{
       const memberId = await findOrCreateMember(r.name, r.phone, r.studentPhone);
       if(!memberId){ failed++; continue }
       const res = await fetch(`${SUPA_URL}/rest/v1/class_members`,{
         method:'POST', headers:{...HDR,'Prefer':'return=minimal'},
-        body:JSON.stringify({class_id:selectedClassId, member_id:memberId})
+        body:JSON.stringify({class_id:classId, member_id:memberId})
       });
       if(res.status===409) existed++;
       else if(res.ok) added++;
@@ -1647,7 +1673,7 @@ async function uploadClassExcel(){
   let msg = `${added}명 등록 완료`;
   if(existed) msg += ` (${existed}명 이미 등록됨)`;
   if(failed) msg += ` (${failed}명 실패)`;
-  showToast(msg+' ✓','ok');
+  showToast(msg+(failed?'':' ✓'), failed?'err':'ok');
 
   classExcelData=[];
   document.getElementById('class-excel-preview').style.display='none';
@@ -1681,7 +1707,7 @@ setInterval(checkUnreadChats, 300000);
 
 // ===== 리더보드 토글 =====
 async function toggleLeaderboard(id,enable){
-  await fetch(SUPA_URL+'/rest/v1/quizzes?id=eq.'+id,{method:'PATCH',headers:HDR,body:JSON.stringify({leaderboard:enable})});
+  if(!(await okF(SUPA_URL+'/rest/v1/quizzes?id=eq.'+encodeURIComponent(id),{method:'PATCH',headers:HDR,body:JSON.stringify({leaderboard:enable})}))){ showToast('바꾸지 못했어요','err'); return; }
   showToast(enable?'🏆 리더보드 활성화':'리더보드 비활성화','ok');
   loadQuizzes();
 }
@@ -1702,8 +1728,8 @@ async function loadNotices(){
         <div class="notice-body">${esc(n.content).replace(/\n/g,'<br>')}</div>
         <div class="notice-date">${new Date(n.created_at).toLocaleString('ko-KR')}</div>
         <div class="notice-actions">
-          <button class="btn-preview" onclick="toggleNotice('${n.id}',${!n.active})">${n.active?'비활성화':'활성화'}</button>
-          <button class="btn-del" onclick="deleteNotice('${n.id}')">삭제</button>
+          <button class="btn-preview" onclick="toggleNotice(${ja(n.id)},${!n.active})">${n.active?'비활성화':'활성화'}</button>
+          <button class="btn-del" onclick="deleteNotice(${ja(n.id)})">삭제</button>
         </div>
       </div>`).join('');
   }catch(e){document.getElementById('notice-list').innerHTML='<div class="empty-state">불러오기 실패</div>'}
@@ -1713,7 +1739,7 @@ async function postNotice(){
   const content=document.getElementById('notice-content').value.trim();
   if(!title||!content){showToast('제목과 내용을 입력해주세요','err');return}
   try{
-    await fetch(SUPA_URL+'/rest/v1/announcements',{method:'POST',headers:HDR,body:JSON.stringify({title,content,active:true})});
+    if(!(await okF(SUPA_URL+'/rest/v1/announcements',{method:'POST',headers:HDR,body:JSON.stringify({title,content,active:true})}))){ showToast('공지를 등록하지 못했어요(쓴 내용은 그대로 둠)','err'); return; }
     document.getElementById('notice-title').value='';
     document.getElementById('notice-content').value='';
     showToast('공지 등록 완료 ✓','ok');
@@ -1721,13 +1747,13 @@ async function postNotice(){
   }catch(e){showToast('등록 실패','err')}
 }
 async function toggleNotice(id,active){
-  await fetch(SUPA_URL+'/rest/v1/announcements?id=eq.'+id,{method:'PATCH',headers:HDR,body:JSON.stringify({active})});
+  if(!(await okF(SUPA_URL+'/rest/v1/announcements?id=eq.'+encodeURIComponent(id),{method:'PATCH',headers:HDR,body:JSON.stringify({active})}))){ showToast('바꾸지 못했어요','err'); return; }
   showToast(active?'활성화됨':'비활성화됨','ok');
   loadNotices();
 }
 async function deleteNotice(id){
   if(!confirm('이 공지를 삭제할까요?'))return;
-  await fetch(SUPA_URL+'/rest/v1/announcements?id=eq.'+id,{method:'DELETE',headers:HDR});
+  if(!(await okF(SUPA_URL+'/rest/v1/announcements?id=eq.'+encodeURIComponent(id),{method:'DELETE',headers:HDR}))){ showToast('삭제하지 못했어요','err'); return; }
   showToast('삭제했어요','ok');
   loadNotices();
 }
@@ -1773,8 +1799,8 @@ async function loadWordlists(){
     // 단어장 + 단어 카운트 + junction
     const [wRes, cntRes, wlcRes] = await Promise.all([
       fetch(`${SUPA_URL}/rest/v1/wordlists?select=id,class_id,title,created_at,leaderboard&order=created_at.desc`,{headers:HDR}),
-      fetch(`${SUPA_URL}/rest/v1/words?select=wordlist_id,unit`,{headers:HDR}),
-      fetch(`${SUPA_URL}/rest/v1/wordlist_classes?select=wordlist_id,class_id`,{headers:HDR}),
+      fetchAllR(`${SUPA_URL}/rest/v1/words?select=wordlist_id,unit&order=id`),
+      fetchAllR(`${SUPA_URL}/rest/v1/wordlist_classes?select=wordlist_id,class_id&order=wordlist_id,class_id`),
     ]);
     const lists = await wRes.json();
     const allWords = await cntRes.json();
@@ -1921,19 +1947,9 @@ async function saveEditWordlist(){
   if(!title){ showToast('단어장 제목을 입력해주세요','err'); return }
   if(!classIds.length){ showToast('분반을 1개 이상 선택해주세요','err'); return }
   try{
-    // 1) 제목 + legacy class_id 갱신 (legacy는 첫 번째 분반)
-    const pRes = await fetch(`${SUPA_URL}/rest/v1/wordlists?id=eq.${id}`,{
-      method:'PATCH', headers:HDR, body:JSON.stringify({title, class_id: classIds[0]})
-    });
-    if(!pRes.ok) throw new Error('단어장 수정 실패');
-    // 2) junction 재구성: delete then insert
-    const dRes = await fetch(`${SUPA_URL}/rest/v1/wordlist_classes?wordlist_id=eq.${id}`,{method:'DELETE',headers:HDR});
-    if(!dRes.ok) throw new Error('분반 매핑 갱신 실패');
-    const junctionRows = classIds.map(cid=>({wordlist_id:id, class_id:cid}));
-    const iRes = await fetch(`${SUPA_URL}/rest/v1/wordlist_classes`,{
-      method:'POST', headers:HDR, body:JSON.stringify(junctionRows),
-    });
-    if(!iRes.ok) throw new Error('분반 매핑 갱신 실패');
+    // 12-12: 제목·분반을 DB 한 번에(중간 실패로 분반 연결이 사라지지 않게)
+    const r = await rpcA('wordlist_set_classes', {p_wordlist: id, p_title: title, p_classes: classIds});
+    if(r !== 'ok') throw new Error('단어장 수정 실패('+r+')');
     closeEditWordlist();
     showToast('수정했어요','ok');
     loadWordlists();
@@ -1943,7 +1959,7 @@ async function saveEditWordlist(){
 async function deleteWordlist(id, title){
   if(!confirm(`"${title}" 단어장을 삭제할까요? 포함된 모든 단어도 함께 삭제됩니다.`)) return;
   try{
-    await fetch(`${SUPA_URL}/rest/v1/wordlists?id=eq.${id}`,{method:'DELETE',headers:HDR});
+    if(!(await okF(`${SUPA_URL}/rest/v1/wordlists?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',headers:HDR}))){ showToast('단어장을 삭제하지 못했어요','err'); return; }
     if(_selectedWordlistId===id){
       _selectedWordlistId=null;
       document.getElementById('wordlist-detail').style.display='none';
@@ -1987,7 +2003,7 @@ async function selectWordlist(id, title){
 
 async function loadWordlistDetail(id){
   try{
-    const res = await fetch(`${SUPA_URL}/rest/v1/words?wordlist_id=eq.${id}&select=id,unit,idx,en,ko&order=unit.asc,idx.asc`,{headers:HDR});
+    const res = await fetchAllR(`${SUPA_URL}/rest/v1/words?wordlist_id=eq.${id}&select=id,unit,idx,en,ko&order=unit.asc,idx.asc,id.asc`);
     const words = await res.json();
     const el = document.getElementById('wordlist-detail-words');
     const cntEl = document.getElementById('wordlist-detail-count');
@@ -2029,7 +2045,8 @@ async function loadWordlistDetail(id){
 
 async function deleteWord(id){
   if(!confirm('이 단어를 삭제할까요?')) return;
-  await fetch(`${SUPA_URL}/rest/v1/words?id=eq.${id}`,{method:'DELETE',headers:HDR});
+  const r = await fetch(`${SUPA_URL}/rest/v1/words?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',headers:HDR}).catch(()=>null);
+  if(!r || !r.ok){ showToast('삭제하지 못했어요','err'); return; }
   if(_selectedWordlistId) loadWordlistDetail(_selectedWordlistId);
   loadWordlists();
 }
@@ -2037,7 +2054,8 @@ async function deleteWord(id){
 async function deleteAllWordsInList(){
   if(!_selectedWordlistId) return;
   if(!confirm('이 단어장의 모든 단어를 삭제할까요? 단어장 자체는 유지됩니다.')) return;
-  await fetch(`${SUPA_URL}/rest/v1/words?wordlist_id=eq.${_selectedWordlistId}`,{method:'DELETE',headers:HDR});
+  const r = await fetch(`${SUPA_URL}/rest/v1/words?wordlist_id=eq.${_selectedWordlistId}`,{method:'DELETE',headers:HDR}).catch(()=>null);
+  if(!r || !r.ok){ showToast('삭제하지 못했어요','err'); return; }
   showToast('단어를 모두 삭제했어요','ok');
   loadWordlistDetail(_selectedWordlistId);
   loadWordlists();
@@ -2046,6 +2064,7 @@ async function deleteAllWordsInList(){
 function handleWordlistExcel(file){
   if(!file) return;
   if(!_selectedWordlistId){ showToast('단어장을 먼저 선택해주세요','err'); return }
+  const wlId = _selectedWordlistId;   // 12-12: 올리는 중 다른 단어장을 눌러도 처음 고른 단어장에
   const reader = new FileReader();
   reader.onload = async function(e){
     try{
@@ -2059,7 +2078,8 @@ function handleWordlistExcel(file){
         if(typeof v === 'string' && !/^\d+$/.test(String(v).trim())) start = 1;
       }
       // 기존 max idx 조회
-      const idxRes = await fetch(`${SUPA_URL}/rest/v1/words?wordlist_id=eq.${_selectedWordlistId}&select=idx&order=idx.desc&limit=1`,{headers:HDR});
+      const idxRes = await fetch(`${SUPA_URL}/rest/v1/words?wordlist_id=eq.${wlId}&select=idx&order=idx.desc&limit=1`,{headers:HDR});
+      if(!idxRes.ok) throw new Error('기존 단어 번호를 읽지 못했어요');
       const idxArr = await idxRes.json();
       let nextIdx = (Array.isArray(idxArr)&&idxArr[0])?(idxArr[0].idx+1):1;
 
@@ -2071,7 +2091,7 @@ function handleWordlistExcel(file){
         const en = String(r[1]).trim();
         const ko = String(r[2]).trim();
         if(!en || !ko || isNaN(unit)) continue;
-        data.push({wordlist_id:_selectedWordlistId, unit, idx:nextIdx++, en, ko});
+        data.push({wordlist_id:wlId, unit, idx:nextIdx++, en, ko});
       }
       if(!data.length){ showToast('유효한 단어가 없어요','err'); return }
 
@@ -2083,12 +2103,12 @@ function handleWordlistExcel(file){
         const res = await fetch(`${SUPA_URL}/rest/v1/words`,{
           method:'POST', headers:HDR, body:JSON.stringify(batch),
         });
-        if(!res.ok){ throw new Error('업로드 실패: '+res.status) }
+        if(!res.ok){ throw new Error((inserted?inserted+'개는 추가했지만 ':'')+'업로드 실패: '+res.status) }
         inserted += batch.length;
       }
       showToast(`${inserted}개 단어를 추가했어요`,'ok');
       document.getElementById('wordlist-excel-input').value='';
-      loadWordlistDetail(_selectedWordlistId);
+      if(_selectedWordlistId===wlId) loadWordlistDetail(wlId);
       loadWordlists();
     }catch(err){
       console.error(err);

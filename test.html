@@ -316,12 +316,14 @@ async function createTest(){
   } else { showToast('생성 실패','err') }
 }
 
+// 12-12: 저장·삭제가 실패하면 «완료»라고 하지 않는다
+async function okFetch(url, opt){ let r; try{ r = await fetch(url, opt); }catch(e){ return false; } return r.ok; }
 async function deleteTest(){
   if(!currentTest) return;
   if(!confirm('⚠️ 이 시험과 모든 채점 데이터가 삭제됩니다.\n\n정말 삭제하시겠습니까?')) return;
   const input=prompt('삭제를 확인하려면 "삭제"를 입력하세요:');
   if(input!=='삭제'){showToast('삭제가 취소되었습니다','err');return}
-  await fetch(`${SUPA_URL}/rest/v1/test_sets?id=eq.${currentTest.id}`,{method:'DELETE',headers:HDR});
+  if(!(await okFetch(`${SUPA_URL}/rest/v1/test_sets?id=eq.${currentTest.id}`,{method:'DELETE',headers:HDR}))){ showToast('삭제하지 못했어요. 다시 해 주세요','err'); return; }
   currentTest=null;
   showScreen('screen-list');
   loadTests();
@@ -372,10 +374,10 @@ async function loadVersions(){
 async function addVersion(){
   const name = prompt('버전 이름을 입력하세요 (예: 월요일)');
   if(!name) return;
-  await fetch(`${SUPA_URL}/rest/v1/test_versions`,{
+  if(!(await okFetch(`${SUPA_URL}/rest/v1/test_versions`,{
     method:'POST',headers:HDR,
     body:JSON.stringify({test_set_id:currentTest.id, name, questions:[]})
-  });
+  }))){ showToast('버전을 추가하지 못했어요','err'); return; }
   await loadVersions();
   showToast(`${name} 버전 추가 완료 ✓`,'ok');
 }
@@ -566,8 +568,10 @@ function parseExamText(text){
 
     // 배점 감지
     let points=0;
-    const nearby=mainLines.slice(Math.max(0,startLine-1),startLine+3).join(' ');
-    const ptMatch=nearby.match(/\[(?:각\s*)?(\d+)점/);
+    // 12-12: 배점은 이 문항 줄에서 찾고, 없을 때만 바로 앞 줄의 «[각 N점]»(구역 머리)을 쓴다 — 앞 문항 배점을 가져오던 문제
+    const own=mainLines.slice(startLine,Math.min(endLine,startLine+4)).join(' ');
+    let ptMatch=own.match(/\[(?:각\s*)?(\d+)점/);
+    if(!ptMatch && startLine>0) ptMatch=String(mainLines[startLine-1]||'').match(/\[각\s*(\d+)점/);
     if(ptMatch) points=parseInt(ptMatch[1]);
 
     const isMc=body.match(/[①②③④⑤]/);
@@ -655,10 +659,10 @@ async function applyParsedExam(){
   const v=currentVersions.find(v=>v.id===selectedVersionId);
   if(!v) return;
 
-  await fetch(`${SUPA_URL}/rest/v1/test_versions?id=eq.${v.id}`,{
+  if(!(await okFetch(`${SUPA_URL}/rest/v1/test_versions?id=eq.${v.id}`,{
     method:'PATCH',headers:HDR,
     body:JSON.stringify({questions:parsedQuestions})
-  });
+  }))){ showToast('문항을 저장하지 못했어요. 다시 눌러 주세요','err'); return; }
 
   v.questions=parsedQuestions;
   parsedQuestions=[];
@@ -681,10 +685,10 @@ async function generateQuestions(){
     category: ''
   }));
 
-  await fetch(`${SUPA_URL}/rest/v1/test_versions?id=eq.${v.id}`,{
+  if(!(await okFetch(`${SUPA_URL}/rest/v1/test_versions?id=eq.${v.id}`,{
     method:'PATCH',headers:HDR,
     body:JSON.stringify({questions})
-  });
+  }))){ showToast('문항을 만들지 못했어요. 다시 눌러 주세요','err'); return; }
 
   v.questions = questions;
   showVersionDetail();
@@ -747,10 +751,10 @@ async function saveQuestions(){
   if(!v) return;
   const questions = typeof v.questions==='string'?JSON.parse(v.questions):v.questions;
 
-  await fetch(`${SUPA_URL}/rest/v1/test_versions?id=eq.${v.id}`,{
+  if(!(await okFetch(`${SUPA_URL}/rest/v1/test_versions?id=eq.${v.id}`,{
     method:'PATCH',headers:HDR,
     body:JSON.stringify({questions})
-  });
+  }))){ showToast('문항을 저장하지 못했어요. 다시 눌러 주세요','err'); return; }
 
   showToast('문항 저장 완료 ✓','ok');
 }
@@ -814,7 +818,7 @@ async function removeQuestion(idx){
 
 async function deleteVersion(id){
   if(!confirm('이 버전을 삭제할까요?')) return;
-  await fetch(`${SUPA_URL}/rest/v1/test_versions?id=eq.${id}`,{method:'DELETE',headers:HDR});
+  if(!(await okFetch(`${SUPA_URL}/rest/v1/test_versions?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',headers:HDR}))){ showToast('삭제하지 못했어요','err'); return; }
   if(selectedVersionId===id) selectedVersionId=null;
   await loadVersions();
   showToast('삭제했어요','ok');
@@ -1441,7 +1445,9 @@ async function downloadZipNotes(studentNotes){
       }
 
       const pdfBlob=pdf.output('arraybuffer');
-      const safeName=note.name.replace(/[^가-힣a-zA-Z0-9]/g,'_');
+      let safeName=note.name.replace(/[^가-힣a-zA-Z0-9]/g,'_');
+      // 12-12: 동명이인은 _2, _3 을 붙여 덮어쓰지 않는다
+      if(zip.file(`오답노트_${safeName}.pdf`)){ let k=2; while(zip.file(`오답노트_${safeName}_${k}.pdf`)) k++; safeName+=`_${k}`; }
       zip.file(`오답노트_${safeName}.pdf`, pdfBlob);
     }catch(e){console.error('PDF 생성 실패:',note.name,e)}
   }

@@ -708,6 +708,10 @@ async function selectSessionCard(sessionId){
   if(!data.length) return;
   currentSession = data[0];
   currentSession.columns = typeof currentSession.columns==='string'?JSON.parse(currentSession.columns):currentSession.columns;
+  if(Array.isArray(currentSession.columns)){   // 12-12: 예전에 겹치게 만든 항목은 한 번만 보여 준다(같은 칸이라 점수가 같이 바뀜)
+    const cs = currentSession.columns, uniq = cs.filter((c,i)=>cs.indexOf(c)===i);
+    if(uniq.length !== cs.length){ currentSession.columns = uniq; showToast('이 성적표에 이름이 같은 항목이 있어 하나로 보여요','err'); }
+  }
   document.getElementById('grid-title').textContent = `[${selectedClassName}] ${currentSession.title}`;
   showView('view-grid');
   await loadGrid();
@@ -744,6 +748,9 @@ async function createSession(){
   if(!title){ showToast('제목을 입력해주세요','err'); return }
   const columns = colsRaw.split(',').map(s=>s.trim()).filter(Boolean);
   if(!columns.length){ showToast('항목을 하나 이상 입력해주세요','err'); return }
+  // 12-12: 같은 이름 항목은 점수 한 칸으로 합쳐지므로 막는다
+  const dup = columns.filter((c,i)=>columns.indexOf(c)!==i);
+  if(dup.length){ showToast(`항목 이름이 겹쳐요: ${[...new Set(dup)].join(', ')} — 이름을 다르게 적어 주세요`,'err'); return }
 
   const btn = document.getElementById('btn-create-session');
   btn.disabled=true; btn.textContent='생성 중...';
@@ -826,7 +833,7 @@ async function loadGrid(){
     const d = gradeData[m.id] || {scores:{},memo:''};
     return `<tr id="row-${m.id}">
       <td class="cell-num">${ri+1}</td>
-      <td class="cell-name"><a href="#" onclick="showNamePopup(event,'${m.id}',${ja(m.name)},'${esc(m.phone||'')}','${esc(m.student_phone||'')}')">${esc(m.name)}</a></td>
+      <td class="cell-name"><a href="#" onclick="showNamePopup(event,${ja(m.id)},${ja(m.name)},${ja(m.phone||'')},${ja(m.student_phone||'')})">${esc(m.name)}</a></td>
       ${cols.map((c,ci)=>{
         const testId = testColMap[c];
         const val = d.scores[c]||'';
@@ -1206,7 +1213,7 @@ function applyBatch(){
 // 키보드 단축키
 document.addEventListener('keydown', function(e){
   // Ctrl+C: 선택된 첫 번째 셀 값 복사
-  if((e.ctrlKey||e.metaKey) && e.key==='c' && selectedCells.length>0){
+  if((e.ctrlKey||e.metaKey) && e.key==='c' && selectedCells.length>0 && (e.target===document.body || (e.target.classList && e.target.classList.contains('cell-input')))){   // 12-12: 다른 입력 칸 복사는 그대로
     const el = getCellInput(selectedCells[0].row, selectedCells[0].col);
     if(el){
       clipboardValue = el.value;
@@ -1218,14 +1225,16 @@ document.addEventListener('keydown', function(e){
       }
     }
   }
-  // Ctrl+V: 선택된 모든 셀에 붙여넣기
-  if((e.ctrlKey||e.metaKey) && e.key==='v' && selectedCells.length>1){
+  // Ctrl+V: 선택된 모든 셀에 붙여넣기 — 12-12: 점수 칸(또는 빈 곳)에서 누를 때만, 공지·메모 칸에서는 그대로
+  const inCellOrBody = e.target===document.body || (e.target.classList && e.target.classList.contains('cell-input'));
+  if((e.ctrlKey||e.metaKey) && e.key==='v' && selectedCells.length>1 && inCellOrBody){
     e.preventDefault(); // 브라우저 기본 붙여넣기 차단
     // 시스템 클립보드에서 읽기 시도, 실패하면 내부 clipboardValue 사용
     (async function(){
       let val = clipboardValue;
       try{ val = await navigator.clipboard.readText(); }catch(ex){}
       if(val===undefined||val==='') val = clipboardValue;
+      if(val && (/[\r\n\t]/.test(String(val).trim()) || String(val).length>40)){ showToast('점수 칸에는 한 줄짜리 짧은 값만 붙여 넣을 수 있어요','err'); return; }
       if(val){
         selectedCells.forEach(({row,col})=>{
           const el = getCellInput(row,col);
@@ -1376,8 +1385,10 @@ async function openScoringModal(e, testSetId, memberId, memberName){
   vSel.innerHTML = scoringModalVersions.map(v=>`<option value="${v.id}">${esc(v.name)}</option>`).join('');
 
   // 기존 응답 로드
-  const rRes = await fetch(`${SUPA_URL}/rest/v1/test_responses?test_set_id=eq.${testSetId}&member_id=eq.${memberId}&select=*`,{headers:HDR});
-  const existing = await rRes.json();
+  const rRes = await fetch(`${SUPA_URL}/rest/v1/test_responses?test_set_id=eq.${testSetId}&member_id=eq.${memberId}&select=*`,{headers:HDR}).catch(()=>null);
+  const existing = rRes && rRes.ok ? await rRes.json().catch(()=>null) : null;
+  // 12-12: 기존 답안을 못 읽었으면 빈 답안지로 열지 않는다(저장하면 기존 답이 지워짐)
+  if(!Array.isArray(existing) || !vRes.ok || !Array.isArray(scoringModalVersions)){ showToast('기존 채점 기록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요','err'); return; }
   if(existing.length){
     const r = existing[0];
     scoringModalResp = {
@@ -1398,12 +1409,29 @@ function closeScoringModal(){
   document.getElementById('modal-scoring').classList.remove('show');
 }
 
+// 12-12: 고른 버전의 정답·배점으로 모든 답을 다시 채점(버전을 바꿔도 옛 버전 점수가 남던 문제)
+function scoreOne(q, value){
+  if(q.type==='mc'){
+    const v = String(value==null?'':value).trim(), key = String(q.answer==null?'':q.answer).trim();
+    return (v!=='' && key!=='' && v===key) ? q.points : 0;
+  }
+  if(String(value==null?'':value).trim()==='') return undefined;
+  const pts = Number(value);
+  return Number.isFinite(pts) ? Math.max(0, Math.min(pts, q.points)) : undefined;
+}
+function rescoreModal(questions){
+  const sc = {};
+  questions.forEach((q,i)=>{ const k=String(i+1); const s=scoreOne(q, scoringModalResp.responses[k]); if(s!==undefined) sc[k]=s; });
+  scoringModalResp.scores = sc;
+}
 function renderScoringModal(){
   const vId = document.getElementById('scoring-modal-version').value;
+  const changed = scoringModalResp.version_id !== vId;
   scoringModalResp.version_id = vId;
   const v = scoringModalVersions.find(v=>v.id===vId);
   if(!v){ document.getElementById('scoring-modal-body').innerHTML='<div style="text-align:center;color:var(--muted);padding:20px">버전 없음</div>'; return; }
   const questions = typeof v.questions==='string'?JSON.parse(v.questions):v.questions;
+  if(changed) rescoreModal(questions);
 
   const sub = document.getElementById('scoring-modal-sub');
   const totalPts = questions.reduce((s,q)=>s+(q.points||0),0);
@@ -1429,7 +1457,7 @@ function renderScoringModal(){
         data-sqnum="${qnum}"
         oninput="onScoringModalInput(${i},this.value)"
         onkeydown="if(event.key==='Enter'){event.preventDefault();focusScoringNext(${i})}">
-      ${q.type==='mc'?`<div style="width:24px;text-align:center">${status}</div>`:''}
+      ${q.type==='mc'?`<div style="width:24px;text-align:center" data-sstat="${qnum}">${status}</div>`:''}
       ${q.type==='mc'?`<div style="font-size:13px;color:var(--muted);width:30px;text-align:center">→${esc(q.answer)}</div>`:''}
     </div>`;
   });
@@ -1447,18 +1475,17 @@ function onScoringModalInput(idx, value){
   scoringModalResp.responses[qnum] = value;
 
   const q = questions[idx];
-  if(q.type==='mc'){
-    const v = String(value).trim(), key = String(q.answer==null?'':q.answer).trim();
-    scoringModalResp.scores[qnum] = (v!=='' && key!=='' && v===key) ? q.points : 0;   // 12-12: 빈 답·빈 정답은 0점
-  } else {
-    const pts = Number(value);
-    if(String(value).trim()==='' ) delete scoringModalResp.scores[qnum];
-    else if(Number.isFinite(pts)) scoringModalResp.scores[qnum] = Math.max(0, Math.min(pts, q.points));
-  }
+  const s = scoreOne(q, value);   // 빈 답·빈 정답은 0점, 주관식은 0~배점
+  if(s===undefined) delete scoringModalResp.scores[qnum]; else scoringModalResp.scores[qnum] = s;
 
   recalcScoringModal();
-  // O/X 업데이트
-  renderScoringModal();
+  // O/X 만 바꾼다(12-12: 통째로 다시 그리면 한 글자마다 입력 칸 포커스가 사라짐)
+  const st = document.querySelector('#scoring-modal-body [data-sstat="'+qnum+'"]');
+  if(st){
+    const t = String(value).trim();
+    st.innerHTML = !t ? '' : (s===q.points && q.points>0) || (String(q.answer==null?'':q.answer).trim()!=='' && t===String(q.answer).trim())
+      ? '<span style="color:var(--green);font-weight:700">O</span>' : '<span style="color:var(--red);font-weight:700">X</span>';
+  }
 }
 
 function recalcScoringModal(){
@@ -1484,6 +1511,7 @@ async function saveScoringModal(){
   const v = scoringModalVersions.find(v=>v.id===vId);
   if(!v) return;
   const questions = typeof v.questions==='string'?JSON.parse(v.questions):v.questions;
+  rescoreModal(questions);   // 12-12: 저장 직전 지금 버전 기준으로 다시 채점
   let total=0, max=0;
   questions.forEach((q,i)=>{ max+=q.points; total+=(scoringModalResp.scores[String(i+1)]||0); });
 
@@ -1611,8 +1639,8 @@ async function sendSms(phone, message){
       headers:{'Content-Type':'application/json','Authorization':HDR.Authorization},
       body:JSON.stringify({to:phone, text:message})
     });
-    const data = await res.json();
-    const ok = data.success !== false;
+    let data = {}; try{ data = await res.json(); }catch(_){}
+    const ok = res.ok && data.success === true;   // 12-12: 서버가 성공이라고 할 때만 성공(오류 응답을 성공으로 적던 문제)
     // 발송 내역 저장
     fetch(`${SUPA_URL}/rest/v1/sms_logs`,{
       method:'POST',headers:{...HDR,'Prefer':'return=minimal'},
@@ -1923,7 +1951,7 @@ async function loadClassFiles(){
         <span style="font-size:22px">${icon}</span>
         <a href="${url}" target="_blank" style="flex:1;min-width:0;color:var(--text);text-decoration:none;font-size:15px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.file_name}</a>
         <span style="font-size:13px;color:var(--muted);white-space:nowrap">${size} · ${date}</span>
-        <button onclick="deleteFile('${f.id}','${f.file_path}')" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px" title="삭제">🗑</button>
+        <button onclick="deleteFile(${ja(f.id)},${ja(f.file_path)})" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px" title="삭제">🗑</button>
       </div>`;
     }).join('');
   }catch(e){console.log('파일 로드 실패',e)}
@@ -1931,33 +1959,45 @@ async function loadClassFiles(){
 
 async function uploadFiles(fileList){
   if(!selectedClassId||!fileList.length) return;
+  const classId=selectedClassId;   // 12-12: 올리는 도중 반을 바꿔도 처음 고른 반에 올린다
+  const files=[...fileList];
   const status=document.getElementById('file-upload-status');
   status.style.display='block';
-  let uploaded=0;
-  for(const file of fileList){
-    status.textContent=`업로드 중... (${uploaded+1}/${fileList.length}) ${file.name}`;
+  let uploaded=0, failed=0;
+  for(const file of files){
+    status.textContent=`업로드 중... (${uploaded+failed+1}/${files.length}) ${file.name}`;
     const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-    const path=`${selectedClassId}/${Date.now()}_${safeName}`;
+    const path=`${classId}/${Date.now()}_${safeName}`;
+    let stored=false;
     try{
       const{error}=await sb.storage.from('class-files').upload(path,file);
       if(error) throw error;
-      await fetch(`${SUPA_URL}/rest/v1/class_files`,{
+      stored=true;
+      const r=await fetch(`${SUPA_URL}/rest/v1/class_files`,{
         method:'POST',headers:{...HDR,'Prefer':'return=minimal'},
-        body:JSON.stringify({class_id:selectedClassId,file_name:file.name,file_path:path,file_size:file.size,uploaded_by:user.name||'관리자'})
+        body:JSON.stringify({class_id:classId,file_name:file.name,file_path:path,file_size:file.size,uploaded_by:user.name||'관리자'})
       });
+      if(!r.ok) throw new Error('row '+r.status);
       uploaded++;
-    }catch(e){showToast(`${file.name} 업로드 실패`,'err');console.log(e)}
+    }catch(e){
+      failed++;
+      if(stored){ try{ await sb.storage.from('class-files').remove([path]); }catch(_){} }   // 목록에 안 붙은 파일은 지운다
+      showToast(`${file.name} 업로드 실패`,'err');console.log(e)
+    }
   }
   status.style.display='none';
-  showToast(`${uploaded}개 파일 업로드 완료`,'ok');
-  loadClassFiles();
+  showToast(failed?`${uploaded}개 올림 · ${failed}개 실패`:`${uploaded}개 파일 업로드 완료`, failed?'err':'ok');
+  if(selectedClassId===classId) loadClassFiles();
 }
 
 async function deleteFile(id,path){
   if(!confirm('이 파일을 삭제할까요?')) return;
   try{
-    await sb.storage.from('class-files').remove([path]);
-    await fetch(`${SUPA_URL}/rest/v1/class_files?id=eq.${id}`,{method:'DELETE',headers:{...HDR,'Prefer':'return=minimal'}});
+    // 12-12: 목록에서 먼저 지우고(실패하면 멈춤), 그다음 파일을 지운다
+    const r=await fetch(`${SUPA_URL}/rest/v1/class_files?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',headers:{...HDR,'Prefer':'return=minimal'}});
+    if(!r.ok) throw new Error('row '+r.status);
+    const{error}=await sb.storage.from('class-files').remove([path]);
+    if(error) console.log('파일 본체 삭제 실패',error);
     showToast('파일 삭제됨','ok');
     loadClassFiles();
   }catch(e){showToast('삭제 실패','err')}
