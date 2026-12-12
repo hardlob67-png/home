@@ -92,6 +92,10 @@ async function doLogin(){
       headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
       body: JSON.stringify({name, phone})
     });
+    if(res.status === 429){   // 5번 틀리면 15분 잠금(12-12)
+      showMsg('비밀번호를 5번 틀려 15분 동안 로그인할 수 없어요. 잠시 뒤 다시 해 주세요.');
+      btn.disabled=false; btn.innerHTML='입장하기<span class="arr">→</span>'; return;
+    }
     if(res.status === 401){
       showMsg('등록된 정보와 일치하지 않아요. 선생님께 문의해주세요.');
       btn.disabled=false; btn.innerHTML='입장하기<span class="arr">→</span>'; return;

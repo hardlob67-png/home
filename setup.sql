@@ -64,6 +64,5 @@ create policy "allow all quizzes" on quizzes for all using (true) with check (tr
 create policy "allow all quiz_records" on quiz_records for all using (true) with check (true);
 create policy "allow all badges" on badges for all using (true) with check (true);
 
--- 관리자 계정 생성
-insert into members (name, phone, role)
-values ('관리자', '01000000000', 'admin');
+-- 관리자 계정은 여기서 만들지 않는다(12-12). Supabase SQL Editor 에서 role='admin' 회원을 만들고
+-- 비밀번호는 pw_hash(bcrypt)로만 넣는다 — 원문을 phone 칸이나 이 파일에 남기지 않는다.

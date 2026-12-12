@@ -250,6 +250,7 @@ async function doLogin(){
       headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},
       body:JSON.stringify({mode:'clinic_admin',phone:ph,password:pw})
     });
+    if(res.status===429){e.textContent='비밀번호를 5번 틀려 15분 동안 로그인할 수 없어요. 잠시 뒤 다시 해 주세요.';e.style.display='block';return}   // 12-12
     if(res.status===401){e.textContent='로그인 정보가 올바르지 않습니다.';e.style.display='block';return}
     if(!res.ok){e.textContent='서버 오류가 발생했습니다.';e.style.display='block';return}
     const {token,user}=await res.json();

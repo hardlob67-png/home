@@ -35,21 +35,18 @@ Deno.serve(async (req) => {
     let user: any = null;
 
     if (mode === "clinic_admin") {
-      // 클리닉 어드민: phone + password 검증
+      // 클리닉 어드민: 전화번호 + 비밀번호(bcrypt, 관리자가 회원 수정 창에서 지정) — DB 함수 clinic_admin_login(12-12)
       if (!password) return json({ error: "password required" }, 400);
-      const { data, error } = await sb.from("members")
-        .select("id, name, phone, student_phone, role")
-        .eq("phone", phone).eq("password", password).eq("role", "clinic_admin")
-        .maybeSingle();
-      if (error) return json({ error: "db_error" }, 500);
-      user = data;
+      const { data, error } = await sb.rpc("clinic_admin_login", { p_phone: String(phone), p_raw: String(password) });
+      if (error) return locked(error) ? json({ error: "locked" }, 429) : json({ error: "db_error" }, 500);
+      user = data?.[0] || null;
     } else {
       // 일반 로그인 — 2026-11-30 학생 본인 비밀번호: DB 함수 member_login(pw_setup.sql)이 판정.
       // 본인 비밀번호(pw_hash)를 정한 학생은 그 비밀번호로만, 안 정한 학생은 보호자번호·수험번호(2026-08-26 판과 같음).
       // 클라이언트는 입력값을 phone 필드로 보냄(하이픈 제거).
       if (!name) return json({ error: "name required" }, 400);
       const { data, error } = await sb.rpc("member_login", { p_name: name, p_raw: String(phone) });
-      if (error) return json({ error: "db_error" }, 500);
+      if (error) return locked(error) ? json({ error: "locked" }, 429) : json({ error: "db_error" }, 500);
       user = data?.[0] || null;
     }
 
@@ -85,6 +82,11 @@ Deno.serve(async (req) => {
     return json({ error: "server_error" }, 500);
   }
 });
+
+// 같은 이름(클리닉은 같은 전화번호)으로 15분 안에 5번 틀리면 DB 함수가 'login_locked' 를 던진다(12-12)
+function locked(error: { message?: string } | null) {
+  return String(error?.message || "").includes("login_locked");
+}
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
