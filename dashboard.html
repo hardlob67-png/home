@@ -492,7 +492,7 @@ async function openOdabiReport(){
   let rows = [];
   try{
     const r = await fetch(SUPA_URL + '/rest/v1/rpc/my_odabi_reports', {method:'POST', headers:HDR, body:'{}'});
-    rows = r.ok ? await r.json() : [];
+    rows = r.ok ? await r.json() : null;   // 12-12: 서버 오류를 «연결 안 됨»으로 안내하지 않게
   }catch(e){ rows = null; }
   if(Array.isArray(rows) && rows.length === 1){
     if(w){ w.location.href = rows[0].url; } else { location.href = rows[0].url; }

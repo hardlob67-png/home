@@ -340,6 +340,7 @@ async function loadReport(){
   if(!sessionId){
     try{
       const latestRes = await fetch(`${SUPA_URL}/rest/v1/grades?member_id=eq.${memberId}&select=session_id&order=updated_at.desc&limit=1`,{headers:HDR});
+      if(!latestRes.ok) throw new Error('load ' + latestRes.status);   // 12-12: 서버 오류를 «성적 없음»으로 안내하지 않게
       const latest = await latestRes.json();
       if(Array.isArray(latest)&&latest.length&&latest[0].session_id){
         sessionId = String(latest[0].session_id);

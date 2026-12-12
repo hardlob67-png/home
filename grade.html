@@ -871,6 +871,13 @@ async function loadGrid(){
 let popupMemberId='', popupMemberName='', popupMemberPhone='', popupStudentPhone='';
 let clinicSelectedTime='17:00';
 
+// 12-12: 고정 팝업이 화면 밖(아래·오른쪽)으로 나가지 않게 — 크기를 재서 안쪽으로 옮기고 길면 안에서 스크롤
+function fitPopup(p){
+  p.style.maxHeight=(window.innerHeight-16)+'px'; p.style.overflowY='auto';
+  const r=p.getBoundingClientRect();
+  if(r.bottom>window.innerHeight-8) p.style.top=Math.max(8,window.innerHeight-r.height-8)+'px';
+  if(r.right>window.innerWidth-8) p.style.left=Math.max(8,window.innerWidth-r.width-8)+'px';
+}
 function showNamePopup(e, memberId, name, phone, studentPhone){
   e.preventDefault();
   popupMemberId=memberId; popupMemberName=name; popupMemberPhone=phone; popupStudentPhone=studentPhone||'';
@@ -879,7 +886,7 @@ function showNamePopup(e, memberId, name, phone, studentPhone){
   const popup = document.getElementById('name-popup');
   popup.style.left = Math.min(e.clientX, window.innerWidth-160)+'px';
   popup.style.top = e.clientY+'px';
-  popup.classList.add('show');
+  popup.classList.add('show'); fitPopup(popup);
 }
 
 function popupStudentInfo(){
@@ -893,7 +900,7 @@ function popupStudentInfo(){
   const np = document.getElementById('name-popup');
   popup.style.left = np.style.left;
   popup.style.top = np.style.top;
-  popup.classList.add('show');
+  popup.classList.add('show'); fitPopup(popup);
 }
 
 async function saveStudentInfo(){
@@ -948,7 +955,7 @@ async function popupClinic(){
   const namePopup = document.getElementById('name-popup');
   popup.style.left = namePopup.style.left;
   popup.style.top = namePopup.style.top;
-  popup.classList.add('show');
+  popup.classList.add('show'); fitPopup(popup);
 }
 
 function setClinicTime(btn,time){

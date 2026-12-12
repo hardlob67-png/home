@@ -156,6 +156,7 @@ async function openVideo(id){
   if (cur && cur !== id) sendPct(true);
   cur = id; loadBuckets(); $('ptitle').textContent = v.title; $('player').classList.add('show');
   setPaused(true, '누르면 재생');
+  document.querySelectorAll('.spd').forEach(x => x.classList.toggle('on', +x.dataset.r === 1));   // 12-12: 새 영상은 1배속부터
   if (ytReady && yt) yt.cueVideoById(vid); else pendingId = vid;
   window.scrollTo({top: 0, behavior: 'smooth'});
   loadList();
@@ -168,6 +169,7 @@ window.onYouTubeIframeAPIReady = function(){
     playerVars: {controls: 0, disablekb: 1, fs: 0, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, cc_load_policy: 0, cc_lang_pref: 'zz', origin: location.origin},
     events: {
       onReady: () => { ytReady = true; noCaptions(); if (pendingId) { yt.cueVideoById(pendingId); pendingId = null; } },
+      onPlaybackRateChange: e => document.querySelectorAll('.spd').forEach(x => x.classList.toggle('on', +x.dataset.r === e.data)),
       onApiChange: () => noCaptions(),
       onStateChange: e => {
         if (e.data === YT.PlayerState.BUFFERING) coverLogo();
@@ -213,8 +215,9 @@ async function sendPct(force){
   if (!cur) return;
   const p = pctNow();
   if (p <= sentPct || (!force && Date.now() - lastSend < 15000)) return;
-  sentPct = p; lastSend = Date.now();
-  try { await rpc('makeup_video_progress', {p_id: cur, p_pct: p}); } catch (e) {}
+  lastSend = Date.now();
+  // 12-12: 서버 저장이 성공했을 때만 «보냄»으로 친다(실패하면 다음에 같은 값도 다시 보냄)
+  try { await rpc('makeup_video_progress', {p_id: cur, p_pct: p}); sentPct = Math.max(sentPct, p); } catch (e) {}
 }
 function startTick(){
   if (tick) return;

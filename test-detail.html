@@ -131,12 +131,14 @@ async function load(){
   try{
     // 시험 세트
     const tsRes = await fetch(`${SUPA_URL}/rest/v1/test_sets?id=eq.${testSetId}&select=*`,{headers:HDR});
+    if(!tsRes.ok) throw new Error('load ' + tsRes.status);   // 12-12: 서버 오류를 «결과 없음»으로 안내하지 않게
     const tsSets = await tsRes.json();
     if(!tsSets.length) throw new Error('no test');
     const testSet = tsSets[0];
 
     // 학생 응답
     const rRes = await fetch(`${SUPA_URL}/rest/v1/test_responses?test_set_id=eq.${testSetId}&member_id=eq.${memberId}&select=*`,{headers:HDR});
+    if(!rRes.ok) throw new Error('load ' + rRes.status);
     const responses = await rRes.json();
     if(!responses.length){
       content.innerHTML = '<div class="state-msg"><div class="icon">📭</div><div class="title">아직 채점 결과가 없어요</div></div>';

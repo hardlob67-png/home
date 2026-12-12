@@ -251,7 +251,7 @@ function check(){
   var pct=inputs.length?Math.round(ok/inputs.length*100):0;
   var sc=document.getElementById('score'); sc.textContent=ok+' / '+inputs.length+' ('+pct+'%)'; sc.className='score '+(pct>=80?'good':'bad');
   // 12-12: 빈칸 세트마다 첫 채점만 최고 기록에 — 정답을 본 뒤의 채점은 넣지 않는다
-  if(!revealed && !recorded && ROUND){ recorded=true; try{ var k=bestKey(ITEMS[cur].no); var b=parseInt(localStorage.getItem(k)||'0'); if(pct>b) localStorage.setItem(k,String(pct)); }catch(e){} }
+  if(!revealed && !recorded && ROUND){ recorded=true; try{ var k=bestKey(ITEMS[cur].no); var old=localStorage.getItem(k); if(old===null||pct>(parseInt(old)||0)) localStorage.setItem(k,String(pct)); }catch(e){} }   // 12-12: 처음이면 0점도 남김
   else if(revealed){ sc.textContent+=' · 정답을 본 뒤라 기록하지 않아요'; }
 }
 function revealAll(){

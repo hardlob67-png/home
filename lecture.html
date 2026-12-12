@@ -300,6 +300,7 @@ async function playLesson(id, force){
   kicked = false; cur = id; loadBuckets();
   setPaused(true, r.pos > 10 && l.watched_pct < 95 ? fmtT(r.pos) + '부터 이어서 재생' : '누르면 재생');
   const opts = {videoId: r.ref, startSeconds: (r.pos > 10 && l.watched_pct < 95) ? r.pos : 0};
+  document.querySelectorAll('.spd').forEach(x => x.classList.toggle('on', +x.dataset.r === 1));   // 12-12: 새 영상은 1배속부터
   if (ytReady && yt) yt.cueVideoById(opts); else pending = opts;
   window.scrollTo({top: 0, behavior: 'smooth'});
   loadLessons();
@@ -310,6 +311,7 @@ window.onYouTubeIframeAPIReady = function(){
     playerVars: {controls: 0, disablekb: 1, fs: 0, modestbranding: 1, rel: 0, iv_load_policy: 3, playsinline: 1, cc_load_policy: 0, cc_lang_pref: 'zz', origin: location.origin},
     events: {
       onReady: () => { ytReady = true; noCaptions(); if (pending) { yt.cueVideoById(pending); pending = null; } },
+      onPlaybackRateChange: e => document.querySelectorAll('.spd').forEach(x => x.classList.toggle('on', +x.dataset.r === e.data)),
       onApiChange: () => noCaptions(),
       onStateChange: e => {
         if (e.data === YT.PlayerState.BUFFERING) coverLogo();

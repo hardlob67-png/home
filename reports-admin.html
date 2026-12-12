@@ -148,8 +148,10 @@ function attention(d, seq, group, scoreItem){
     const fails = pool.filter(s => val(s, seq, n) === '불통과');
     out.push({k: n + ' 불통과', list: fails.map(s => ({s, note: prev != null && val(s, prev, n) === '불통과' ? '연속' : ''}))});
   });
-  const streak = [];
-  pool.forEach(s => listItems.forEach(n => { if (prev != null && val(s, seq, n) === '불통과' && val(s, prev, n) === '불통과') streak.push({s, note: n}); }));
+  // 12-12: 학생 한 명은 한 줄로(연속 불통과 항목은 옆에 모아 적음)
+  const streakMap = new Map();
+  pool.forEach(s => listItems.forEach(n => { if (prev != null && val(s, seq, n) === '불통과' && val(s, prev, n) === '불통과') { if (!streakMap.has(s)) streakMap.set(s, []); streakMap.get(s).push(n); } }));
+  const streak = [...streakMap].map(([s, ns]) => ({s, note: ns.join(', ')}));
   out.push({k: '2회 연속 불통과', list: streak});
   const anyScore = pool.some(s => sc(s, seq) != null);
   if (anyScore) {
@@ -168,7 +170,7 @@ function attHtml(rows){
 function latestSeq(d, scoreItem){
   const seqs = d.sessions.map(s => s.seq);
   const sItem = scoreItem || (d.items.find(i => i.type === 'SCORE') || {}).name;
-  const has = seqs.filter(q => d.students.some(s => s.rows && s.rows[q] && Object.values(s.rows[q]).some(v => String(v || '').trim())));
+  const has = seqs.filter(q => d.students.some(s => s.rows && s.rows[q] && Object.values(s.rows[q]).some(v => String(v ?? '').trim())));
   return has.length ? has[has.length - 1] : seqs[seqs.length - 1];
 }
 

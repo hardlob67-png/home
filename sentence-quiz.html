@@ -169,11 +169,15 @@ function onePick(it){
   return {src: it.src, parts: parts, ko: it.ko};
 }
 var list = [], si = 0, bi = 0, blanks = [], wrongTotal = 0, missedTotal = 0, blankTotal = 0, missedHere = false, startIdx = 0;
+// 12-12: 저장 공간이 차거나 막힌 브라우저에서도 퀴즈는 계속 넘어가게(저장만 건너뜀)
+function lsGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
+function lsDel(k){ try { localStorage.removeItem(k); } catch (e) {} }
 function $(id){ return document.getElementById(id); }
 function show(id){ document.querySelectorAll('.screen').forEach(function(s){ s.classList.toggle('active', s.id === id); }); window.scrollTo(0, 0); }
 function shuffle(a){ a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 function key(){ return SET.ls + school + '_' + unit; }
-function saved(){ return parseInt(localStorage.getItem(key()) || '0', 10) || 0; }
+function saved(){ return parseInt(lsGet(key()) || '0', 10) || 0; }
 function units(){ return (DATA[school] && DATA[school].units) || []; }
 function curUnit(){ return units().filter(function(u){ return u.name === unit; })[0]; }
 
@@ -189,7 +193,7 @@ function renderUnits(){
   var g = $('unitGrid'); g.innerHTML = '';
   units().forEach(function(u){
     var b = document.createElement('button'); b.className = 'unit-card' + (u.name === unit ? ' selected' : '');
-    var done = parseInt(localStorage.getItem(SET.ls + school + '_' + u.name) || '0', 10) || 0;
+    var done = parseInt(lsGet(SET.ls + school + '_' + u.name) || '0', 10) || 0;
     b.innerHTML = '<span class="u-name"></span><span class="u-meta"></span>';
     b.querySelector('.u-name').textContent = u.name;
     b.querySelector('.u-meta').innerHTML = '문장 ' + u.items.length + (done > 0 && done < u.items.length ? ' · <b>' + done + '개 완료</b>' : done >= u.items.length ? ' · <b>완료</b>' : '');
@@ -210,18 +214,18 @@ document.querySelectorAll('#koSel .sel-btn').forEach(function(b){ b.onclick = fu
 // 12-12: 이어 하기 때 앞에서 푼 빈칸·오답 수도 이어서 센다(마지막 부분 점수만 남던 문제)
 var runId = 0;
 function statKey(){ return key() + ':stats'; }
-function saveStats(){ try { localStorage.setItem(statKey(), JSON.stringify({si: si, blankTotal: blankTotal, missedTotal: missedTotal, wrongTotal: wrongTotal, startIdx: startIdx})); } catch (e) {} }
+function saveStats(){ try { lsSet(statKey(), JSON.stringify({si: si, blankTotal: blankTotal, missedTotal: missedTotal, wrongTotal: wrongTotal, startIdx: startIdx})); } catch (e) {} }
 function begin(from){
   var u = curUnit(); if (!u) return;
   runId++;
   list = SET.oneBlank ? u.items.map(onePick) : u.items; startIdx = from; si = from; wrongTotal = 0; missedTotal = 0; blankTotal = 0;
   if (from > 0) {
-    try { var st = JSON.parse(localStorage.getItem(statKey()) || 'null'); if (st && st.si === from) { blankTotal = st.blankTotal | 0; missedTotal = st.missedTotal | 0; wrongTotal = st.wrongTotal | 0; startIdx = st.startIdx | 0; } } catch (e) {}
-  } else { try { localStorage.removeItem(statKey()); } catch (e) {} }
+    try { var st = JSON.parse(lsGet(statKey()) || 'null'); if (st && st.si === from) { blankTotal = st.blankTotal | 0; missedTotal = st.missedTotal | 0; wrongTotal = st.wrongTotal | 0; startIdx = st.startIdx | 0; } } catch (e) {}
+  } else { try { lsDel(statKey()); } catch (e) {} }
   show('quiz'); loadSentence();
 }
 $('startBtn').onclick = function(){ var s = saved(); begin(s > 0 && s < curUnit().items.length ? s : 0); };
-$('restartBtn').onclick = function(){ localStorage.removeItem(key()); begin(0); };
+$('restartBtn').onclick = function(){ lsDel(key()); begin(0); };
 $('backBtn').onclick = function(){ runId++; show('home'); renderUnits(); };
 $('againBtn').onclick = async function(){
   if (FROM_PLANNER) {   // 12-12: 숙제 완료 기록이 저장될 때까지 기다렸다가 플래너로
@@ -233,7 +237,7 @@ $('againBtn').onclick = async function(){
   show('home'); renderUnits();
 };
 $('nextBtn').onclick = function(){
-  si++; localStorage.setItem(key(), String(si)); saveStats();
+  si++; lsSet(key(), String(si)); saveStats();
   if (si < list.length) loadSentence(); else finish();
 };
 
@@ -299,8 +303,8 @@ function askBlank(){
   });
 }
 function finish(){
-  localStorage.setItem(key(), String(list.length));
-  try { localStorage.removeItem(statKey()); } catch (e) {}
+  lsSet(key(), String(list.length));
+  try { lsDel(statKey()); } catch (e) {}
   var ok = blankTotal - missedTotal;
   $('rScore').textContent = missedTotal === 0 ? 'PERFECT' : ok + ' / ' + blankTotal;
   $('rText').innerHTML = curUnit().name + ' · 문장 ' + (list.length - startIdx) + '개<br>빈칸 ' + blankTotal + '개 중 한 번에 맞힌 것 ' + ok + '개 · 틀린 시도 ' + wrongTotal + '번<br>노란 빈칸이 나온 문장은 다시 외워 두세요';
@@ -323,16 +327,16 @@ function sendDone(url, key, tok, row){
   return fetch(url + '/rest/v1/quiz_done', {method: 'POST', keepalive: true, headers: {'apikey': key, 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json', 'Prefer': 'return=minimal'},
     body: JSON.stringify(row)}).then(function(r){ return r.ok; }).catch(function(){ return false; });
 }
-function keepPending(row){ try { var a = JSON.parse(localStorage.getItem('quiz_done_pending') || '[]'); a.push(row); localStorage.setItem('quiz_done_pending', JSON.stringify(a.slice(-20))); } catch (e) {} }
+function keepPending(row){ try { var a = JSON.parse(lsGet('quiz_done_pending') || '[]'); a.push(row); lsSet('quiz_done_pending', JSON.stringify(a.slice(-20))); } catch (e) {} }
 (function retryPending(){   // 지난번에 못 보낸 완료 기록(내 것만) 다시 보내기
   try {
     var tok = sessionStorage.getItem('qhub_token'); if (!tok || !user || !user.id) return;
-    var a = JSON.parse(localStorage.getItem('quiz_done_pending') || '[]'); if (!a.length) return;
+    var a = JSON.parse(lsGet('quiz_done_pending') || '[]'); if (!a.length) return;
     var mine = a.filter(function(r){ return r.member_id === user.id; }), rest = a.filter(function(r){ return r.member_id !== user.id; });
     if (!mine.length) return;
     var URL0 = 'https://cheuclwcrxuofiomhtuz.supabase.co', KEY0 = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
     Promise.all(mine.map(function(r){ return sendDone(URL0, KEY0, tok, r).then(function(ok){ return ok ? null : r; }); })).then(function(left){
-      localStorage.setItem('quiz_done_pending', JSON.stringify(rest.concat(left.filter(Boolean))));
+      lsSet('quiz_done_pending', JSON.stringify(rest.concat(left.filter(Boolean))));
     });
   } catch (e) {}
 })();

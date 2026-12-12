@@ -1375,6 +1375,7 @@ function getNotesCSS(){
 function openPrintableNotes(studentNotes){
   const testTitle=currentTest.title||'시험';
   const win=window.open('','_blank');
+  if(!win){ alert('팝업이 막혀 인쇄 창을 열 수 없어요. 브라우저 설정에서 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요.'); return; }   // 12-12
   win.document.write(`<!DOCTYPE html><html><head>
     <meta charset="UTF-8">
     <title>오답노트 - ${testTitle}</title>

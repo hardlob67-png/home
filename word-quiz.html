@@ -719,7 +719,7 @@ function handleAnswer(btn,isCorrect){
 
 function showResult(){
   cancelComboTimer();hideCombo();
-  var total=quizQueue.length,pct=Math.round((score/total)*100),circ=2*Math.PI*72;
+  var total=quizQueue.length,pct=(score===total?100:Math.min(99,Math.round((score/total)*100))),circ=2*Math.PI*72;   // 12-12: 다 맞혀야 100
   totalTime=Date.now()-quizStartTime;
   var BDEFS=[
     {type:'complete',icon:'🏅',name:'완주',desc:'퀴즈 완료',cond:function(){return true}},

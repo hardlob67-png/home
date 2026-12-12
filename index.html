@@ -79,7 +79,10 @@ window.addEventListener('pageshow', e => { if(e.persisted) goIfLoggedIn(); });
 
 function showMsg(text){ const el=document.getElementById('msg'); el.textContent=text; el.className='msg error' }
 
-async function doLogin(){
+// 12-12: Enter 연타로 같은 로그인을 여러 번 보내지 않게(실패 횟수가 겹쳐 세이던 문제)
+let _loginBusy=false;
+async function doLogin(){ if(_loginBusy) return; _loginBusy=true; try{ return await _doLogin(); } finally{ _loginBusy=false; } }
+async function _doLogin(){
   const name  = document.getElementById('name').value.trim();
   const phone = document.getElementById('phone').value.trim().replace(/-/g,'');
   if(!name||!phone){ showMsg('이름과 비밀번호를 모두 입력해주세요.'); return }

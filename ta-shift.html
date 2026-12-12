@@ -58,8 +58,9 @@ const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<'
 const normName = s => String(s||'').trim().replace(/\s+/g,' ');
 
 const nm = $('nm');
-nm.value = localStorage.getItem('ta_shift_name') || '';
-nm.addEventListener('input', () => { localStorage.setItem('ta_shift_name', normName(nm.value)); render(); });
+// 12-12: 저장소를 못 쓰는 브라우저(인앱·사생활 보호)에서도 신청은 되게
+try{ nm.value = localStorage.getItem('ta_shift_name') || ''; }catch(_){}
+nm.addEventListener('input', () => { try{ localStorage.setItem('ta_shift_name', normName(nm.value)); }catch(_){} render(); });
 
 let slots = [];
 let busy = false;
@@ -82,13 +83,13 @@ function render(){
   $('slots').innerHTML = slots.map(s => {
     const names = s.names || [];
     const left = s.cap - names.length;
-    const full = left <= 0;
+    const full = left <= 0 || s.closed === true;   // 12-12: 이미 시작한 근무도 마감
     const mine = me && mineCodes.includes(s.code);
     const btn = mine ? `<button class="mine" disabled>신청됨</button>`
               : full ? `<button disabled>마감</button>`
               : `<button data-slot="${esc(s.code)}" ${busy?'disabled':''}>신청</button>`;
     return `<div class="slot${full?' full':''}">
-      <div class="row"><div class="when">${esc(s.label)}</div><div class="left">${full?'마감':`${left}자리 남음`} · 정원 ${s.cap}</div></div>
+      <div class="row"><div class="when">${esc(s.label)}</div><div class="left">${s.closed===true?'지난 근무':full?'마감':`${left}자리 남음`} · 정원 ${s.cap}</div></div>
       <div class="names">${names.length ? '신청: ' + names.map(n=>`<b>${esc(n)}</b>`).join(', ') : '아직 신청자 없음'}</div>
       ${btn}
     </div>`;
@@ -113,6 +114,7 @@ $('slots').addEventListener('click', async ev => {
     if(res === 'ok' || res === 'dup') addMine(b.dataset.slot);
     if(res === 'ok')        say(`${label} 신청 완료!`, 'ok');
     else if(res === 'full') say(`${label}은(는) 방금 마감됐어요.`, 'err');
+    else if(res === 'closed') say(`${label}은(는) 이미 시작한 근무라 신청할 수 없어요.`, 'err');
     else if(res === 'dup')  say(`이미 ${label}에 신청돼 있어요.`, 'ok');
     else if(res === 'bad_name') say('이름은 1~20자로 써 주세요.', 'err');
     else say('신청하지 못했어요. 새로고침 뒤 다시 해 주세요.', 'err');

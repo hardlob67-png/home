@@ -485,7 +485,7 @@ async function delRes(id){if(!confirm('예약을 취소할까요?'))return;const
 const SCH_LOC={1:'새움 3관 503호',2:'새움 3관 501호',3:'새움 3관 503호',4:'시대인재 7관 컴포즈 3층',5:'새움 3관 503호'};   // getDay(): 1=월 … 5=금 (목 = 12-01 추가)
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 async function loadSchedule(){
-  const now=new Date(),today=ymd(now),tom=ymd(new Date(now.getTime()+86400000)),end=ymd(new Date(now.getTime()+14*86400000));
+  const now=new Date(),today=ymd(now),tom=ymd(new Date(now.getTime()+86400000)),end=ymd(new Date(now.getTime()+13*86400000));   // 12-12: 오늘 포함 14일
   const{data,error}=await sb.from('clinics').select('*').gte('clinic_date',today).lte('clinic_date',end).order('clinic_date').order('clinic_time');
   const el=document.getElementById('schedule-list');
   if(error){el.innerHTML='<div class="empty-msg">일정을 불러오지 못했습니다</div>';return}

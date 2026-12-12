@@ -201,11 +201,14 @@ function handleFile(file){
 function parseRows(rows, fileName){
   // Skip header if detected
   const first = rows[0];
-  const hasHeader = first && (
-    String(first[0]||'').match(/이름|name|단어장/i) ||
-    String(first[1]||'').match(/강|lesson|unit/i) ||
-    String(first[2]||'').match(/단어|word|eng/i)
-  );
+  // 12-12: 칸 전체가 제목 낱말과 같을 때만, 그리고 두 칸 이상 맞을 때만 제목 줄로 본다(engine·1강이 지워지던 문제)
+  const H = s => String(s||'').trim().toLowerCase();
+  const hasHeader = first && [
+    /^(단어장 ?이름|단어장|이름|name|title)$/.test(H(first[0])),
+    /^(강|lesson|unit|단원|day)$/.test(H(first[1])),
+    /^(단어|영어|word|english|eng)$/.test(H(first[2])),
+    /^(한글 ?뜻|뜻|meaning|korean|kor)$/.test(H(first[3]))
+  ].filter(Boolean).length >= 2;
   const dataRows = hasHeader ? rows.slice(1) : rows;
 
   // Parse
@@ -249,7 +252,7 @@ function parseRows(rows, fileName){
     l.words.forEach(w => {
       idx++;
       if(idx <= 30){
-        html += `<tr><td>${idx}</td><td>${l.num}</td><td>${w.eng}</td><td style="font-size:12px;color:var(--muted)">${w.kor}</td></tr>`;
+        html += `<tr><td>${idx}</td><td>${gEsc(l.num)}</td><td>${gEsc(w.eng)}</td><td style="font-size:12px;color:var(--muted)">${gEsc(w.kor)}</td></tr>`;
       }
     });
   });
@@ -308,8 +311,8 @@ function generate(){
     const idxArr = [];
     for(let i = start; i <= end; i++) idxArr.push(i);
     groupDefsStr += '[' + idxArr.join(',') + '],';
-    groupLabelsStr += "'" + label + "',";
-    gridHTML += '<button class="lesson-card group-card" data-group="' + g + '"><span class="lesson-num">' + label + '</span><span class="lesson-range">' + startWord + '~' + endWord + '</span></button>';
+    groupLabelsStr += JSON.stringify(label).replace(/</g,'\\u003c') + ",";
+    gridHTML += '<button class="lesson-card group-card" data-group="' + g + '"><span class="lesson-num">' + gEsc(label) + '</span><span class="lesson-range">' + startWord + '~' + endWord + '</span></button>';
   }
   groupDefsStr += ']';
   groupLabelsStr += ']';
@@ -317,19 +320,21 @@ function generate(){
   lessons.forEach((l, i) => {
     const s = lessonOffsets[i] + 1;
     const e = lessonOffsets[i] + l.words.length;
-    gridHTML += '<button class="lesson-card" data-lesson="' + i + '"><span class="lesson-num">' + l.num + '강</span><span class="lesson-range">' + s + '~' + e + '</span></button>';
+    gridHTML += '<button class="lesson-card" data-lesson="' + i + '"><span class="lesson-num">' + gEsc(l.num) + '강</span><span class="lesson-range">' + s + '~' + e + '</span></button>';
   });
 
   generatedHTML = buildQuizHTML({
     name, totalWords, numLessons, quizSize, comboTime,
     allWordsStr, gridHTML, groupDefsStr, groupLabelsStr,
-    lessonSizes: JSON.stringify(lessonSizes), lessonOffsets: JSON.stringify(lessonOffsets)
+    lessonSizes: JSON.stringify(lessonSizes), lessonOffsets: JSON.stringify(lessonOffsets),
+    lessonLabels: JSON.stringify(lessons.map(l => String(l.num))).replace(/</g,'\\u003c')   // 12-12: 실제 강 번호
   });
 
   document.getElementById('result').classList.add('show');
   document.getElementById('resultSub').textContent = `${name} — ${totalWords}단어, ${numLessons}강`;
 }
 
+function gEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function downloadHTML(){
   if(!generatedHTML){ alert('먼저 퀴즈를 만들어 주세요.'); return; }
   const blob = new Blob([generatedHTML], {type:'text/html'});
@@ -385,6 +390,7 @@ function buildQuizHTML(cfg){
   h.push('];');
   h.push('var LESSON_SIZES='+cfg.lessonSizes+';');
   h.push('var LESSON_OFFSETS='+cfg.lessonOffsets+';');
+  h.push('var LESSON_LABELS='+(cfg.lessonLabels||'[]')+';');
   h.push('var NUM_LESSONS='+cfg.numLessons+';');
   h.push('var QUIZ_SIZE='+cfg.quizSize+';');
   h.push('var COMBO_TIME_LIMIT='+cfg.comboTime+';');
@@ -393,7 +399,7 @@ function buildQuizHTML(cfg){
   h.push('function selectMode(m){currentMode=m;document.querySelectorAll(".mode-btn").forEach(function(b){b.classList.toggle("selected",b.dataset.mode===m)})}');
   h.push('function shuffle(a){var r=a.slice();for(var i=r.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=r[i];r[i]=r[j];r[j]=t}return r}');
   h.push('function startGroup(gi){var groupDefs='+cfg.groupDefsStr+';var gLabels='+cfg.groupLabelsStr+';quizWords=[];groupDefs[gi].forEach(function(l){quizWords=quizWords.concat(ALL_WORDS.slice(LESSON_OFFSETS[l],LESSON_OFFSETS[l]+LESSON_SIZES[l]))});currentLessonLabel=gLabels[gi];showModeScreen()}');
-  h.push('function startQuiz(li){if(li===-1){quizWords=ALL_WORDS.slice();currentLessonLabel="전체"}else{quizWords=ALL_WORDS.slice(LESSON_OFFSETS[li],LESSON_OFFSETS[li]+LESSON_SIZES[li]);currentLessonLabel=(li+1)+"강"}showModeScreen()}');
+  h.push('function startQuiz(li){if(li===-1){quizWords=ALL_WORDS.slice();currentLessonLabel="전체"}else{quizWords=ALL_WORDS.slice(LESSON_OFFSETS[li],LESSON_OFFSETS[li]+LESSON_SIZES[li]);currentLessonLabel=(LESSON_LABELS[li]!=null?LESSON_LABELS[li]:(li+1))+"강"}showModeScreen()}');
   h.push('function beginQuiz(){quizQueue=shuffle(quizWords).slice(0,QUIZ_SIZE);currentIndex=0;score=0;combo=0;maxCombo=0;lastCorrectTime=0;wrongList=[];answerLog=[];quizStartTime=Date.now();showScreen("quizScreen");renderQuestion()}');
   h.push('var quizMode="normal",infBest=parseInt(localStorage.getItem("infBest")||"0"),ORIG_QS=QUIZ_SIZE;');
   h.push('function showModeScreen(){document.getElementById("modeTitle").textContent=currentLessonLabel;document.getElementById("modeSub").textContent=quizWords.length+"개 단어";document.getElementById("modeAllDesc").textContent="전체 "+quizWords.length+"문제";document.getElementById("modeQuickDesc").textContent=Math.min(ORIG_QS,quizWords.length)+"문제";showScreen("modeScreen")}');
