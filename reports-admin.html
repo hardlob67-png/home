@@ -174,7 +174,7 @@ function latestSeq(d, scoreItem){
 
 // ---- «전체» 탭: 모든 반 챙길 학생 ----
 async function openAll(force){
-  curClass = '__all'; sessionStorage.setItem('rep_class', '__all');
+  curClass = '__all'; sessionStorage.setItem('rep_class', '__all'); showWarn();
   document.querySelectorAll('.ctab').forEach(b => b.classList.toggle('on', b.dataset.id === '__all'));
   if (!force) {
     const rows = await readCache(null);
@@ -214,10 +214,24 @@ async function readCache(id){
     return r.ok ? await r.json() : [];
   } catch (e) { return []; }
 }
+// 12-12: 새로 불러오기에 실패하면 숨기지 않고 «저장본(언제 것)» 으로 보고 있다고 알린다
+const refreshErr = {};
+function warnBox(){ let w = document.getElementById('refreshWarn'); if (!w) { w = document.createElement('div'); w.id = 'refreshWarn'; w.style.cssText = 'margin:8px 0;padding:8px 12px;border:1px solid #B25E00;color:#8a4a00;font-size:14px;display:none'; $('wrap').insertAdjacentElement('beforebegin', w); } return w; }
+function showWarn(){
+  const ids = curClass === '__all' ? classes.map(c => c.id) : [curClass];
+  const bad = ids.filter(i => refreshErr[i]);
+  const w = warnBox();
+  if (!bad.length) { w.style.display = 'none'; return; }
+  const names = bad.map(i => { const c = classes.find(x => x.id === i); const d = cache[i]; return (c ? c.name : i) + (d && d.fetched_at ? '(' + fmtDate(d.fetched_at) + ' 저장본)' : ''); });
+  w.textContent = '오다비에서 최신 성적을 받아 오지 못했어요: ' + names.join(', ') + ' — 지금 보이는 것은 예전에 저장한 자료예요. 잠시 뒤 «새로 불러오기»를 눌러 주세요.';
+  w.style.display = '';
+}
 async function fetchFresh(id){
-  const r = await api('/functions/v1/odabi_reports', {method: 'POST', body: JSON.stringify({class_id: id})});
-  if (!r.ok) throw new Error(r.status + ' ' + await r.text());
-  const d = await r.json(); cache[id] = d; return d;
+  let r;
+  try { r = await api('/functions/v1/odabi_reports', {method: 'POST', body: JSON.stringify({class_id: id})}); }
+  catch (e) { refreshErr[id] = 'network'; showWarn(); throw e; }
+  if (!r.ok) { const t = await r.text(); refreshErr[id] = r.status; showWarn(); throw new Error(r.status + ' ' + t); }
+  const d = await r.json(); cache[id] = d; delete refreshErr[id]; showWarn(); return d;
 }
 const isStale = d => !d || (Date.now() - new Date(d.fetched_at).getTime()) > STALE_MS || !d.students.some(s => s.rids);   // 입력 화면 번호(rids) 없는 옛 저장본도 새로
 // 칸을 누르면 그 학생 분반·회차의 오다비 «성적 입력» 화면(11-30)
@@ -242,14 +256,16 @@ async function openClass(id, force){
     const rows = force ? [] : await readCache(id);
     if (rows.length) cache[id] = rows[0].data;
   }
+  if (curClass !== id) return;   // 12-12: 그사이 다른 반을 눌렀으면 그 반 화면을 덮지 않는다
+  showWarn();
   if (cache[id]) {
     data = cache[id]; initState(); render();
     if (force || isStale(cache[id])) refreshInBackground(id);
     return;
   }
   $('wrap').innerHTML = '<div class="loading">오다비에서 성적을 처음 불러오는 중… (10초 안팎, 다음부터는 바로 열려요)</div>';
-  try { data = await fetchFresh(id); if (curClass === id) { initState(); render(); } }
-  catch (e) { $('wrap').innerHTML = '<div class="loading">불러오지 못했어요: ' + esc(e.message) + '</div>'; }
+  try { const d = await fetchFresh(id); if (curClass === id) { data = d; initState(); render(); } }
+  catch (e) { if (curClass === id) $('wrap').innerHTML = '<div class="loading">불러오지 못했어요: ' + esc(e.message) + '</div>'; }
 }
 
 function scoreOf(s, seq){ const row = s.rows && s.rows[seq]; return row ? num(row[st.scoreItem]) : null; }
@@ -316,6 +332,7 @@ function render(){
 
   const notLinked = data.students.filter(s => !s.linked).map(s => s.name);
   const errs = data.students.filter(s => s.error).map(s => s.name);
+  const stales = data.students.filter(s => s.stale).map(s => s.name);   // 12-12: 이번에 못 받아 저장본을 쓴 학생
 
   $('wrap').innerHTML =
     '<div class="bar">'
@@ -337,7 +354,8 @@ function render(){
     + '<div class="panel"><h2><span>' + st.seq + '회 점수 분포</span><span class="note">' + scores.length + '명</span></h2><div class="hist">' + hist + '</div></div></div>'
     + '<div class="tablewrap"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>'
     + (notLinked.length ? '<div class="unlinked"><b>오다비와 연결 안 된 학생 ' + notLinked.length + '명</b> — ' + esc(notLinked.join(', ')) + '<br><span class="note">오다비 이름·보호자번호가 홈페이지와 다르거나 오다비에 없는 학생입니다. 말씀해 주시면 연결해 드려요.</span></div>' : '')
-    + (errs.length ? '<div class="unlinked"><b>불러오기 실패 ' + errs.length + '명</b> — ' + esc(errs.join(', ')) + '</div>' : '');
+    + (errs.length ? '<div class="unlinked"><b>불러오기 실패 ' + errs.length + '명</b> — ' + esc(errs.join(', ')) + '</div>' : '')
+    + (stales.length ? '<div class="unlinked"><b>예전 자료로 표시 ' + stales.length + '명</b>(이번에 오다비에서 못 받아 옴) — ' + esc(stales.join(', ')) + '</div>' : '');
 
   $('fSeq').onchange = e => { st.seq = +e.target.value; render(); };
   if ($('fGroup')) $('fGroup').onchange = e => { st.group = e.target.value; render(); };

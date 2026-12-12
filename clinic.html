@@ -280,6 +280,7 @@ input:focus,select:focus{border-color:var(--accent)}
 <div class="toast" id="toast"></div>
 
 <script>
+function kstYmd(d){ return new Date(Date.now() + 9*3600e3 + (d||0)*86400e3).toISOString().slice(0,10); }   // 12-12: 한국 날짜(오전 9시 전에 어제로 잡히던 문제)
 const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
 const HDR = {'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'};
@@ -298,7 +299,7 @@ let classStudents = [];
 let locations = [];
 
 // 오늘 날짜 기본값
-document.getElementById('c-date').value = new Date().toISOString().split('T')[0];
+document.getElementById('c-date').value = kstYmd(0);
 
 function setTime(btn, time){
   selectedTime = time;
@@ -337,10 +338,11 @@ async function addLocation(){
   const address = document.getElementById('loc-address').value.trim();
   const link = document.getElementById('loc-link').value.trim();
   if(!name){ showToast('장소 이름을 입력해주세요','err'); return; }
-  await fetch(`${SUPA_URL}/rest/v1/clinic_locations`,{
+  const r = await fetch(`${SUPA_URL}/rest/v1/clinic_locations`,{
     method:'POST',headers:HDR,
     body:JSON.stringify({name, address, naver_link:link})
-  });
+  }).catch(()=>null);
+  if(!r || !r.ok){ showToast('장소를 등록하지 못했어요. 다시 시도해 주세요','err'); return; }   // 12-12: 실패를 성공으로 표시하지 않음
   document.getElementById('loc-name').value='';
   document.getElementById('loc-address').value='';
   document.getElementById('loc-link').value='';
@@ -349,7 +351,8 @@ async function addLocation(){
 }
 
 async function deleteLocation(id){
-  await fetch(`${SUPA_URL}/rest/v1/clinic_locations?id=eq.${id}`,{method:'DELETE',headers:HDR});
+  const r = await fetch(`${SUPA_URL}/rest/v1/clinic_locations?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',headers:HDR}).catch(()=>null);
+  if(!r || !r.ok){ showToast('삭제하지 못했어요. 다시 시도해 주세요','err'); return; }
   showToast('삭제했어요','ok');
   loadLocations();
 }
@@ -443,13 +446,14 @@ async function addBulkClinic(){
 }
 
 async function deleteClinic(id){
-  await fetch(`${SUPA_URL}/rest/v1/clinics?id=eq.${id}`,{method:'DELETE',headers:HDR});
+  const r = await fetch(`${SUPA_URL}/rest/v1/clinics?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',headers:HDR}).catch(()=>null);
+  if(!r || !r.ok){ showToast('삭제하지 못했어요. 다시 시도해 주세요','err'); return; }
   showToast('삭제했어요','ok');
   loadClinics();
 }
 
 async function loadClinics(){
-  const res = await fetch(`${SUPA_URL}/rest/v1/clinics?select=*&order=clinic_date.asc,clinic_time.asc&clinic_date=gte.${new Date().toISOString().split('T')[0]}`,{headers:HDR});
+  const res = await fetch(`${SUPA_URL}/rest/v1/clinics?select=*&order=clinic_date.asc,clinic_time.asc&clinic_date=gte.${kstYmd(0)}`,{headers:HDR});
   const clinics = await res.json();
   const list = document.getElementById('clinic-list');
 
@@ -467,8 +471,8 @@ async function loadClinics(){
   Object.entries(grouped).forEach(([date, items])=>{
     const d = new Date(date+'T00:00:00');
     const dayName = days[d.getDay()];
-    const isToday = date === new Date().toISOString().split('T')[0];
-    const isTomorrow = date === new Date(Date.now()+86400000).toISOString().split('T')[0];
+    const isToday = date === kstYmd(0);
+    const isTomorrow = date === kstYmd(1);
     let label = `${date} (${dayName})`;
     if(isToday) label += ' <span style="color:var(--green);font-size:14px">오늘</span>';
     if(isTomorrow) label += ' <span style="color:var(--yellow);font-size:14px">내일</span>';
@@ -502,13 +506,13 @@ async function sendRemindersNow(){
   try{ await _sendRemindersNow(); } finally { _remindBusy = false; }
 }
 async function _sendRemindersNow(){
-  const tomorrow = new Date(Date.now()+86400000).toISOString().split('T')[0];
+  const tomorrow = kstYmd(1);
   const res = await fetch(`${SUPA_URL}/rest/v1/clinics?clinic_date=eq.${tomorrow}&reminder_sent=eq.false&select=*`,{headers:HDR});
   const clinics = await res.json();
 
   if(!clinics.length){ showToast('내일 일정이 없거나 이미 발송됨','err'); return; }
 
-  let sent=0;
+  let sent=0, failed=0;
   for(const c of clinics){
     if(!c.member_phone) continue;
     const msg = buildClinicSms(c);
@@ -519,17 +523,18 @@ async function _sendRemindersNow(){
         headers:{'Content-Type':'application/json','Authorization':HDR.Authorization},
         body:JSON.stringify({to:c.member_phone, text:msg})
       });
-      const data = await smsRes.json();
-      if(data.success){
+      let data={}; try{ data = await smsRes.json(); }catch(e){}
+      if(smsRes.ok && data.success){
         await fetch(`${SUPA_URL}/rest/v1/clinics?id=eq.${c.id}`,{
           method:'PATCH',headers:HDR,body:JSON.stringify({reminder_sent:true})
         });
         sent++;
-      }
-    }catch(e){}
+      } else failed++;
+    }catch(e){ failed++; }
   }
 
-  showToast(`${sent}명 리마인드 발송 완료 ✓`,'ok');
+  if(failed) showToast(`${sent}명 발송 · ${failed}명 실패 — 실패한 학생은 다시 보내 주세요`,'err');   // 12-12: 실패 수도 알림
+  else showToast(`${sent}명 리마인드 발송 완료 ✓`,'ok');
   loadClinics();
 }
 

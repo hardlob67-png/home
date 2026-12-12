@@ -222,8 +222,11 @@ async function loadCatalog(){
 }
 
 // ---- 강좌 ----
+let _courseSeq = 0;   // 12-12: 강좌를 빨리 옮길 때 늦게 온 앞 강좌 강의 목록은 버린다
 async function openCourse(id){
+  const seq = ++_courseSeq;
   if (!courses.length) await loadCatalog();
+  if (seq !== _courseSeq) return;
   course = courses.find(c => c.id === id);
   if (!course) { location.hash = ''; return; }
   $('vList').hidden = true; $('vCourse').hidden = false; $('toList').hidden = false;
@@ -243,19 +246,24 @@ function renderBuy(){
   else { $('buyNote').textContent = '신청하면 선생님이 결제 방법을 안내해 드려요. 확인되면 ' + c.days + '일 동안 볼 수 있어요. 미리보기 강의는 지금 볼 수 있어요.'; $('buyBtn').disabled = false; $('buyBtn').textContent = '수강 신청'; delete $('buyBtn').dataset.armed; }
 }
 $('buyBtn').onclick = async () => {
-  const b = $('buyBtn');
-  if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = '신청하기 (' + won(course.price) + ')'; return; }
+  const b = $('buyBtn'), c = course;   // 12-12: 누른 순간의 강좌로
+  if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = '신청하기 (' + won(c.price) + ')'; return; }
   b.disabled = true;
   try {
-    const r = await rpc('lecture_request', {p_course: course.id});
-    if (r === 'ok' || r === 'pending') { course.requested = true; toast('신청했어요. 선생님이 결제 방법을 안내해 드릴게요.'); }
-    else if (r === 'enrolled') { course.enrolled = true; toast('이미 수강 중이에요'); }
+    const r = await rpc('lecture_request', {p_course: c.id});
+    if (r === 'ok' || r === 'pending') { c.requested = true; toast('신청했어요. 선생님이 결제 방법을 안내해 드릴게요.'); }
+    else if (r === 'enrolled') { c.enrolled = true; toast('이미 수강 중이에요'); }
     else toast('지금은 신청할 수 없는 강좌예요');
   } catch (e) { toast('신청하지 못했어요. 다시 눌러 주세요'); b.disabled = false; }
-  renderBuy(); loadCatalog();
+  if (course === c) renderBuy();
+  loadCatalog();
 };
 async function loadLessons(){
-  try { lessons = await rpc('lecture_lessons_of', {p_course: course.id}); } catch (e) { lessons = []; }
+  const c = course, seq = _courseSeq;
+  let got;
+  try { got = await rpc('lecture_lessons_of', {p_course: c.id}); } catch (e) { got = []; }
+  if (course !== c || seq !== _courseSeq) return;
+  lessons = Array.isArray(got) ? got : [];
   const ul = $('lessons'); ul.innerHTML = '';
   if (!lessons.length) { ul.appendChild(el('li', 'lock', '강의가 아직 없어요')); return; }
   lessons.forEach(l => {
@@ -275,8 +283,10 @@ let yt = null, ytReady = false, pending = null, tick = null, beatT = null, kicke
 function notice(text, withBtn){ $('notice').classList.toggle('show', !!text); $('noticeText').textContent = text || ''; $('noticeBtn').hidden = !withBtn; }
 async function playLesson(id, force){
   const l = lessons.find(x => x.id === id); if (!l) return;
+  const c0 = course;
   let r = null;
   try { r = await rpc('lecture_play', {p_lesson: id, p_device: DEVICE, p_force: !!force}); } catch (e) {}
+  if (course !== c0) return;   // 12-12: 그사이 다른 강좌로 옮겼으면 무시
   $('player').classList.add('show'); $('ptitle').textContent = String(l.idx).padStart(2, '0') + '. ' + l.title;
   if (!r || r.error) {
     if (r && r.error === 'other_device') { notice('다른 기기에서 이 계정으로 보고 있어요. 한 번에 한 기기에서만 볼 수 있어요.', true); $('noticeBtn').onclick = () => playLesson(id, true); }

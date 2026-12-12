@@ -597,6 +597,7 @@
 <script>
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function ja(s){return esc(JSON.stringify(String(s==null?'':s)))}   // onclick 인자용(12-12)
+function kstYmd(d){ return new Date(Date.now() + 9*3600e3 + (d||0)*86400e3).toISOString().slice(0,10); }   // 12-12: 한국 날짜(오전 9시 전에 어제로 잡히던 문제)
 const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
 const HDR = {'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'};
@@ -931,7 +932,7 @@ async function popupClinic(){
 
   const popup = document.getElementById('clinic-popup');
   document.getElementById('clinic-popup-name').textContent = '🏥 '+popupMemberName+' 클리닉 예약';
-  document.getElementById('clinic-popup-date').value = new Date(Date.now()+86400000).toISOString().split('T')[0];
+  document.getElementById('clinic-popup-date').value = kstYmd(1);
   document.getElementById('clinic-popup-memo').value='';
   clinicSelectedTime='17:00';
   document.querySelectorAll('#clinic-popup-times .time-chip').forEach(b=>{
@@ -990,7 +991,7 @@ document.addEventListener('click', function(e){
 
 // ===== 클리닉 요약 (그리드 뷰 하단) =====
 async function loadClinicSummary(){
-  const today = new Date().toISOString().split('T')[0];
+  const today = kstYmd(0);
   const res = await fetch(`${SUPA_URL}/rest/v1/clinics?clinic_date=gte.${today}&select=*&order=clinic_date.asc,clinic_time.asc&limit=50`,{headers:HDR});
   const clinics = await res.json();
 
@@ -1022,7 +1023,7 @@ async function loadClinicSummary(){
     const d=new Date(date+'T00:00:00');
     const dayName=days[d.getDay()];
     const isToday=date===today;
-    const isTomorrow=date===new Date(Date.now()+86400000).toISOString().split('T')[0];
+    const isTomorrow=date===kstYmd(1);
     let tag='';
     if(isToday) tag='<span style="color:var(--green);font-size:13px;margin-left:6px">오늘</span>';
     if(isTomorrow) tag='<span style="color:#C29A3B;font-size:13px;margin-left:6px">내일</span>';

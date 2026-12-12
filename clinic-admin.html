@@ -226,6 +226,7 @@
 <div class="toast" id="toast"></div>
 
 <script>
+function kstYmd(d){ return new Date(Date.now() + 9*3600e3 + (d||0)*86400e3).toISOString().slice(0,10); }   // 12-12: 한국 날짜(오전 9시 전에 어제로 잡히던 문제)
 const SB_URL='https://cheuclwcrxuofiomhtuz.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
 const _token=sessionStorage.getItem('qhub_token');
@@ -276,7 +277,7 @@ async function showApp(){
   document.getElementById('login-screen').style.display='none';
   document.getElementById('app').style.display='block';
   loadTpl();await loadStudents();await loadRes();await loadSchedule();
-  document.getElementById('res-date').value=new Date().toISOString().slice(0,10);
+  document.getElementById('res-date').value=kstYmd(0);
 }
 
 /* ── Students ── */
@@ -350,9 +351,9 @@ function renderStudents(list){
         <div class="student-meta">보호자 ${mask(s.phone)}${s.student_phone?' · 학생 '+mask(s.student_phone):''}</div>
       </div>
       <div class="sms-row">
-        <button class="sms-btn arrive" id="a-${s.id}" onclick="sms('${s.id}','a')">
+        <button class="sms-btn arrive" id="a-${idOnly(s.id)}" onclick="sms('${idOnly(s.id)}','a')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12h18M12 3v18"/></svg>등원</button>
-        <button class="sms-btn depart" id="d-${s.id}" onclick="sms('${s.id}','d')">
+        <button class="sms-btn depart" id="d-${idOnly(s.id)}" onclick="sms('${idOnly(s.id)}','d')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>하원</button>
       </div>
     </div>`).join('');
@@ -377,11 +378,12 @@ async function sms(id,type,btnEl){
   const targets=[...new Set([s.phone,s.student_phone].filter(Boolean))];
 
   try{
-    await Promise.allSettled(targets.map(to=>sb.functions.invoke('send-sms',{body:{to,text:msg}})));
+    const rs=await Promise.allSettled(targets.map(to=>sb.functions.invoke('send-sms',{body:{to,text:msg}})));
+    const okN=rs.filter(x=>x.status==='fulfilled'&&!x.value.error&&!(x.value.data&&x.value.data.error)).length;   // 12-12: 실제 성공 건수
     btn.classList.remove('sending');btn.classList.add('sent');
     const label=type==='a'?'등원':'하원';
-    btn.textContent=label+' ✓';
-    toast(`${s.name} ${label} 문자 발송 (${targets.length}건)`);
+    btn.textContent=label+(okN?' ✓':' 실패');
+    toast(`${s.name} ${label} 문자 ${okN}/${targets.length}건 발송`, okN<targets.length?1:0);
     setTimeout(()=>{
       btn.classList.remove('sent');
       btn.innerHTML=type==='a'
@@ -410,9 +412,10 @@ async function createReservation(){
   await loadRes();await loadSchedule();
 }
 async function loadRes(){
-  const today=new Date().toISOString().slice(0,10);
-  const{data}=await sb.from('clinics').select('*').gte('clinic_date',today).order('clinic_date').order('clinic_time').limit(30);
+  const today=kstYmd(0);
+  const{data,error}=await sb.from('clinics').select('*').gte('clinic_date',today).order('clinic_date').order('clinic_time').order('id').limit(500);   // 12-12: 30개에서 잘리던 목록
   const el=document.getElementById('reservation-list');
+  if(error){el.innerHTML='<div class="empty-msg">예약을 불러오지 못했습니다. 새로고침해 주세요</div>';return}
   if(!data||!data.length){el.innerHTML='<div class="empty-msg">예약이 없습니다</div>';return}
   el.innerHTML=data.map((r,i)=>{
     const student=allStudents.find(s=>s.id===r.member_id)||allStudents.find(s=>s.phone===r.member_phone);
@@ -426,7 +429,7 @@ async function loadRes(){
           <strong>${name}</strong> ${badges} ${r.clinic_date} ${(r.clinic_time||'').slice(0,5)}
           <br><span>${esc(r.location||'')} ${r.memo?'· '+esc(r.memo):''}</span>
         </div>
-        <button class="del-btn" onclick="delRes('${r.id}')">취소</button>
+        <button class="del-btn" onclick="delRes('${idOnly(r.id)}')">취소</button>
       </div>
       <div class="clinic-sms" id="csms-${i}">
         <button class="sms-btn arrive" id="ca-${i}" onclick="clinicSms('${idOnly(sid)}','${idOnly(r.member_phone)}','a',${i})">
@@ -476,7 +479,7 @@ async function clinicSms(studentId,phone,type,i){
     },3000);
   }catch(e){btn.classList.remove('sending');toast('발송 실패',1)}
 }
-async function delRes(id){if(!confirm('예약을 취소할까요?'))return;await sb.from('clinics').delete().eq('id',id);toast('취소됨');await loadRes();await loadSchedule()}
+async function delRes(id){if(!confirm('예약을 취소할까요?'))return;const{error}=await sb.from('clinics').delete().eq('id',id);if(error){toast('취소하지 못했어요: '+error.message,1);return}toast('취소됨');await loadRes();await loadSchedule()}
 
 /* ── 클리닉 일정표(11-30): 오늘부터 2주, 날짜별 · 요일 장소 · 문자 상태 ── */
 const SCH_LOC={1:'새움 3관 503호',2:'새움 3관 501호',3:'새움 3관 503호',4:'시대인재 7관 컴포즈 3층',5:'새움 3관 503호'};   // getDay(): 1=월 … 5=금 (목 = 12-01 추가)
@@ -495,16 +498,18 @@ async function loadSchedule(){
   rows.forEach(r=>(by[r.clinic_date]=by[r.clinic_date]||[]).push(r));
   el.innerHTML=Object.entries(by).map(([d,list])=>{
     const dt=new Date(d+'T00:00:00'),wd=dt.getDay();
-    let rowLoc='';try{const l=JSON.parse(list[0].location||'');rowLoc=l.name||''}catch(e){rowLoc=list[0].location||''}
-    const loc=SCH_LOC[wd]||rowLoc||'장소 미정';
+    // 12-12: 예약에 적힌 장소가 있으면 그것을 따르고, 없을 때만 요일 기본 장소
+    const locOf=r=>{try{const l=JSON.parse(r.location||'');return (l&&l.name)||''}catch(e){return r.location||''}};
+    const named=[...new Set(list.map(locOf).filter(Boolean))];
+    const loc=named.length===1?named[0]:named.length>1?'장소 여러 곳':(SCH_LOC[wd]||'장소 미정');
     const tag=d===today?' · 오늘':d===tom?' · 내일':'';
     return `<div class="sch-day"><div class="sch-head${d===today?' today':''}"><span>${dt.getMonth()+1}/${dt.getDate()} (${days[wd]})${tag} · ${list.length}명</span><span class="loc">📍 ${esc(loc)}</span></div>`+
       list.map(r=>{const s=allStudents.find(x=>x.id===r.member_id);
         return `<div class="sch-row"><span class="t">${esc((r.clinic_time||'').slice(0,5))}</span><span class="n">${esc(s?s.name:(r.member_name||''))}</span>`+
-          `<span class="m">${s?esc(classLabel(s)):''}${r.memo?' · '+esc(r.memo):''}</span>`+
+          `<span class="m">${s?esc(classLabel(s)):''}${r.memo?' · '+esc(r.memo):''}${named.length>1&&locOf(r)?' · 📍'+esc(locOf(r)):''}</span>`+
           `<span class="st${r.reminder_sent?' ok':''}">${r.reminder_sent?'안내 문자 보냄':'문자 대기'}</span>`+
-          (s?`<div class="sch-btns"><button class="sms-btn arrive" onclick="sms('${s.id}','a',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12h18M12 3v18"/></svg>등원</button>`+
-             `<button class="sms-btn depart" onclick="sms('${s.id}','d',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>하원</button></div>`:'')+
+          (s?`<div class="sch-btns"><button class="sms-btn arrive" onclick="sms('${idOnly(s.id)}','a',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12h18M12 3v18"/></svg>등원</button>`+
+             `<button class="sms-btn depart" onclick="sms('${idOnly(s.id)}','d',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>하원</button></div>`:'')+
           `</div>`}).join('')+'</div>';
   }).join('');
 }
@@ -527,7 +532,7 @@ document.querySelectorAll('.tab-btn').forEach(b=>{b.addEventListener('click',()=
   b.classList.add('active');document.getElementById('tab-'+b.dataset.tab).classList.add('active');
 })});
 
-function esc(s){const d=document.createElement('div');d.textContent=s||'';return d.innerHTML}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}   // 12-12: 속성 값(따옴표)도 안전하게
 function idOnly(s){return String(s==null?'':s).replace(/[^0-9A-Za-z-]/g,'')}   // 12-12: onclick 인자(번호·id)는 숫자·영문·- 만
 function mask(p){return p&&p.length>7?p.slice(0,3)+'-****-'+p.slice(-4):(p||'')}
 function toast(m,e){const el=document.getElementById('toast');el.textContent=m;el.className='toast'+(e?' error':'');setTimeout(()=>el.classList.add('show'),10);setTimeout(()=>el.classList.remove('show'),2500)}

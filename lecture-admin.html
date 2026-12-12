@@ -133,6 +133,8 @@ if (user.role !== 'admin') { location.replace('dashboard.html'); return; }
 const HDR = {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'};
 async function api(path, opt){ const r = await fetch(SUPA_URL + path, Object.assign({headers: HDR}, opt || {})); if (r.status === 401) { sessionStorage.clear(); location.replace('index.html'); throw new Error('401'); } return r; }
 async function j(path){ const r = await api(path); if (!r.ok) throw new Error(r.status); return r.json(); }
+// 12-12: 1,000행이 넘어도 끝까지(정렬을 고정해 1,000행씩)
+async function jAll(path){ let out = []; for (;;) { const rows = await j(path + (path.includes('?') ? '&' : '?') + 'limit=1000&offset=' + out.length); out = out.concat(rows); if (rows.length < 1000) return out; } }
 async function send(path, method, body, prefer){ const r = await api(path, {method, headers: Object.assign({}, HDR, {'Prefer': prefer || 'return=minimal'}), body: body ? JSON.stringify(body) : undefined}); if (!r.ok) throw new Error((await r.text()).slice(0, 160) || r.status); return prefer === 'return=representation' ? r.json() : null; }
 async function rpc(fn, args){ const r = await api('/rest/v1/rpc/' + fn, {method: 'POST', body: JSON.stringify(args || {})}); if (!r.ok) throw new Error((await r.text()).slice(0, 160)); return r.json(); }
 const $ = id => document.getElementById(id);
@@ -148,8 +150,8 @@ let courses = [], selC = null, lessons = [], editL = null, enrolls = [];
 // ---- 강좌 ----
 async function loadCourses(){
   courses = await j('/rest/v1/lecture_courses?select=*&order=sort,id');
-  const counts = await j('/rest/v1/lecture_lessons?select=course_id');
-  enrolls = await j('/rest/v1/lecture_enrollments?select=id,member_id,course_id,starts_at,ends_at,status,members(name,phone)&order=ends_at.desc');
+  const counts = await jAll('/rest/v1/lecture_lessons?select=course_id&order=id');
+  enrolls = await jAll('/rest/v1/lecture_enrollments?select=id,member_id,course_id,starts_at,ends_at,status,members(name,phone)&order=ends_at.desc,id.desc');
   const b = $('cBody'); b.innerHTML = '';
   if (!courses.length) { const tr = el('tr'); const td = el('td', 'empty', '아직 강좌가 없어요. 아래에서 첫 강좌를 만드세요.'); td.colSpan = 6; tr.appendChild(td); b.appendChild(tr); }
   courses.forEach(c => {
@@ -221,7 +223,10 @@ $('lForm').onsubmit = async e => {
 const ST = {requested: '신청', paid: '결제됨', approved: '수강권 줌', canceled: '취소', refunded: '환불'};
 function who(m){ return m ? m.name + (m.phone ? ' ' + String(m.phone).replace(/\D/g, '').slice(-4) : '') : '—'; }
 async function loadOrders(){
-  const orders = await j('/rest/v1/lecture_orders?select=id,member_id,course_id,amount,status,created_at,members(name,phone)&order=created_at.desc&limit=200');
+  // 12-12: 처리 안 한 신청(신청·결제됨)은 오래돼도 전부 + 최근 200건
+  const sel = '/rest/v1/lecture_orders?select=id,member_id,course_id,amount,status,created_at,members(name,phone)';
+  const [open, recent] = await Promise.all([jAll(sel + '&status=in.(requested,paid)&order=created_at.desc,id.desc'), j(sel + '&order=created_at.desc,id.desc&limit=200')]);
+  const seen = new Set(), orders = open.concat(recent).filter(o => !seen.has(o.id) && seen.add(o.id)).sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : b.id - a.id));
   const b = $('oBody'); b.innerHTML = '';
   if (!orders.length) { const tr = el('tr'); const td = el('td', 'empty', '신청이 없어요'); td.colSpan = 6; tr.appendChild(td); b.appendChild(tr); }
   orders.forEach(o => {
@@ -295,7 +300,7 @@ async function loadProgress(){
   const ls = await j('/rest/v1/lecture_lessons?select=id,idx,title&course_id=eq.' + cid + '&order=idx,id');
   const es = enrolls.filter(e => e.course_id === cid);
   const ids = es.map(e => e.member_id);
-  const pr = ids.length && ls.length ? await j('/rest/v1/lecture_progress?select=member_id,lesson_id,watched_pct,updated_at&member_id=in.(' + ids.join(',') + ')&lesson_id=in.(' + ls.map(l => l.id).join(',') + ')') : [];
+  const pr = ids.length && ls.length ? await jAll('/rest/v1/lecture_progress?select=member_id,lesson_id,watched_pct,updated_at&member_id=in.(' + ids.join(',') + ')&lesson_id=in.(' + ls.map(l => l.id).join(',') + ')&order=member_id,lesson_id') : [];
   const head = el('tr'); head.appendChild(el('th', null, '학생')); ls.forEach(l => { const th = el('th', null, String(l.idx)); th.title = l.title; head.appendChild(th); }); head.appendChild(el('th', null, '마지막')); t.appendChild(head);
   if (!es.length) { const tr = el('tr'); const td = el('td', 'empty', '이 강좌 수강생이 없어요'); td.colSpan = ls.length + 2; tr.appendChild(td); t.appendChild(tr); return; }
   es.forEach(e => {

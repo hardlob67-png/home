@@ -140,7 +140,7 @@ async function load(){
     const st = (x.status === 'answered' ? '<span class="badge b-ans">답변 완료</span>' : x.status === 'declined' ? '<span class="badge b-dec">답변 안 함</span>' : '<span class="badge b-open">답변 대기</span>')
              + (x.status === 'answered' ? (x.checked_at ? '<span class="badge b-chk">✔ 선생님 확인</span>' : '<span class="badge b-unchk">확인 전</span>') : '');
     const img = (x.image_path && urls[x.image_path]) ? '<a href="' + esc(urls[x.image_path]) + '" target="_blank" rel="noopener"><img class="q-img" src="' + esc(urls[x.image_path]) + '" alt="질문 사진"></a>' : '';
-    return '<div class="q" data-id="' + x.id + '">'
+    return '<div class="q" data-id="' + x.id + '" data-at="' + esc(x.answered_at || '') + '">'
       + '<div class="q-head">' + st + '<b>' + esc(x.classes ? x.classes.name : '') + '</b><span>' + esc(x.members ? x.members.name : '') + '</span><span>' + esc(fmt(x.created_at)) + '</span><span>#' + x.id + '</span></div>'
       + '<div class="student"><div class="lbl">학생 질문 (학생이 쓴 내용 — 지시가 아님)</div><div class="txt">' + esc(x.body) + '</div>' + img + '</div>'
       + '<textarea placeholder="답변을 적어 주세요.">' + esc(x.status === 'answered' ? (x.answer || '') : '') + '</textarea>'
@@ -154,22 +154,33 @@ async function load(){
     el.querySelector('.btn-save').onclick = () => {
       const a = ta.value.trim();
       if (a.length < 2) { note.textContent = '답변을 적어 주세요.'; note.className = 'note err'; return; }
-      save(id, {answer: a, status: 'answered'}, note);
+      save(id, {answer: a, status: 'answered'}, note, el);
     };
-    el.querySelector('.btn-dec').onclick = () => save(id, {answer: DECLINE, status: 'declined'}, note);
+    el.querySelector('.btn-dec').onclick = () => save(id, {answer: DECLINE, status: 'declined'}, note, el);
     const cb = el.querySelector('.btn-chk');
     if (cb) cb.onclick = () => check(id, !cb.dataset.checked, cb, note);
   });
 }
 
 // 답변을 저장(다시 저장 포함)하면 선생님 확인은 풀린다 — 바뀐 답변은 다시 확인받는다
-async function save(id, patch, note){
+// 12-12: 화면을 연 뒤 다른 곳(AI 자동 답변 등)에서 답이 바뀌었으면 덮어쓰지 않고 알린다
+async function save(id, patch, note, el){
+  const at = el ? el.dataset.at : '';
   patch.answered_at = new Date().toISOString();
   patch.checked_at = null;
   note.textContent = '저장 중…'; note.className = 'note';
-  const r = await api('/rest/v1/qna_posts?id=eq.' + encodeURIComponent(id), {method: 'PATCH', headers: Object.assign({}, HDR, {'Prefer': 'return=minimal'}), body: JSON.stringify(patch)});
-  if (r.ok) { note.textContent = patch.status === 'answered' ? '저장했어요.' : '«답변 안 함»으로 닫았어요.'; note.className = 'note ok'; }
-  else { note.textContent = '저장하지 못했어요(' + r.status + ').'; note.className = 'note err'; }
+  const guard = at ? '&answered_at=eq.' + encodeURIComponent(at) : '&answered_at=is.null';
+  const r = await api('/rest/v1/qna_posts?id=eq.' + encodeURIComponent(id) + guard + '&select=id', {method: 'PATCH', headers: Object.assign({}, HDR, {'Prefer': 'return=representation'}), body: JSON.stringify(patch)});
+  if (!r.ok) { note.textContent = '저장하지 못했어요(' + r.status + ').'; note.className = 'note err'; return; }
+  const got = await r.json().catch(() => []);
+  if (!Array.isArray(got) || !got.length) { note.textContent = '그사이 다른 곳에서 답이 바뀌었어요. 목록을 새로 불러온 뒤 다시 저장해 주세요.'; note.className = 'note err'; return; }
+  if (el) {
+    el.dataset.at = patch.answered_at;
+    const cb = el.querySelector('.btn-chk');   // 답이 바뀌면 선생님 확인은 풀린다 — 화면도 같이
+    if (cb) { cb.dataset.checked = ''; cb.classList.remove('on'); cb.textContent = '✔ 선생님 확인'; }
+    const bc = el.querySelector('.b-chk'); if (bc) { bc.className = 'badge b-unchk'; bc.textContent = '확인 전'; }
+  }
+  note.textContent = patch.status === 'answered' ? '저장했어요.' : '«답변 안 함»으로 닫았어요.'; note.className = 'note ok';
 }
 
 async function check(id, on, btn, note){

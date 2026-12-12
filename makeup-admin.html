@@ -149,10 +149,14 @@ function render(){
 
 async function loadMembers(el, v, classId){
   const box = el.querySelector('.mlist');
+  const seq = String((+box.dataset.seq || 0) + 1); box.dataset.seq = seq; box.dataset.cls = '';   // 12-12: 반을 빨리 바꿀 때 늦게 온 앞 반 명단은 버린다
   if (!classId) { box.innerHTML = '<div class="note">반을 고르세요.</div>'; return; }
   box.innerHTML = '<div class="note">불러오는 중…</div>';
   const r = await api('/rest/v1/class_members?class_id=eq.' + encodeURIComponent(classId) + '&select=member_id,members(id,name,role)');
-  const rows = r.ok ? await r.json() : [];
+  const rows = r.ok ? await r.json() : null;
+  if (box.dataset.seq !== seq) return;
+  if (!rows) { box.innerHTML = '<div class="note">명단을 불러오지 못했어요. 반을 다시 골라 주세요.</div>'; return; }
+  box.dataset.cls = classId;
   const acc = {}; (v.makeup_video_access || []).forEach(a => acc[a.member_id] = a);
   const ms = rows.map(x => x.members).filter(m => m && (m.role || 'user') === 'user').sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   if (!ms.length) { box.innerHTML = '<div class="note">이 반에 학생이 없어요.</div>'; return; }
@@ -167,16 +171,20 @@ async function saveAccess(el, v){
   const pn = el.querySelector('.pnote');
   const boxes = [...el.querySelectorAll('.mlist input[data-mid]')];
   if (!boxes.length) { note(pn, '반을 먼저 고르세요.', 'err'); return; }
+  if (el.querySelector('.mlist').dataset.cls !== el.querySelector('.cls').value) { note(pn, '반 명단을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.', 'err'); return; }
   const had = new Set((v.makeup_video_access || []).map(a => a.member_id));
   const add = boxes.filter(b => b.checked && !had.has(b.dataset.mid)).map(b => b.dataset.mid);
   const del = boxes.filter(b => !b.checked && had.has(b.dataset.mid)).map(b => b.dataset.mid);   // 이 반 화면에 보이는 학생만 해제(다른 반 지정은 그대로)
   note(pn, '저장 중…');
+  let step = '';
   try {
     if (add.length) {
+      step = 'add';
       const r = await api('/rest/v1/makeup_video_access', {method: 'POST', headers: Object.assign({}, HDR, {'Prefer': 'resolution=ignore-duplicates,return=minimal'}), body: JSON.stringify(add.map(mid => ({video_id: v.id, member_id: mid})))});
       if (!r.ok) throw new Error('add ' + r.status);
     }
     if (del.length) {
+      step = 'del';
       const r = await api('/rest/v1/makeup_video_access?video_id=eq.' + v.id + '&member_id=in.(' + del.map(encodeURIComponent).join(',') + ')', {method: 'DELETE', headers: Object.assign({}, HDR, {'Prefer': 'return=minimal'})});
       if (!r.ok) throw new Error('del ' + r.status);
     }
@@ -186,7 +194,16 @@ async function saveAccess(el, v){
     const nel = document.querySelector('.vid[data-id="' + v.id + '"]');
     if (nel && cls) { nel.querySelector('.cls').value = cls; await loadMembers(nel, videos.find(x => x.id === v.id), cls); }
     if (nel) note(nel.querySelector('.pnote'), '저장했어요 (추가 ' + add.length + ' · 해제 ' + del.length + ')', 'ok');
-  } catch (e) { note(pn, '저장하지 못했어요. 다시 해 주세요.', 'err'); }
+  } catch (e) {
+    // 12-12: 추가는 됐는데 해제가 실패한 경우를 숨기지 않고, 실제 상태로 화면을 다시 그린다
+    const msg = step === 'del' && add.length ? '추가 ' + add.length + '명은 저장했지만 해제는 하지 못했어요. 다시 해 주세요.' : '저장하지 못했어요. 다시 해 주세요.';
+    const cls = el.querySelector('.cls').value;
+    openId = v.id;
+    try { await loadAll(); } catch (_) {}
+    const nel = document.querySelector('.vid[data-id="' + v.id + '"]');
+    if (nel && cls) { nel.querySelector('.cls').value = cls; await loadMembers(nel, videos.find(x => x.id === v.id), cls); }
+    note(nel ? nel.querySelector('.pnote') : pn, msg, 'err');
+  }
 }
 
 $('aSave').onclick = async () => {
