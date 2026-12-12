@@ -969,7 +969,7 @@ window.addEventListener('popstate', (e)=>{
   showView(v || 'landing', true);
 });
 
-function logout(){ sessionStorage.removeItem('qhub_user'); location.href='index.html' }
+function logout(){ sessionStorage.clear(); location.href='index.html' }
 
 </script>
 

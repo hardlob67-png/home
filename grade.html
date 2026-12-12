@@ -1332,7 +1332,7 @@ function showToast(msg,type='ok'){
   setTimeout(()=>t.classList.remove('show'),2500);
 }
 function toggleMore(){document.getElementById('mobile-more').classList.toggle('show');document.getElementById('mobile-overlay').classList.toggle('show')}
-function logout(){ sessionStorage.removeItem('qhub_user'); location.href='index.html' }
+function logout(){ sessionStorage.clear(); location.href='index.html' }
 
 // ===== 마킹지 입력 모달 =====
 let scoringModalTestId='', scoringModalMemberId='', scoringModalMemberName='';

@@ -200,7 +200,7 @@ const user=JSON.parse(sessionStorage.getItem('qhub_user')||'null');
 if(!user||user.role!=='admin') location.href='index.html';
 
 function toggleMore(){document.getElementById('mobile-more').classList.toggle('show');document.getElementById('mobile-overlay').classList.toggle('show')}
-function logout(){sessionStorage.removeItem('qhub_user');location.href='index.html'}
+function logout(){sessionStorage.clear();location.href='index.html'}
 
 let conversations=[];
 let currentConv=null;

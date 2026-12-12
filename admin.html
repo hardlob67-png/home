@@ -496,7 +496,7 @@ input::placeholder,textarea::placeholder{color:var(--muted)}
       </div>
       <div class="field">
         <label>새 비밀번호</label>
-        <input type="password" id="admin-new-phone" placeholder="새 비밀번호 입력">
+        <input type="password" id="admin-new-phone" placeholder="새 비밀번호 입력 (10자 이상, 하이픈 - 은 무시됨)">
       </div>
       <div class="field">
         <label>새 비밀번호 확인</label>
@@ -1249,18 +1249,18 @@ async function loadHistory(){
       const countLabel = hView==='member' ? recs.length+'회 풀이' : recs.length+'명 풀이';
       html += '<div class="quiz-item" style="flex-direction:column;align-items:flex-start;gap:10px;margin-bottom:10px">';
       html += '<div style="display:flex;justify-content:space-between;width:100%;align-items:center">';
-      html += '<div style="font-size:15px;font-weight:700">'+key+'</div>';
+      html += '<div style="font-size:15px;font-weight:700">'+esc(key)+'</div>';   // 학생이 저장하는 값 — 항상 esc(12-12)
       html += '<div style="font-size:14px;color:var(--muted)">'+countLabel+'</div></div>';
       recs.forEach(function(r){
-        const pct = Math.round(r.score/r.total*100);
+        const pct = Math.round(Number(r.score)/Number(r.total)*100) || 0;
         const color = pct>=80 ? 'var(--green)' : 'var(--accent2)';
         const wrongHtml = (r.wrong_words&&r.wrong_words.length)
-          ? '<div style="font-size:14px;color:var(--accent2);margin-top:4px">틀린 단어: '+r.wrong_words.map(function(w){return w.eng||w;}).join(', ')+'</div>'
+          ? '<div style="font-size:14px;color:var(--accent2);margin-top:4px">틀린 단어: '+r.wrong_words.map(function(w){return esc(w&&w.eng!=null?w.eng:w);}).join(', ')+'</div>'
           : '';
         html += '<div style="width:100%;background:var(--surface);border-radius:8px;padding:12px 14px">';
         html += '<div style="display:flex;justify-content:space-between;margin-bottom:4px">';
-        html += '<span style="font-size:15px;font-weight:500">'+r[labelKey]+'</span>';
-        html += '<span style="font-size:15px;font-weight:700;color:'+color+'">'+r.score+'/'+r.total+' ('+pct+'%)</span></div>';
+        html += '<span style="font-size:15px;font-weight:500">'+esc(r[labelKey])+'</span>';
+        html += '<span style="font-size:15px;font-weight:700;color:'+color+'">'+esc(r.score)+'/'+esc(r.total)+' ('+pct+'%)</span></div>';
         html += '<div style="font-size:14px;color:var(--muted)">'+new Date(r.played_at).toLocaleString('ko-KR')+'</div>';
         html += wrongHtml+'</div>';
       });
@@ -1340,22 +1340,24 @@ async function loadSmsLogs(){
   }catch(e){el.innerHTML='<div class="empty-state">불러오기 실패</div>'}
 }
 
-function logout(){ sessionStorage.removeItem('qhub_user'); location.href='index.html' }
+function logout(){ sessionStorage.clear(); location.href='index.html' }   // 토큰까지 지운다(12-12)
 
 async function changeAdminPhone(){
   const cur = document.getElementById('admin-cur-phone').value.trim();
   const nw = document.getElementById('admin-new-phone').value.trim();
   const confirm = document.getElementById('admin-confirm-phone').value.trim();
   if(!cur||!nw||!confirm){ showToast('모든 항목을 입력해주세요','err'); return }
-  if(cur!==user.phone){ showToast('현재 비밀번호가 일치하지 않아요','err'); return }
   if(nw!==confirm){ showToast('새 비밀번호가 서로 다릅니다','err'); return }
+  if(nw.replace(/-/g,'').length<10){ showToast('새 비밀번호는 10자 이상으로 해 주세요','err'); return }
   try{
-    const res = await fetch(`${SUPA_URL}/rest/v1/members?id=eq.${user.id}`,{
-      method:'PATCH', headers:HDR, body:JSON.stringify({phone:nw})
+    // 12-12: 비밀번호는 서버에서 해시(bcrypt)로만 확인·저장한다
+    const res = await fetch(`${SUPA_URL}/rest/v1/rpc/change_admin_password`,{
+      method:'POST', headers:HDR, body:JSON.stringify({p_current:cur, p_new:nw})
     });
-    if(res.ok){
-      user.phone = nw;
-      sessionStorage.setItem('qhub_user', JSON.stringify(user));
+    const r = res.ok ? await res.json() : null;
+    if(r==='bad_current'){ showToast('현재 비밀번호가 일치하지 않아요','err'); return }
+    if(r==='bad_new'){ showToast('새 비밀번호는 10자 이상(너무 긴 한글은 안 됨)으로 해 주세요','err'); return }
+    if(r==='ok'){
       document.getElementById('admin-cur-phone').value='';
       document.getElementById('admin-new-phone').value='';
       document.getElementById('admin-confirm-phone').value='';

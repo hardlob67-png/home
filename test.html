@@ -1057,7 +1057,7 @@ function showToast(msg,type='ok'){
   setTimeout(()=>t.classList.remove('show'),2500);
 }
 function toggleMore(){document.getElementById('mobile-more').classList.toggle('show');document.getElementById('mobile-overlay').classList.toggle('show')}
-function logout(){ sessionStorage.removeItem('qhub_user'); location.href='index.html' }
+function logout(){ sessionStorage.clear(); location.href='index.html' }
 
 // 채점 그리드 Enter/Tab 이동
 document.addEventListener('keydown', function(e){
