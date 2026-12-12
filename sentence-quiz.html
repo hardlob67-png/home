@@ -207,17 +207,33 @@ function updateStart(){
 document.querySelectorAll('#schoolSel .sel-btn').forEach(function(b){ b.onclick = function(){ loadSchool(b.dataset.v); }; });
 document.querySelectorAll('#koSel .sel-btn').forEach(function(b){ b.onclick = function(){ document.querySelectorAll('#koSel .sel-btn').forEach(function(x){ x.classList.remove('selected'); }); b.classList.add('selected'); showKo = b.dataset.v === '1'; }; });
 
+// 12-12: 이어 하기 때 앞에서 푼 빈칸·오답 수도 이어서 센다(마지막 부분 점수만 남던 문제)
+var runId = 0;
+function statKey(){ return key() + ':stats'; }
+function saveStats(){ try { localStorage.setItem(statKey(), JSON.stringify({si: si, blankTotal: blankTotal, missedTotal: missedTotal, wrongTotal: wrongTotal, startIdx: startIdx})); } catch (e) {} }
 function begin(from){
   var u = curUnit(); if (!u) return;
+  runId++;
   list = SET.oneBlank ? u.items.map(onePick) : u.items; startIdx = from; si = from; wrongTotal = 0; missedTotal = 0; blankTotal = 0;
+  if (from > 0) {
+    try { var st = JSON.parse(localStorage.getItem(statKey()) || 'null'); if (st && st.si === from) { blankTotal = st.blankTotal | 0; missedTotal = st.missedTotal | 0; wrongTotal = st.wrongTotal | 0; startIdx = st.startIdx | 0; } } catch (e) {}
+  } else { try { localStorage.removeItem(statKey()); } catch (e) {} }
   show('quiz'); loadSentence();
 }
 $('startBtn').onclick = function(){ var s = saved(); begin(s > 0 && s < curUnit().items.length ? s : 0); };
 $('restartBtn').onclick = function(){ localStorage.removeItem(key()); begin(0); };
-$('backBtn').onclick = function(){ show('home'); renderUnits(); };
-$('againBtn').onclick = function(){ if (FROM_PLANNER) { location.href = 'planner.html'; return; } show('home'); renderUnits(); };
+$('backBtn').onclick = function(){ runId++; show('home'); renderUnits(); };
+$('againBtn').onclick = async function(){
+  if (FROM_PLANNER) {   // 12-12: 숙제 완료 기록이 저장될 때까지 기다렸다가 플래너로
+    var b = $('againBtn'); b.disabled = true; b.textContent = '기록 저장 중…';
+    var ok = await (window._doneSave || Promise.resolve(true));
+    if (!ok && !confirm('숙제 완료 기록을 저장하지 못했어요. 다음에 이 화면을 열면 다시 저장을 시도해요.\n그래도 플래너로 갈까요?')) { b.disabled = false; b.textContent = '플래너로 돌아가기'; return; }
+    location.href = 'planner.html'; return;
+  }
+  show('home'); renderUnits();
+};
 $('nextBtn').onclick = function(){
-  si++; localStorage.setItem(key(), String(si));
+  si++; localStorage.setItem(key(), String(si)); saveStats();
   if (si < list.length) loadSentence(); else finish();
 };
 
@@ -272,7 +288,8 @@ function askBlank(){
         $('hint').textContent = '정답!';
         var el = $('b' + bi); el.textContent = b.a; el.classList.add('done'); blankTotal++;
         if (missedHere) { el.classList.add('missed'); missedTotal++; }
-        setTimeout(function(){ bi++; askBlank(); }, 1200);   // 정답 뜻 읽을 틈 — 0.45초(처음) → 1.7 → 1.9초 → 11-26 사용자 「좀 더 빨리」: 1.2초(접힘 0.4 + 약 0.8초)
+        var r0 = runId, s0 = si, b0 = bi;   // 12-12: 그사이 나가거나 새로 시작했으면 무시(빈칸을 건너뛰던 문제)
+        setTimeout(function(){ if (r0 !== runId || s0 !== si || b0 !== bi) return; bi++; askBlank(); }, 1200);   // 정답 뜻 읽을 틈 — 0.45초(처음) → 1.7 → 1.9초 → 11-26 사용자 「좀 더 빨리」: 1.2초(접힘 0.4 + 약 0.8초)
       } else {
         btn.disabled = true; reveal('wrong'); missedHere = true; wrongTotal++;
         $('hint').textContent = '다시 골라 보세요';
@@ -283,6 +300,7 @@ function askBlank(){
 }
 function finish(){
   localStorage.setItem(key(), String(list.length));
+  try { localStorage.removeItem(statKey()); } catch (e) {}
   var ok = blankTotal - missedTotal;
   $('rScore').textContent = missedTotal === 0 ? 'PERFECT' : ok + ' / ' + blankTotal;
   $('rText').innerHTML = curUnit().name + ' · 문장 ' + (list.length - startIdx) + '개<br>빈칸 ' + blankTotal + '개 중 한 번에 맞힌 것 ' + ok + '개 · 틀린 시도 ' + wrongTotal + '번<br>노란 빈칸이 나온 문장은 다시 외워 두세요';
@@ -296,10 +314,28 @@ function logDone(score, total){
     var tok = sessionStorage.getItem('qhub_token'); if (!tok || !user || !user.id) return;
     var SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
     var SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
-    fetch(SUPA_URL + '/rest/v1/quiz_done', {method: 'POST', headers: {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json', 'Prefer': 'return=minimal'},
-      body: JSON.stringify({member_id: user.id, quiz: (SET_KEY + ':' + school + ':' + unit).slice(0, 200), score: score, total: total})}).catch(function(){});
+    // 12-12: 저장 결과를 확인하고, 실패하면 이 기기에 남겨 두었다가 다음에 다시 보낸다
+    var row = {member_id: user.id, quiz: (SET_KEY + ':' + school + ':' + unit).slice(0, 200), score: score, total: total};
+    window._doneSave = sendDone(SUPA_URL, SUPA_KEY, tok, row).then(function(ok){ if (!ok) keepPending(row); return ok; });
   } catch (e) {}
 }
+function sendDone(url, key, tok, row){
+  return fetch(url + '/rest/v1/quiz_done', {method: 'POST', keepalive: true, headers: {'apikey': key, 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json', 'Prefer': 'return=minimal'},
+    body: JSON.stringify(row)}).then(function(r){ return r.ok; }).catch(function(){ return false; });
+}
+function keepPending(row){ try { var a = JSON.parse(localStorage.getItem('quiz_done_pending') || '[]'); a.push(row); localStorage.setItem('quiz_done_pending', JSON.stringify(a.slice(-20))); } catch (e) {} }
+(function retryPending(){   // 지난번에 못 보낸 완료 기록(내 것만) 다시 보내기
+  try {
+    var tok = sessionStorage.getItem('qhub_token'); if (!tok || !user || !user.id) return;
+    var a = JSON.parse(localStorage.getItem('quiz_done_pending') || '[]'); if (!a.length) return;
+    var mine = a.filter(function(r){ return r.member_id === user.id; }), rest = a.filter(function(r){ return r.member_id !== user.id; });
+    if (!mine.length) return;
+    var URL0 = 'https://cheuclwcrxuofiomhtuz.supabase.co', KEY0 = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
+    Promise.all(mine.map(function(r){ return sendDone(URL0, KEY0, tok, r).then(function(ok){ return ok ? null : r; }); })).then(function(left){
+      localStorage.setItem('quiz_done_pending', JSON.stringify(rest.concat(left.filter(Boolean))));
+    });
+  } catch (e) {}
+})();
 
 // 반 미리 고르기: ?school=d1 (대시보드가 학생 반으로 넘김), 없으면 단대1
 var qs = QS.get('school');

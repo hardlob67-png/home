@@ -117,6 +117,7 @@ var user=null; try{ user=JSON.parse(sessionStorage.getItem('qhub_user')||'null')
 if(!user){ location.href='index.html'; }
 
 var ROUNDS=[], ROUND=null, ITEMS=[], cur=-1, blanks=[], checked=false, AUDIO_VER='1';
+var _roundSeq=0, revealed=false, recorded=false;   // 12-12: 회차 요청 순번 · 정답 공개 여부 · 이 빈칸 세트 기록 여부
 var params=new URLSearchParams(location.search);
 var STOP=new Set(['the','a','an','and','or','but','so','to','of','in','on','at','for','with','by','as','is','are','was','were','be','been','am','do','does','did','it','its','this','that','these','those','i','you','he','she','we','they','me','him','her','us','them','my','your','his','our','their','not','no','yes','if','then','than','from','into','up','out','about','just','very','can','will','would','could','should','may','might','have','has','had','what','which','who','how','when','where','why','there','here','all','any','some','one','two','three','ok','okay','oh','hi','hey','mr','mrs','ms']);
 
@@ -135,10 +136,25 @@ async function init(){
   var want=params.get('round')||(ROUNDS[0]&&ROUNDS[0].id);
   if(want){ sel.value=want; loadRound(want); }
 }
+// 12-12: 늦게 온 옛 회차 응답은 버리고, 받는 동안·실패하면 문항을 못 고르게 — 회차·문항·음성 버전을 한 번에 바꾼다
 async function loadRound(id){
-  ROUND=ROUNDS.find(function(x){return x.id===id})||ROUNDS[0];
-  var r=await fetch('listening/'+ROUND.file+'?v='+Date.now()); var data=await r.json();
-  ITEMS=data.items; AUDIO_VER=String(data.audio_ver||'1'); document.getElementById('subtitle').textContent=data.title||ROUND.title;
+  var seq=++_roundSeq, rd=ROUNDS.find(function(x){return x.id===id})||ROUNDS[0];
+  if(!rd) return;
+  if(cur>=0) showList();
+  ROUND=null; ITEMS=[];
+  document.getElementById('itemGrid').innerHTML='<div class="hint">불러오는 중…</div>';
+  var data=null;
+  try{
+    var r=await fetch('listening/'+rd.file+'?v='+Date.now());
+    if(r.ok){ data=await r.json(); }
+  }catch(e){ data=null; }
+  if(seq!==_roundSeq) return;
+  if(!data||!Array.isArray(data.items)){
+    document.getElementById('itemGrid').innerHTML='<div class="hint">이 회차를 불러오지 못했습니다. 잠시 뒤 다시 골라 주세요.</div>';
+    document.getElementById('subtitle').textContent=rd.title||'';
+    return;
+  }
+  ROUND=rd; ITEMS=data.items; AUDIO_VER=String(data.audio_ver||'1'); document.getElementById('subtitle').textContent=data.title||rd.title;
   renderGrid(); showList();
 }
 function kindOf(it){ return it.lines.length>1 ? '대화' : '담화'; }
@@ -181,7 +197,7 @@ function core(tok){ return tok.replace(/^[^A-Za-z0-9’']+|[^A-Za-z0-9’']+$/g,
 
 // 빈칸 후보: 알파벳 3자 이상, 불용어 제외, 숫자·고유명사(문두 아닌 대문자) 제외
 function reshuffle(){
-  var it=ITEMS[cur]; checked=false; blanks=[];
+  var it=ITEMS[cur]; checked=false; blanks=[]; revealed=false; recorded=false;
   var ratio=parseFloat(document.getElementById('ratioSel').value)||0.2;
   var tokens=[]; // {line, idx, tok, cand}
   it.lines.forEach(function(l,li){
@@ -234,9 +250,12 @@ function check(){
   checked=true;
   var pct=inputs.length?Math.round(ok/inputs.length*100):0;
   var sc=document.getElementById('score'); sc.textContent=ok+' / '+inputs.length+' ('+pct+'%)'; sc.className='score '+(pct>=80?'good':'bad');
-  try{ var k=bestKey(ITEMS[cur].no); var b=parseInt(localStorage.getItem(k)||'0'); if(pct>b) localStorage.setItem(k,String(pct)); }catch(e){}
+  // 12-12: 빈칸 세트마다 첫 채점만 최고 기록에 — 정답을 본 뒤의 채점은 넣지 않는다
+  if(!revealed && !recorded && ROUND){ recorded=true; try{ var k=bestKey(ITEMS[cur].no); var b=parseInt(localStorage.getItem(k)||'0'); if(pct>b) localStorage.setItem(k,String(pct)); }catch(e){} }
+  else if(revealed){ sc.textContent+=' · 정답을 본 뒤라 기록하지 않아요'; }
 }
 function revealAll(){
+  revealed=true;
   document.querySelectorAll('.blank').forEach(function(inp){ var i=parseInt(inp.dataset.i); inp.value=blanks[i].answer; inp.classList.remove('ng'); inp.classList.add('ok'); document.getElementById('ans'+i).textContent=''; });
   document.getElementById('score').textContent='정답 공개'; document.getElementById('score').className='score';
 }

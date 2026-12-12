@@ -384,8 +384,15 @@ async function init(){
       }
     }catch(e){}
 
-    var sRes=await fetch(SUPA_URL+'/rest/v1/words?wordlist_id=eq.'+wordlistId+'&select=id,unit,en,ko,idx&order=unit.asc,idx.asc',{headers:HDR});
-    var rows=await sRes.json();
+    // 12-12: 1,000단어가 넘어도 끝까지(정렬 고정 + 1,000개씩)
+    var rows=[];
+    for(;;){
+      var sRes=await fetch(SUPA_URL+'/rest/v1/words?wordlist_id=eq.'+encodeURIComponent(wordlistId)+'&select=id,unit,en,ko,idx&order=unit.asc,idx.asc,id.asc&limit=1000&offset='+rows.length,{headers:HDR});
+      if(!sRes.ok){ rows=null; break; }
+      var part=await sRes.json(); rows=rows.concat(part);
+      if(part.length<1000) break;
+    }
+    if(rows===null){ showError('단어를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'); return }
     if(!Array.isArray(rows)||!rows.length){ showError('이 단어장에는 등록된 단어가 없어요.'); return }
 
     // 단원별 그룹
@@ -538,6 +545,7 @@ function setQuizMode(m){
   if(m==='inf'){
     quizMode='infinite';
     quizQueue=shuffle(quizWords.slice()); clearWrong(quizQueue);
+    _runId++;   // 12-12: 앞 시험의 늦은 타이머는 무시
     currentIndex=0;score=0;combo=0;maxCombo=0;lastCorrectTime=0;wrongList=[];answerLog=[];infMiss=null;
     quizStartTime=Date.now();
     showScreen('quizScreen');
@@ -547,7 +555,9 @@ function setQuizMode(m){
   if(m==='all'){quizMode='normal';QUIZ_SIZE=quizWords.length;beginQuiz();return}
 }
 
+var _runId=0, _qLocked=false;   // 12-12: 시험 회차 번호 · 이 문제를 이미 맞혔는지
 function beginQuiz(){
+  _runId++;
   quizQueue=shuffle(quizWords).slice(0,QUIZ_SIZE); clearWrong(quizQueue);
   currentIndex=0;score=0;combo=0;maxCombo=0;lastCorrectTime=0;wrongList=[];answerLog=[];infMiss=null;
   quizStartTime=Date.now();
@@ -555,7 +565,7 @@ function beginQuiz(){
   renderQuestion();
 }
 
-function goHome(){cancelComboTimer();hideCombo();showScreen('homeScreen')}
+function goHome(){_runId++;cancelComboTimer();hideCombo();showScreen('homeScreen')}
 
 function startComboTimer(){
   var bar=document.getElementById('comboTimerBar');
@@ -577,7 +587,7 @@ function startComboTimer(){
       combo=0;hideCombo();updateStreakUI();
       markCorrectChoice();
       infMiss={word:quizQueue[currentIndex],picked:null,timeout:true};
-      setTimeout(function(){showInfiniteResult()},1300);
+      var rid0=_runId; setTimeout(function(){ if(rid0===_runId) showInfiniteResult(); },1300);
     }else{
       combo=0;hideCombo();updateStreakUI();
     }
@@ -613,12 +623,11 @@ function renderQuestion(){
   document.getElementById('quizTitle').textContent=currentLessonLabel;
   document.getElementById('progressFill').style.width=((currentIndex/total)*100)+'%';
   // distractors
-  var pool=quizWords.filter(function(w){return w[0]!==num});
-  // 더 큰 풀: 단원 외 전체 풀에서도 보충
-  if(pool.length<3){
-    pool=ALL_WORDS.filter(function(w){return w[0]!==num});
-  }
-  var distractors=shuffle(pool).slice(0,3);
+  // 12-12: 정답과 같은 글자의 보기·서로 같은 보기는 빼고 고른다(같은 «시작하다»가 둘 나오던 문제)
+  var col=currentMode==='kor2eng'?1:2, seen={}; seen[String(cur[col]).trim()]=1;
+  function pick(src){ var out=[]; shuffle(src.filter(function(w){return w[0]!==num})).forEach(function(w){ var k=String(w[col]).trim(); if(out.length<3 && !seen[k]){ seen[k]=1; out.push(w); } }); return out; }
+  var distractors=pick(quizWords);
+  if(distractors.length<3) distractors=distractors.concat(pick(ALL_WORDS)).slice(0,3);
   var options;
   var ql=document.getElementById('questionLabel'),qt=document.getElementById('questionText');
   if(currentMode==='kor2eng'){
@@ -644,17 +653,20 @@ function renderQuestion(){
     ch.appendChild(b);
   });
   questionStartTime=Date.now();
+  _qLocked=false;
   if(combo>=1) startComboTimer();
   else{var tb=document.getElementById('comboTimerBar');tb.style.transform='scaleX(0)';tb.classList.remove('fever','hyper');tb.parentNode.classList.remove('fever')}
   updateStreakUI();
 }
 
 function handleAnswer(btn,isCorrect){
+  if(_qLocked||btn.disabled) return;   // 12-12: 키보드 Enter 연타로 같은 문제를 두 번 채점하지 않게
   var now=Date.now(),answerTime=now-questionStartTime;
   cancelComboTimer();
   if(isCorrect){
+    _qLocked=true;
     var bs=document.querySelectorAll('.choice-btn');
-    for(var i=0;i<bs.length;i++) bs[i].classList.add('disabled');
+    for(var i=0;i<bs.length;i++){ bs[i].classList.add('disabled'); bs[i].disabled=true; }
     btn.classList.add('correct');
     // 막대와 같은 기준: 이 문제가 뜬 뒤 걸린 시간 ≤ 이 콤보의 제한 시간
     if(combo===0||answerTime<=comboLimit(combo)) combo++;
@@ -665,8 +677,13 @@ function handleAnswer(btn,isCorrect){
     if(FEVER_STEPS[combo]) showFever(FEVER_STEPS[combo]);
     updateStreakUI();
     if(!quizQueue[currentIndex]._wrong) score++;
-    answerLog.push({word:quizQueue[currentIndex],correct:true,combo:combo,time:answerTime});
+    // 12-12: 문제마다 기록 한 줄 — 틀렸다가 맞히면 그 줄에 마지막 시간만 더한다(첫 시도 오답은 그대로)
+    var prev=answerLog.length&&answerLog[answerLog.length-1]._i===currentIndex?answerLog[answerLog.length-1]:null;
+    if(prev){ prev.time=answerTime; prev.combo=combo; }
+    else answerLog.push({word:quizQueue[currentIndex],correct:true,combo:combo,time:answerTime,_i:currentIndex});
+    var rid=_runId;
     setTimeout(function(){
+      if(rid!==_runId) return;
       currentIndex++;
       if(currentIndex<quizQueue.length){
         renderQuestion();
@@ -678,7 +695,7 @@ function handleAnswer(btn,isCorrect){
       }
     },combo>=2?200:300);
   }else{
-    btn.classList.add('wrong');btn.classList.add('disabled');btn.style.pointerEvents='none';
+    btn.classList.add('wrong');btn.classList.add('disabled');btn.style.pointerEvents='none';btn.disabled=true;
     document.querySelector('.quiz-body').classList.add('shake');
     setTimeout(function(){document.querySelector('.quiz-body').classList.remove('shake')},300);
     combo=0;lastCorrectTime=0;hideCombo();updateStreakUI();
@@ -687,14 +704,15 @@ function handleAnswer(btn,isCorrect){
       var bs2=document.querySelectorAll('.choice-btn');
       for(var i=0;i<bs2.length;i++) bs2[i].classList.add('disabled');
       markCorrectChoice();
+      _qLocked=true;
       infMiss={word:quizQueue[currentIndex],picked:btn._opt?btn._opt.w:null,timeout:false};
-      setTimeout(function(){showInfiniteResult()},1300);
+      var rid2=_runId; setTimeout(function(){ if(rid2===_runId) showInfiniteResult(); },1300);
       return;
     }
     if(!quizQueue[currentIndex]._wrong){
       quizQueue[currentIndex]._wrong=true;
       wrongList.push(quizQueue[currentIndex]);
-      answerLog.push({word:quizQueue[currentIndex],correct:false,combo:0,time:answerTime});
+      answerLog.push({word:quizQueue[currentIndex],correct:false,combo:0,time:answerTime,_i:currentIndex});
     }
   }
 }
@@ -784,6 +802,7 @@ function showResult(){
 }
 
 function retryWrong(){
+  _runId++;
   quizQueue=shuffle(wrongList.slice()); clearWrong(quizQueue);
   currentIndex=0;score=0;combo=0;maxCombo=0;lastCorrectTime=0;wrongList=[];answerLog=[];infMiss=null;
   quizStartTime=Date.now();
