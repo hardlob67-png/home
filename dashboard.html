@@ -426,6 +426,9 @@ window.fetch = function(...args){return _origFetch.apply(this,args).then(r=>{if(
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 
 const user = JSON.parse(sessionStorage.getItem('qhub_user')||'null');
+// 12-12: 비밀번호가 바뀌었거나(다른 기기) 계정이 지워진 옛 토큰이면 다시 로그인
+if(_token) fetch(SUPA_URL + '/rest/v1/rpc/user_id', {method:'POST', headers:HDR, body:'{}'})
+  .then(r=>r.ok?r.json():undefined).then(id=>{ if(id===null){ sessionStorage.clear(); location.replace('index.html'); } }).catch(()=>{});
 if(!user) location.href='index.html';
 if(user && user.role==='clinic_admin'){ location.href='clinic-admin.html'; }
 if(user && user.role==='learner'){ location.replace('lecture.html'); }   // 외부 수강생은 인강만(11-30)
@@ -512,7 +515,19 @@ async function savePw(e){
     const r = await fetch(SUPA_URL + '/rest/v1/rpc/change_my_password', {method:'POST', headers:HDR, body:JSON.stringify({p_current:cur, p_new:nw})});
     const res = r.ok ? await r.json() : 'error';
     const why = {bad_current:'현재 비밀번호가 맞지 않아요.', bad_new:'새 비밀번호는 6~64자로 해 주세요.', not_student:'학생 계정만 바꿀 수 있어요.'};
-    if(res === 'ok'){ msg.style.color = '#22A06B'; msg.textContent = '바꿨어요. 다음부터 새 비밀번호로 로그인하세요.'; setTimeout(closePw, 1600); }
+    if(res === 'ok'){
+      // 12-12: 바꾸기 전 토큰은 서버에서 무효 → 새 비밀번호로 새 토큰을 받는다
+      let relog = false;
+      try{
+        const lr = await fetch(SUPA_URL + '/functions/v1/auth_login', {method:'POST',
+          headers:{'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'},
+          body: JSON.stringify({name: user.name, phone: nw})});
+        if(lr.ok){ const d = await lr.json(); sessionStorage.setItem('qhub_token', d.token); HDR.Authorization = 'Bearer ' + d.token; relog = true; }
+      }catch(_){}
+      msg.style.color = '#22A06B'; msg.textContent = '바꿨어요. 다음부터 새 비밀번호로 로그인하세요.';
+      if(relog) setTimeout(closePw, 1600);
+      else setTimeout(()=>{ sessionStorage.clear(); location.replace('index.html'); }, 1600);
+    }
     else msg.textContent = why[res] || '바꾸지 못했어요. 잠시 뒤 다시 해 주세요.';
   }catch(err){ msg.textContent = '바꾸지 못했어요. 잠시 뒤 다시 해 주세요.'; }
   btn.disabled = false;
