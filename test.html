@@ -964,8 +964,8 @@ function recalcStudent(memberId){
     } else {
       // 주관식: 응답에 숫자가 입력되면 그것을 점수로 사용
       const pts = Number(resp);
-      if(!isNaN(pts) && resp!==''){
-        scores[qnum] = Math.min(pts, q.points);
+      if(Number.isFinite(pts) && resp!==''){
+        scores[qnum] = Math.max(0, Math.min(pts, q.points));   // 12-12: 음수·배점 초과 막기
         total += scores[qnum];
       }
     }

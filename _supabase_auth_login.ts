@@ -52,6 +52,10 @@ Deno.serve(async (req) => {
 
     if (!user) return json({ error: "invalid_credentials" }, 401);
 
+    // 세션 번호(12-12): 비밀번호를 바꾸면 DB 의 token_ver 가 올라가 그 전 토큰의 관리자 권한이 바로 무효
+    const { data: tvRow } = await sb.from("members").select("token_ver").eq("id", user.id).maybeSingle();
+    const tv = Number(tvRow?.token_ver ?? 0) || 0;
+
     // Supabase JWT secret으로 sign — auth.jwt()가 자동으로 인식
     const key = await crypto.subtle.importKey(
       "raw", new TextEncoder().encode(JWT_SECRET),
@@ -68,6 +72,7 @@ Deno.serve(async (req) => {
         sub: user.id,
         role: "authenticated",                    // Supabase 표준 role
         app_role: user.role || "user",            // 'admin', 'user', 'clinic_admin'
+        tv,                                       // 세션 번호(is_admin·app_role 가 회원 표와 대조)
         name: user.name,
         email: `${user.id}@meta-english.local`,   // Supabase가 종종 요구
         iat: now,

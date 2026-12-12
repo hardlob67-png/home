@@ -230,7 +230,7 @@ const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZ
 const _token=sessionStorage.getItem('qhub_token');
 const sb=supabase.createClient(SB_URL,SB_KEY,_token?{global:{headers:{Authorization:'Bearer '+_token}}}:undefined);
 const _origFetch=window.fetch;
-window.fetch=function(...args){return _origFetch.apply(this,args).then(r=>{if(r.status===401){sessionStorage.clear();localStorage.removeItem('ca');location.href='index.html';}return r;});};
+window.fetch=function(...args){return _origFetch.apply(this,args).then(r=>{if(r.status===401&&!String(args[0]).includes('/functions/v1/auth_login')){/* 로그인 실패 401 은 화면에서 안내(12-12) */sessionStorage.clear();localStorage.removeItem('ca');location.href='index.html';}return r;});};
 
 let allStudents=[], currentAdmin=null;
 const TPL_A='안녕하세요, META ENGLISH입니다.\n{이름} 학생이 {시간}에 등원했습니다.';

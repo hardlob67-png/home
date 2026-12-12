@@ -1393,8 +1393,8 @@ function renderScoringModal(){
     const resp = scoringModalResp.responses[qnum]||'';
     const sc = scoringModalResp.scores[qnum];
     let status = '';
-    if(q.type==='mc' && resp){
-      status = String(resp).trim()===String(q.answer).trim()
+    if(q.type==='mc' && String(resp).trim()){
+      status = (String(q.answer==null?'':q.answer).trim()!=='' && String(resp).trim()===String(q.answer).trim())
         ? '<span style="color:var(--green);font-weight:700">O</span>'
         : '<span style="color:var(--red);font-weight:700">X</span>';
     }
@@ -1426,10 +1426,12 @@ function onScoringModalInput(idx, value){
 
   const q = questions[idx];
   if(q.type==='mc'){
-    scoringModalResp.scores[qnum] = String(value).trim()===String(q.answer).trim() ? q.points : 0;
+    const v = String(value).trim(), key = String(q.answer==null?'':q.answer).trim();
+    scoringModalResp.scores[qnum] = (v!=='' && key!=='' && v===key) ? q.points : 0;   // 12-12: 빈 답·빈 정답은 0점
   } else {
     const pts = Number(value);
-    if(!isNaN(pts)) scoringModalResp.scores[qnum] = Math.min(pts, q.points);
+    if(String(value).trim()==='' ) delete scoringModalResp.scores[qnum];
+    else if(Number.isFinite(pts)) scoringModalResp.scores[qnum] = Math.max(0, Math.min(pts, q.points));
   }
 
   recalcScoringModal();
@@ -1483,15 +1485,19 @@ async function saveScoringModal(){
   if(res.ok){
     // 성적표에도 반영
     const testRes = await fetch(`${SUPA_URL}/rest/v1/test_sets?id=eq.${scoringModalTestId}&select=grade_session_id,grade_column`,{headers:HDR});
-    const testData = await testRes.json();
+    const testData = testRes.ok ? await testRes.json().catch(()=>null) : null;
+    if(!Array.isArray(testData)){ showToast('채점은 저장했지만 성적표 반영 실패 — 다시 저장해 주세요','err'); return }
     if(testData.length && testData[0].grade_session_id && testData[0].grade_column){
       const ts = testData[0];
+      // 12-12: 기존 성적을 못 읽으면 쓰지 않는다(다른 칸이 지워지는 사고 방지)
       const gRes = await fetch(`${SUPA_URL}/rest/v1/grades?session_id=eq.${ts.grade_session_id}&member_id=eq.${scoringModalMemberId}&select=scores`,{headers:HDR});
-      const gData = await gRes.json();
+      const gData = gRes.ok ? await gRes.json().catch(()=>null) : null;
+      if(!Array.isArray(gData)){ showToast('채점은 저장했지만 성적표 반영 실패 — 다시 저장해 주세요','err'); return }
       let scores = {};
-      if(gData.length) scores = typeof gData[0].scores==='string'?JSON.parse(gData[0].scores):gData[0].scores;
+      try{ if(gData.length && gData[0].scores) scores = typeof gData[0].scores==='string'?JSON.parse(gData[0].scores):gData[0].scores; }
+      catch(_){ showToast('성적표 기존 값을 읽지 못해 반영하지 않았어요','err'); return }
       scores[ts.grade_column] = `${total}/${max}`;
-      await fetch(`${SUPA_URL}/rest/v1/grades?on_conflict=session_id,member_id`,{
+      const pRes = await fetch(`${SUPA_URL}/rest/v1/grades?on_conflict=session_id,member_id`,{
         method:'POST',
         headers:{...HDR,'Prefer':'resolution=merge-duplicates, return=minimal'},
         body:JSON.stringify({
@@ -1500,6 +1506,7 @@ async function saveScoringModal(){
           updated_at:new Date().toISOString(), updated_by:user.name||''
         })
       });
+      if(!pRes.ok){ showToast('채점은 저장했지만 성적표 반영 실패 — 다시 저장해 주세요','err'); return }
     }
     showToast(`${scoringModalMemberName} 채점 저장 완료 ✓`,'ok');
     closeScoringModal();
