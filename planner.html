@@ -244,6 +244,9 @@ nav .in{width:100%;max-width:460px;display:grid;grid-template-columns:repeat(3,1
 </div>
 
 <script>
+// 12-13: 한 탭에서 로그아웃하면 같은 브라우저의 다른 탭도 함께 로그아웃(공용 PC에 관리자·학생 화면이 남지 않게)
+window.addEventListener('storage',function(e){if(e.key==='qhub_logout'&&e.newValue){try{sessionStorage.clear();}catch(_){}location.replace('index.html');}});
+function qhubLogoutAll(){try{localStorage.setItem('qhub_logout',String(Date.now()));}catch(_){}}
 (function(){
 var SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
 var SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
@@ -301,6 +304,11 @@ var saveT = null, dirty = false, ready = false, loadSeq = 0, pend = {}, pumping 
 // 12-13: 날짜별 «읽은 판»(서버의 updated_at). 저장은 그 판이 그대로일 때만 된다 — 다른 기기·AI 앱이 그사이 고쳤으면
 //        덮어쓰지 않고 새로 불러온다(다른 곳에서 넣은 할 일이 사라지지 않게). null = 아직 그 날 줄이 없음
 var ver = {};
+// 12-13: 저장 줄의 한 장마다 «쓸 때의 기준 판(base)»을 함께 둔다(재시도·새로 읽기 뒤에도 옛 글이 새 판을 덮지 않게)
+//        latest[d] = 그 날짜에 마지막으로 줄 세운 내 내용(저장이 오래 걸릴 때 서버의 옛 내용 대신 이것을 보여 준다)
+var latest = {};
+function bkKey(d){ return 'planner_conflict_' + user.id + '_' + d; }
+function keepConflict(d, body){ try { localStorage.setItem(bkKey(d), JSON.stringify(body)); } catch (e) {} }
 function save(){
   if (!ready) { toast('불러오는 중이에요. 잠시 뒤 다시 해 주세요'); return; }
   dirty = true; $('sync').textContent = '저장 중…'; clearTimeout(saveT); saveT = setTimeout(flush, 700);
@@ -310,22 +318,31 @@ function flush(){
   if (!dirty || !ready) return;
   dirty = false;
   var m = minutesBySub(page), tot = total(m), d = day;
-  pend[d] = {member_id: user.id, day: d, goal: page.goal.slice(0,100), todo: JSON.parse(JSON.stringify(page.todo.slice(0,40))), cells: JSON.parse(JSON.stringify(page.cells)), log: JSON.parse(JSON.stringify(page.log.slice(0,40))), rdone: JSON.parse(JSON.stringify(page.rdone)), minutes: tot, by_sub: m, updated_at: new Date().toISOString()};
+  var b0 = pend[d] ? pend[d].base : ver[d];
+  pend[d] = {base: b0, body: null};
+  pend[d].body = {member_id: user.id, day: d, goal: page.goal.slice(0,120), todo: JSON.parse(JSON.stringify(page.todo.slice(0,40))), cells: JSON.parse(JSON.stringify(page.cells)), log: JSON.parse(JSON.stringify(page.log.slice(0,40))), rdone: JSON.parse(JSON.stringify(page.rdone)), minutes: tot, by_sub: m, updated_at: new Date().toISOString()};
+  latest[d] = pend[d].body;
   pump();
 }
-function conflict(d){
-  delete pend[d]; delete ver[d];
+// 12-13: 충돌이면 내 내용을 이 기기에 보관하고(어느 날짜든) 알린다 — 그 날짜를 열면 «내 내용으로 덮을지» 묻는다
+function conflict(d, body){
+  var mine = (pend[d] && pend[d].body) || body || latest[d];
+  if (mine) keepConflict(d, mine);
+  delete pend[d]; delete ver[d]; delete latest[d];
+  var md = d.slice(5).replace('-', '/');
   if (d === day) {
     dirty = false; clearTimeout(saveT);
-    loadDay(d).then(function(){ renderAll(); toast('다른 기기에서 바뀐 내용이 있어 새로 불러왔어요. 방금 고친 것은 다시 해 주세요'); $('sync').textContent = '새로 불러옴'; })
+    loadDay(d).then(function(){ renderAll(); $('sync').textContent = '새로 불러옴'; })
       .catch(function(){ toast('불러오지 못했어요 — 날짜를 다시 눌러 주세요'); });
+  } else {
+    toast(md + ' 플래너가 다른 곳에서 바뀌어 저장하지 못했어요. 그 날짜를 열면 내 내용을 되살릴 수 있어요');
   }
 }
 function pump(){
   if (pumping) return;
   var d = Object.keys(pend)[0]; if (!d) return;
-  var body = pend[d], base = ver[d]; delete pend[d];
-  if (base === undefined) { conflict(d); pump(); return; }   // 읽은 판을 모르면 저장하지 않고 다시 읽는다
+  var item = pend[d], body = item.body, base = item.base; delete pend[d];
+  if (base === undefined) { conflict(d, body); pump(); return; }   // 읽은 판을 모르면 저장하지 않고 다시 읽는다
   pumping = true; inflight = d;
   var url = base === null
     ? '/rest/v1/planner_days?select=updated_at'
@@ -338,13 +355,15 @@ function pump(){
     })
     .then(function(row){
       pumping = false; inflight = null;
-      if (row === 'conflict') { conflict(d); pump(); return; }
+      if (row === 'conflict') { conflict(d, body); pump(); return; }
       ver[d] = row.updated_at;
+      if (pend[d] && pend[d].base === base) pend[d].base = row.updated_at;   // 이어서 줄 선 내 다음 글은 방금 저장한 판 위에 쓴 것
+      if (latest[d] === body) delete latest[d];
       hist[d] = {minutes: body.minutes, by_sub: body.by_sub};
       if (!Object.keys(pend).length && !dirty) $('sync').textContent = '저장됨 ' + new Date().toTimeString().slice(0,5);
       renderStreak(); pump();
     })
-    .catch(function(e){ pumping = false; inflight = null; if (String(e.message) !== '401') { if (!pend[d]) pend[d] = body; $('sync').textContent = '저장 안 됨 — 다시 시도'; setTimeout(pump, 4000); } });
+    .catch(function(e){ pumping = false; inflight = null; if (String(e.message) !== '401') { if (!pend[d]) pend[d] = {base: base, body: body}; $('sync').textContent = '저장 안 됨 — 다시 시도'; setTimeout(pump, 4000); } });
 }
 // 그 날짜의 저장이 끝날 때까지 기다린다(저장 중에 날짜를 왕복해도 서버의 옛 내용을 읽지 않게, 최대 10초)
 function waitSaved(d){
@@ -356,12 +375,25 @@ window.addEventListener('beforeunload', function(e){ if (dirty || pumping || Obj
 // ---- 불러오기 ----
 function loadDay(d){
   var seq = ++loadSeq; ready = false;
-  return waitSaved(d).then(function(){ return api('/rest/v1/planner_days?select=goal,todo,cells,log,rdone,updated_at&member_id=eq.' + user.id + '&day=eq.' + d); }).then(function(r){ if (!r.ok) throw new Error('load ' + r.status); return r.json(); }).then(function(rows){
+  return waitSaved(d).then(function(){
+    // 12-13: 10초 넘게 저장이 안 끝났으면 서버의 옛 내용을 읽지 않고 내 최신 내용을 그대로 보여 준다(옛 내용으로 덮어쓰기 방지)
+    if ((pend[d] || inflight === d) && latest[d]) { var cp = JSON.parse(JSON.stringify(latest[d])); cp.local = true; return {ok: true, json: function(){ return Promise.resolve([cp]); }}; }
+    return api('/rest/v1/planner_days?select=goal,todo,cells,log,rdone,updated_at&member_id=eq.' + user.id + '&day=eq.' + d); }).then(function(r){ if (!r.ok) throw new Error('load ' + r.status); return r.json(); }).then(function(rows){
     if (seq !== loadSeq) throw new Error('stale');   // 더 늦게 고른 날짜가 있으면 버린다
     if (!Array.isArray(rows)) throw new Error('load');
     var r = rows[0];
-    ver[d] = r ? r.updated_at : null;
+    if (!(r && r.local)) ver[d] = r ? r.updated_at : null;
     ready = true;
+    // 12-13: 저장하지 못하고 보관해 둔 내 내용이 있으면 되살릴지 묻는다(되살리면 지금 서버 판 위에 저장)
+    var bk = null; try { bk = JSON.parse(localStorage.getItem(bkKey(d)) || 'null'); } catch (e) {}
+    if (bk) {
+      try { localStorage.removeItem(bkKey(d)); } catch (e) {}
+      if (confirm(d.slice(5).replace('-', '/') + ' 플래너에 다른 곳에서 바뀐 내용과 겹쳐 저장하지 못한 내 내용이 있어요.\n확인 = 내 내용으로 덮어쓰기 / 취소 = 지금 서버 내용 유지')) {
+        page = {goal: bk.goal || '', todo: bk.todo || [], cells: bk.cells || {}, log: bk.log || [], rdone: bk.rdone || {}};
+        setTimeout(function(){ if (day === d) save(); }, 0);
+        return;
+      }
+    }
     page = r ? {goal: r.goal || '', todo: Array.isArray(r.todo) ? r.todo : [], cells: (r.cells && typeof r.cells === 'object') ? r.cells : {}, log: Array.isArray(r.log) ? r.log : [], rdone: (r.rdone && typeof r.rdone === 'object' && !Array.isArray(r.rdone)) ? r.rdone : {}} : blank();
   });
 }
@@ -510,9 +542,9 @@ $('add-form').addEventListener('submit', function(e){
   if (days) {
     if (routines.filter(function(r){ return !r.end_day || r.end_day >= TODAY; }).length >= 30) { toast('반복 할 일은 30개까지예요'); return; }   // 12-12: 끝난 반복은 세지 않음
     api('/rest/v1/planner_routines', {method:'POST', headers: Object.assign({}, HDR, {'Prefer':'return=representation'}), body: JSON.stringify({member_id: user.id, title: v, subject: s, days: days, start_day: day})})
-      .then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(r){ if (!r.ok) return r.text().then(function(t){ throw new Error(/routine_full/.test(t) ? 'full' : String(r.status)); }); return r.json(); })
       .then(function(rows){ routines.push(rows[0]); i.value = ''; resetRep(); renderToday(); toast('반복 할 일 · ' + daysLabel(days) + '에 나와요'); })
-      .catch(function(e){ if (String(e.message) !== '401') toast('저장하지 못했어요. 다시 눌러 주세요'); });
+      .catch(function(e){ var m = String(e.message); if (m === 'full') toast('반복 할 일은 30개까지예요(다른 기기에서 추가한 것 포함)'); else if (m !== '401') toast('저장하지 못했어요. 다시 눌러 주세요'); });   // 12-13: 30개 제한은 DB 가 최종 판정
     return;
   }
   if (page.todo.length >= 40) { toast('할 일은 하루 40개까지예요'); return; }

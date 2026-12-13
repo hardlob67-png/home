@@ -608,6 +608,9 @@ input::placeholder,textarea::placeholder{color:var(--muted)}
 <div class="toast" id="toast"></div>
 
 <script>
+// 12-13: 한 탭에서 로그아웃하면 같은 브라우저의 다른 탭도 함께 로그아웃(공용 PC에 관리자·학생 화면이 남지 않게)
+window.addEventListener('storage',function(e){if(e.key==='qhub_logout'&&e.newValue){try{sessionStorage.clear();}catch(_){}location.replace('index.html');}});
+function qhubLogoutAll(){try{localStorage.setItem('qhub_logout',String(Date.now()));}catch(_){}}
 const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
 const HDR = {'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'};
@@ -861,8 +864,9 @@ async function bulkChangeByFilter(){
   if(!confirm(`[${fromLabel}] 의 ${ids.length}명을 [${targetName}] (으)로 일괄 변경합니다. 진행할까요?`)) return;
   try{
     // 12-12: 지우고-넣기를 DB 한 번에(두 번째가 실패하면 모든 반에서 빠지던 문제)
-    await rpcA('member_set_class', {p_members: ids, p_class: targetClassId==='__none__' ? null : targetClassId});
-    showToast(`${ids.length}명 분반 변경 완료 ✓`,'ok');
+    // 12-13: 필터 분반(p_scope)을 함께 보내 서버가 «지금도 그 분반인 학생»의 그 분반 소속만 바꾼다(다른 반 소속은 그대로)
+    const n = await rpcA('member_set_class', {p_members: ids, p_class: targetClassId==='__none__' ? null : targetClassId, p_scope: _filterScope().scope});
+    showToast(n===ids.length ? `${n}명 분반 변경 완료 ✓` : `${n}명 변경 · ${ids.length-n}명은 그 사이 분반이 바뀌어 남겼어요`, n===ids.length?'ok':'err');
   }catch(e){ showToast('일괄 변경 실패: '+e.message,'err'); }
   loadMembers();
 }
@@ -994,18 +998,23 @@ function showMemberPopup(e,id){
   popup.style.top=e.clientY+'px';
   popup.style.display='block';
 }
-function mpSendSms(target){
+async function mpSendSms(target){
   document.getElementById('member-popup').style.display='none';
-  if((target==='student'||target==='both')&&!mpStudentPhone){
+  const memberId=mpMemberId;
+  const msg=prompt('보낼 메시지를 입력하세요:');
+  if(!msg||!msg.trim()) return;
+  // 12-13: 보내기 직전에 회원 id 로 지금 번호를 다시 읽는다(명단을 연 뒤 바뀐 번호로 보내지 않게)
+  let cur=null;
+  try{ const r=await fetch(`${SUPA_URL}/rest/v1/members?id=eq.${encodeURIComponent(memberId)}&select=phone,student_phone`,{headers:HDR}); if(r.ok) cur=(await r.json())[0]||null; }catch(_){}
+  if(!cur){ showToast('지금 번호를 확인하지 못해 보내지 않았어요','err'); return; }
+  if((target==='student'||target==='both')&&!cur.student_phone){
     showToast('학생번호가 등록되어 있지 않아요. 수정에서 추가해주세요.','err');
     if(target==='student') return;
   }
-  const msg=prompt('보낼 메시지를 입력하세요:');
-  if(!msg||!msg.trim()) return;
   const phones=[];
-  if((target==='parent'||target==='both')&&mpPhone) phones.push(mpPhone);
-  if((target==='student'||target==='both')&&mpStudentPhone) phones.push(mpStudentPhone);
-  if(!phones.length&&mpPhone) phones.push(mpPhone);
+  if((target==='parent'||target==='both')&&cur.phone) phones.push(cur.phone);
+  if((target==='student'||target==='both')&&cur.student_phone) phones.push(cur.student_phone);
+  if(!phones.length){ showToast('보낼 번호가 없어요','err'); return; }
 
   let sent=0;
   Promise.all(phones.map(p=>
@@ -1433,7 +1442,7 @@ async function loadSmsLogs(){
   }catch(e){el.innerHTML='<div class="empty-state">불러오기 실패</div>'}
 }
 
-function logout(){ sessionStorage.clear(); location.href='index.html' }   // 토큰까지 지운다(12-12)
+function logout(){ qhubLogoutAll(); sessionStorage.clear(); location.href='index.html' }   // 토큰까지 지운다(12-12)
 
 async function changeAdminPhone(){
   const cur = document.getElementById('admin-cur-phone').value.trim();
@@ -1942,16 +1951,12 @@ async function openEditWordlist(id){
     const arr = await wRes.json();
     if(!Array.isArray(arr) || !arr.length){ showToast('단어장을 찾을 수 없어요','err'); return }
     const wl = arr[0];
-    // 현재 매핑된 분반: junction 우선, 비어 있으면 캐시된 _wlClassMap 사용
-    let cids = _wlClassMap[id] || [];
-    if(!cids.length){
-      // junction에 없으면 다시 조회
-      const jRes = await fetch(`${SUPA_URL}/rest/v1/wordlist_classes?wordlist_id=eq.${id}&select=class_id`,{headers:HDR});
-      if(jRes.ok){
-        const j = await jRes.json();
-        if(Array.isArray(j)) cids = j.map(r=>r.class_id);
-      }
-    }
+    // 12-13: 지금 연결된 분반을 매번 서버에서 읽고, 저장할 때 «연 때와 같은지» 서버가 확인한다(다른 관리자가 바꾼 것을 덮지 않게)
+    const jRes = await fetch(`${SUPA_URL}/rest/v1/wordlist_classes?wordlist_id=eq.${encodeURIComponent(id)}&select=class_id`,{headers:HDR});
+    const j = jRes.ok ? await jRes.json() : null;
+    if(!Array.isArray(j)){ showToast('연결된 분반을 불러오지 못했어요. 다시 열어 주세요','err'); return }
+    const cids = j.map(r=>r.class_id);
+    window._wlEditExpect = cids.slice();
     document.getElementById('edit-wordlist-id').value = id;
     document.getElementById('edit-wordlist-title').value = wl.title || '';
     _renderClassCheckboxes(document.getElementById('edit-wordlist-class-list'), cids);
@@ -1972,7 +1977,8 @@ async function saveEditWordlist(){
   if(!classIds.length){ showToast('분반을 1개 이상 선택해주세요','err'); return }
   try{
     // 12-12: 제목·분반을 DB 한 번에(중간 실패로 분반 연결이 사라지지 않게)
-    const r = await rpcA('wordlist_set_classes', {p_wordlist: id, p_title: title, p_classes: classIds});
+    const r = await rpcA('wordlist_set_classes', {p_wordlist: id, p_title: title, p_classes: classIds, p_expect: window._wlEditExpect || []});
+    if(r === 'changed'){ showToast('그 사이 다른 곳에서 이 단어장의 분반이 바뀌었어요. 다시 열어 확인해 주세요','err'); closeEditWordlist(); loadWordlists(); return; }
     if(r === 'class_gone'){ showToast('고른 분반 중 그 사이 지워진 반이 있어 바꾸지 않았어요. 분반을 다시 골라 주세요','err'); loadWordlists(); return; }
     if(r === 'not_found'){ showToast('그 사이 지워진 단어장이에요','err'); closeEditWordlist(); loadWordlists(); return; }
     if(r !== 'ok') throw new Error('단어장 수정 실패('+r+')');

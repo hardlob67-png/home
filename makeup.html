@@ -101,6 +101,9 @@ a{color:#111}
 </div>
 
 <script>
+// 12-13: 한 탭에서 로그아웃하면 같은 브라우저의 다른 탭도 함께 로그아웃(공용 PC에 관리자·학생 화면이 남지 않게)
+window.addEventListener('storage',function(e){if(e.key==='qhub_logout'&&e.newValue){try{sessionStorage.clear();}catch(_){}location.replace('index.html');}});
+function qhubLogoutAll(){try{localStorage.setItem('qhub_logout',String(Date.now()));}catch(_){}}
 const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
 const token = sessionStorage.getItem('qhub_token');
@@ -112,7 +115,8 @@ async function rpc(fn, args){
   const r = await fetch(SUPA_URL + '/rest/v1/rpc/' + fn, {method: 'POST', headers: HDR, body: JSON.stringify(args || {})});
   if (r.status === 401) { sessionStorage.clear(); location.replace('index.html'); throw new Error('401'); }
   if (!r.ok) throw new Error(fn + ' ' + r.status);
-  return r.json();
+  if (r.status === 204) return null;   // 12-13: 돌려주는 값이 없는 함수(진도 저장)는 성공을 실패로 보지 않게
+  const t = await r.text(); return t ? JSON.parse(t) : null;
 }
 const $ = id => document.getElementById(id);
 function fmtD(t){ const d = new Date(t); return (d.getMonth()+1) + '.' + String(d.getDate()).padStart(2,'0'); }

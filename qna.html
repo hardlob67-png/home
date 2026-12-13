@@ -145,6 +145,9 @@ body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun 
 <div class="zoom" id="zoom"><img id="zoom-img" alt=""></div>
 
 <script>
+// 12-13: 한 탭에서 로그아웃하면 같은 브라우저의 다른 탭도 함께 로그아웃(공용 PC에 관리자·학생 화면이 남지 않게)
+window.addEventListener('storage',function(e){if(e.key==='qhub_logout'&&e.newValue){try{sessionStorage.clear();}catch(_){}location.replace('index.html');}});
+function qhubLogoutAll(){try{localStorage.setItem('qhub_logout',String(Date.now()));}catch(_){}}
 const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
 const BUCKET = 'qna-images';
@@ -170,7 +173,7 @@ function fmt(t){
   return (same ? '오늘 ' : (d.getMonth()+1) + '/' + d.getDate() + ' ') + p(d.getHours()) + ':' + p(d.getMinutes());
 }
 
-let classes = [], cur = null, pickedBlob = null;
+let classes = [], cur = null, pickedBlob = null, lastTry = null;
 // 12-13: 쓰기 시작한 반(draftCls). 반 탭을 바꿔도 작성 중인 글·사진은 쓰기 시작한 반에 올라가고, 옮길지는 물어본다
 let draftCls = null;
 const clsName = id => (classes.find(c => c.id === id) || {}).name || '';
@@ -219,11 +222,14 @@ function renderTabs(){
 
 async function signUrls(paths){
   if (!paths.length) return {};
-  const r = await api('/storage/v1/object/sign/' + BUCKET, {method: 'POST', body: JSON.stringify({expiresIn: 3600, paths})});
-  if (!r.ok) return {};
-  const out = {};
-  (await r.json()).forEach(x => { if (x.signedURL) out[x.path] = SUPA_URL + '/storage/v1' + x.signedURL; });
-  return out;
+  // 12-13: 사진 주소 오류가 목록 전체를 멈추지 않게(글·답변은 먼저 보인다) · 주소 유효시간 10분
+  try {
+    const r = await api('/storage/v1/object/sign/' + BUCKET, {method: 'POST', body: JSON.stringify({expiresIn: 600, paths})});
+    if (!r.ok) return {};
+    const out = {};
+    (await r.json()).forEach(x => { if (x.signedURL) out[x.path] = SUPA_URL + '/storage/v1' + x.signedURL; });
+    return out;
+  } catch (e) { return {}; }
 }
 
 let _listSeq = 0;   // 12-12: 반을 빨리 바꿀 때 늦게 온 앞 반 목록은 버린다
@@ -294,10 +300,11 @@ fileIn.onchange = async () => {
   if (!f) return;
   _shrinking = true;
   let b;
-  try { b = await shrink(f); } catch (e) { if (seq === _picSeq) { _shrinking = false; setMsg('이 사진은 열 수 없어요. 다른 사진으로 해 주세요.', 'err'); } return; }
+  const unclaim = () => { if (!hasDraft()) { draftCls = null; renderWriteLabel(); } };   // 12-13: 사진이 실패하고 쓴 글도 없으면 쓰기 반을 풀어 준다
+  try { b = await shrink(f); } catch (e) { if (seq === _picSeq) { _shrinking = false; unclaim(); setMsg('이 사진은 열 수 없어요. 다른 사진으로 해 주세요.', 'err'); } return; }
   if (seq !== _picSeq) return;
   _shrinking = false;
-  if (b.size > 2 * 1024 * 1024) { setMsg('사진이 너무 커요.', 'err'); return; }
+  if (b.size > 2 * 1024 * 1024) { unclaim(); setMsg('사진이 너무 커요.', 'err'); return; }
   pickedBlob = b;
   prev.src = URL.createObjectURL(pickedBlob); prev.style.display = 'block'; clr.style.display = '';
 };
@@ -317,31 +324,42 @@ document.getElementById('send').onclick = async () => {
   if (_shrinking) { setMsg('사진을 준비하는 중이에요. 잠시 뒤 다시 눌러 주세요.', 'err'); return; }
   const cls = writeTarget(), blob = pickedBlob;   // 12-12: 누른 순간의 반·사진으로 · 12-13: 쓰기 시작한 반으로
   const btn = document.getElementById('send'); btn.disabled = true; setMsg('올리는 중…');
-  let path = null, uploaded = false;
+  // 12-13: 같은 글·사진·반을 다시 보내면 같은 요청 번호·같은 사진을 쓴다(응답만 끊긴 경우 두 번 올라가지 않게)
+  const sig = cls + '|' + body + '|' + (blob ? blob.size + ':' + (blob._id || (blob._id = Math.random().toString(36).slice(2))) : '');
+  if (!lastTry || lastTry.sig !== sig) lastTry = {sig, req: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)), path: null};
+  const tr = lastTry;
+  let path = tr.path, uploaded = !!tr.path;
   const why = {not_member: '이 반의 학생만 질문할 수 있어요.', bad_body: '질문은 2~2000자로 적어 주세요.', bad_image: '사진이 다 올라가지 않았어요. 다시 «올리기»를 눌러 주세요(사진은 새로 올라가요).', too_many: '질문은 하루 10개까지 올릴 수 있어요.'};
   // 12-12: 올리다 실패한 사진은 지운다(주인 없는 사진이 쌓이지 않게)
-  const dropUpload = async () => { if (uploaded && path) { try { await api('/storage/v1/object/' + BUCKET + '/' + path, {method: 'DELETE', headers: {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token}}); } catch (_) {} } };
+  // 12-13: 먼저 자리를 «놓아준» 뒤에 지운다(놓아준 자리는 게시에 못 쓰므로 지우기와 게시가 겹쳐도 사진 없는 질문이 생기지 않음)
+  const dropUpload = async () => {
+    if (uploaded && path) {
+      try { await rpc('qna_image_release', {p_path: path}); await api('/storage/v1/object/' + BUCKET + '/' + path, {method: 'DELETE', headers: {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token}}); } catch (_) {}
+    }
+    if (lastTry === tr) lastTry = null;
+  };
   try {
-    if (blob) {
-      // 12-12: 서버가 내준 1회용 사진 자리(표)에만 올릴 수 있다
+    if (blob && !uploaded) {
+      // 12-12: 서버가 내준 1회용 사진 자리(표)에만 올릴 수 있다 · 12-13: 자리마다 파일 이름은 photo.jpg 하나
       const slot = await rpc('qna_image_slot', {p_class: cls});
       if (slot === 'not_member' || slot === 'too_many') { setMsg(slot === 'too_many' ? '사진은 하루 30장까지 올릴 수 있어요.' : why.not_member, 'err'); btn.disabled = false; return; }
       if (typeof slot !== 'string' || !/^[0-9a-f-]{36}$/i.test(slot)) throw new Error('slot');
-      path = cls + '/' + slot + '/' + Date.now() + '.jpg';
+      path = cls + '/' + slot + '/photo.jpg';
       const r = await api('/storage/v1/object/' + BUCKET + '/' + path, {method: 'POST', headers: {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token, 'Content-Type': 'image/jpeg', 'x-upsert': 'false'}, body: blob});
       if (!r.ok) throw new Error('upload ' + r.status);
-      uploaded = true;
+      uploaded = true; tr.path = path;
     }
-    const res = await rpc('qna_post', {p_class: cls, p_body: body, p_image: path});
+    const res = await rpc('qna_post', {p_class: cls, p_body: body, p_image: path, p_req: tr.req});
     if (res !== 'ok') { await dropUpload(); setMsg(why[res] || '올리지 못했어요.', 'err'); btn.disabled = false; return; }
+    if (lastTry === tr) lastTry = null;
     if (bodyEl.value.trim() === body) { bodyEl.value = ''; bodyEl.oninput(); }
     if (pickedBlob === blob) clr.onclick();
     if (!hasDraft()) { draftCls = null; renderWriteLabel(); }
     setMsg(clsName(cls) && classes.length > 1 ? clsName(cls) + '에 질문을 올렸어요. 답변이 달리면 여기에서 볼 수 있어요.' : '질문을 올렸어요. 답변이 달리면 여기에서 볼 수 있어요.', 'ok');
     loadList();
   } catch (e) {
-    await dropUpload();
-    setMsg('올리지 못했어요. 잠시 뒤 다시 해 주세요.', 'err');
+    // 12-13: 결과를 모르는 실패(연결 끊김 등)는 사진·요청 번호를 남겨 두고, 다시 누르면 같은 요청으로 확인·게시한다
+    setMsg('올리지 못했을 수 있어요. 글을 그대로 두고 «올리기»를 다시 눌러 주세요(두 번 올라가지 않아요).', 'err');
   }
   btn.disabled = false;
 };

@@ -264,6 +264,9 @@ html[data-theme=light] .choice,html[data-theme=light] .card{box-shadow:0 1px 3px
 <div class="combo-flash" id="comboFlash"><div class="combo-flash-num" id="comboFlashNum">5</div><div class="combo-flash-label">COMBO!</div></div>
 
 <script>
+// 12-13: 한 탭에서 로그아웃하면 같은 브라우저의 다른 탭도 함께 로그아웃(공용 PC에 관리자·학생 화면이 남지 않게)
+window.addEventListener('storage',function(e){if(e.key==='qhub_logout'&&e.newValue){try{sessionStorage.clear();}catch(_){}location.replace('index.html');}});
+function qhubLogoutAll(){try{localStorage.setItem('qhub_logout',String(Date.now()));}catch(_){}}
 // ===== Supabase config =====
 var SUPA_URL='https://cheuclwcrxuofiomhtuz.supabase.co';
 var SUPA_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
@@ -327,9 +330,9 @@ var answerLog=[];
 var questionStartTime=0;
 var quizStartTime=0;
 var totalTime=0;
-// 12-13: 퀴즈 기록은 로그인한 사람별로(같은 기기를 여러 학생이 쓰면 섞이던 문제). 예전 키의 기록은 처음 연 사람에게 한 번 옮긴다
+// 12-13: 퀴즈 기록은 로그인한 사람별로(같은 기기를 여러 학생이 쓰면 섞이던 문제). 주인을 알 수 없는 예전 공용 기록은 옮기지 않고 버린다
 var UPFX='u:'+((user&&user.id)||'guest')+':';
-function lsGetU(k){ try{ var v=localStorage.getItem(UPFX+k); if(v===null){ var o=localStorage.getItem(k); if(o!==null){ localStorage.setItem(UPFX+k,o); localStorage.removeItem(k); return o; } } return v; }catch(e){ return null; } }
+function lsGetU(k){ try{ if(localStorage.getItem(k)!==null) localStorage.removeItem(k); return localStorage.getItem(UPFX+k); }catch(e){ return null; } }
 var infBest=parseInt(lsGetU('infBest_'+wordlistId)||'0');
 
 function showScreen(id){

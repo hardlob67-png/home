@@ -278,6 +278,9 @@ body::after{
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <script>
+// 12-13: 한 탭에서 로그아웃하면 같은 브라우저의 다른 탭도 함께 로그아웃(공용 PC에 관리자·학생 화면이 남지 않게)
+window.addEventListener('storage',function(e){if(e.key==='qhub_logout'&&e.newValue){try{sessionStorage.clear();}catch(_){}location.replace('index.html');}});
+function qhubLogoutAll(){try{localStorage.setItem('qhub_logout',String(Date.now()));}catch(_){}}
 const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
 const HDR = {'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'};   // 12-13: RPC(POST) 통계 호출에 꼭 필요
@@ -394,8 +397,8 @@ async function loadReport(){
 
     let html = `<div class="report-card">
       <div class="report-header">
-        <div class="report-session">${session.title}</div>
-        <div class="report-name">${name}</div>
+        <div class="report-session">${rEsc(session.title)}</div>
+        <div class="report-name">${rEsc(name)}</div>
         <div class="report-date">${date}</div>
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
           <button class="chat-btn" onclick="openChat()"><span class="dot"></span>선생님과 채팅<span id="chat-unread-inline" style="display:none" class="chat-unread-badge">0</span></button>
@@ -411,7 +414,7 @@ async function loadReport(){
       const cls = getValueClass(val);
       const testId = testMap[col];
       if(testId && val && val!=='-'){
-        html += `<a href="test-detail.html?test=${testId}&member=${memberId}&from=${fromUrl}" style="text-decoration:none;color:inherit;display:block">
+        html += `<a href="test-detail.html?test=${encodeURIComponent(testId)}&member=${encodeURIComponent(memberId)}&from=${rEsc(fromUrl)}" style="text-decoration:none;color:inherit;display:block">
           <div class="grade-item">
             <div class="grade-label"><div class="grade-icon">${icon}</div>${rEsc(col)}</div>
             <div class="grade-value ${cls} clickable">${rEsc(val)}</div>
@@ -431,7 +434,7 @@ async function loadReport(){
 
 
     if(grade && grade.memo && grade.memo.trim()){
-      html += `<div class="memo-section"><div class="memo-title">📌 선생님 전달 사항</div><div class="memo-text">${grade.memo.replace(/\n/g,'<br>')}</div></div>`;
+      html += `<div class="memo-section"><div class="memo-title">📌 선생님 전달 사항</div><div class="memo-text">${rEsc(grade.memo).replace(/\n/g,'<br>')}</div></div>`;
     }
 
     html += `<div class="report-footer"><p>META ENGLISH<br>궁금한 점은 선생님께 문의해주세요 😊</p></div></div>`;
@@ -752,8 +755,8 @@ async function loadPastReports(){
       ${sessions.map(s=>{
         const isCurrent=String(s.id)===String(sessionId);
         const date=new Date(s.created_at).toLocaleDateString('ko-KR',{month:'long',day:'numeric'});
-        return `<a class="past-card${isCurrent?' current':''}" href="report.html?member=${memberId}&session=${s.id}">
-          <div><div class="pc-title">${s.title}${isCurrent?' (현재)':''}</div><div class="pc-date">${date}</div></div>
+        return `<a class="past-card${isCurrent?' current':''}" href="report.html?member=${encodeURIComponent(memberId)}&session=${encodeURIComponent(s.id)}">
+          <div><div class="pc-title">${rEsc(s.title)}${isCurrent?' (현재)':''}</div><div class="pc-date">${date}</div></div>
           <div class="pc-arrow">›</div>
         </a>`;
       }).join('')}
@@ -774,19 +777,25 @@ async function loadClassFiles(){
     const files=await fRes.json();
     if(!Array.isArray(files)||!files.length) return;
 
+    // 12-13: 자료실은 비공개 — 그 반 학생만 받을 수 있는 10분짜리 서명 주소로 연다(공개 주소는 더 이상 열리지 않음)
+    let signed={};
+    try{
+      const sr=await fetch(`${SUPA_URL}/storage/v1/object/sign/class-files`,{method:'POST',headers:{...HDR,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:600,paths:files.map(f=>f.file_path)})});
+      if(sr.ok) (await sr.json()).forEach(x=>{ if(x.signedURL) signed[x.path]=SUPA_URL+'/storage/v1'+x.signedURL; });
+    }catch(_){}
     const el=document.getElementById('class-files');
     el.innerHTML=`<div class="files-section">
       <div class="files-title">📁 학습 자료</div>
       ${files.map(f=>{
-        const ext=(f.file_name.split('.').pop()||'').toLowerCase();
+        const ext=(String(f.file_name).split('.').pop()||'').toLowerCase();
         const icon=ext==='pdf'?'📄':(ext==='jpg'||ext==='png'||ext==='jpeg')?'🖼':(ext==='mp3'||ext==='mp4')?'🎬':'📎';
-        const url=SUPA_URL+'/storage/v1/object/public/class-files/'+f.file_path;
+        const url=signed[f.file_path];
         const size=f.file_size?(f.file_size/1024).toFixed(0)+'KB':'';
-        return '<a class="file-item" href="'+url+'" target="_blank">'+
+        return (url?'<a class="file-item" href="'+rEsc(url)+'" target="_blank" rel="noopener">':'<div class="file-item" title="지금은 열 수 없어요. 새로고침해 주세요">')+
           '<span class="fi-icon">'+icon+'</span>'+
-          '<span class="fi-name">'+f.file_name+'</span>'+
+          '<span class="fi-name">'+rEsc(f.file_name)+'</span>'+
           '<span class="fi-meta">'+size+'</span>'+
-        '</a>';
+        (url?'</a>':'</div>');
       }).join('')}
     </div>`;
   }catch(e){console.log('파일 로드 실패',e)}

@@ -158,6 +158,9 @@ button{font-family:inherit}
 <div class="toast" id="toast" role="status"></div>
 
 <script>
+// 12-13: 한 탭에서 로그아웃하면 같은 브라우저의 다른 탭도 함께 로그아웃(공용 PC에 관리자·학생 화면이 남지 않게)
+window.addEventListener('storage',function(e){if(e.key==='qhub_logout'&&e.newValue){try{sessionStorage.clear();}catch(_){}location.replace('index.html');}});
+function qhubLogoutAll(){try{localStorage.setItem('qhub_logout',String(Date.now()));}catch(_){}}
 const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
 const token = sessionStorage.getItem('qhub_token');
@@ -170,7 +173,7 @@ const IS_ADMIN = user && user.role === 'admin';
 if (user && user.role === 'learner') {
   document.getElementById('toDash').hidden = true; document.getElementById('logout').hidden = false;
   document.querySelector('.logo').setAttribute('href', 'lecture.html');
-  document.getElementById('logout').onclick = e => { e.preventDefault(); sessionStorage.clear(); location.replace('index.html'); };
+  document.getElementById('logout').onclick = e => { e.preventDefault(); qhubLogoutAll(); sessionStorage.clear(); location.replace('index.html'); };
 }
 async function rpc(fn, args){
   const r = await fetch(SUPA_URL + '/rest/v1/rpc/' + fn, {method: 'POST', headers: HDR, body: JSON.stringify(args || {})});
@@ -345,7 +348,9 @@ async function beat(force){
   if (!force && Date.now() - lastBeat < 20000) return;
   lastBeat = Date.now();
   let r = null;
-  try { r = await rpc('lecture_beat', {p_lesson: cur, p_device: DEVICE, p_pos: Math.floor(yt.getCurrentTime() || 0), p_pct: pctNow()}); } catch (e) {}
+  const lid = cur;   // 12-13: 보낸 강의를 고정 — 그 사이 다른 강의로 바꿨으면 옛 응답은 버린다
+  try { r = await rpc('lecture_beat', {p_lesson: lid, p_device: DEVICE, p_pos: Math.floor(yt.getCurrentTime() || 0), p_pct: pctNow()}); } catch (e) {}
+  if (lid !== cur || r === 'switched') return;   // 서버가 «지금 보는 강의가 아님»이라 한 옛 요청
   if (r === 'kicked') {
     kicked = true; try { yt.pauseVideo(); } catch (e) {}
     setPaused(true, '다른 기기에서 보기 시작해서 여기는 멈췄어요 · 누르면 여기서 다시 보기');

@@ -123,6 +123,9 @@ tr.sel td{background:#FFF4EF}
 </div>
 
 <script>
+// 12-13: 한 탭에서 로그아웃하면 같은 브라우저의 다른 탭도 함께 로그아웃(공용 PC에 관리자·학생 화면이 남지 않게)
+window.addEventListener('storage',function(e){if(e.key==='qhub_logout'&&e.newValue){try{sessionStorage.clear();}catch(_){}location.replace('index.html');}});
+function qhubLogoutAll(){try{localStorage.setItem('qhub_logout',String(Date.now()));}catch(_){}}
 (function(){
 const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
@@ -176,7 +179,7 @@ function fillCourse(c){
   $('cDays').value = c ? c.days : 90; $('cSort').value = c ? c.sort : 0; $('cPub').checked = c ? c.published : false; $('cDesc').value = c ? (c.description || '') : '';
   $('cDel').hidden = !c; $('cSave').textContent = c ? '고친 내용 저장' : '강좌 만들기';
 }
-async function selectCourse(id){ if (selC !== id) resetLesson(); /* 12-12: 강좌를 바꾸면 고치던 강의 선택을 버린다 */ selC = id; fillCourse(courses.find(c => c.id === id)); $('lBox').hidden = false; await loadCourses(); await loadLessons(); }
+async function selectCourse(id){ if (selC !== id) { resetLesson(); _lSeq++; lessons = []; $('lBody').innerHTML = ''; } /* 12-12: 강좌를 바꾸면 고치던 강의 선택을 버린다 · 12-13: 옛 강의 목록을 바로 비운다 */ selC = id; fillCourse(courses.find(c => c.id === id)); $('lBox').hidden = false; await loadCourses(); await loadLessons(); }
 $('cNew').onclick = () => { selC = null; fillCourse(null); $('lBox').hidden = true; loadCourses(); };
 $('cForm').onsubmit = async e => {
   e.preventDefault();
@@ -198,13 +201,23 @@ $('cDel').onclick = async () => {
   }
   const cid = b.dataset.cid; disarmDel();
   if (!cid || cid !== String(selC)) return;  // 그 사이 다른 강좌를 골랐다
-  try { await send('/rest/v1/lecture_courses?id=eq.' + cid, 'DELETE'); selC = null; fillCourse(null); $('lBox').hidden = true; loadCourses(); } catch (err) { flash('cMsg', '지우지 못했어요: ' + err.message); }
+  try { await send('/rest/v1/lecture_courses?id=eq.' + cid, 'DELETE'); selC = null; fillCourse(null); $('lBox').hidden = true; loadCourses(); }
+  catch (err) {
+    // 12-13: 결제·환불 신청 기록이 있는 강좌는 DB 가 지우기를 거절한다(기록 보존) — 대신 비공개로 두게 안내
+    if (/23503|foreign key|lecture_orders/i.test(err.message)) flash('cMsg', '신청·결제 기록이 있는 강좌라 지울 수 없어요(기록 보존). «공개»를 끄면 학생에게 안 보여요.');
+    else flash('cMsg', '지우지 못했어요: ' + err.message);
+  }
 };
 
 // ---- 강의 ----
+let _lSeq = 0;
 async function loadLessons(){
   if (!selC) return;
-  lessons = await j('/rest/v1/lecture_lessons?select=*&course_id=eq.' + selC + '&order=idx,id');
+  // 12-13: 요청한 강좌를 고정 — 그 사이 다른 강좌를 골랐으면 옛 강좌의 강의 목록(지우기 버튼 포함)을 그리지 않는다
+  const cid = selC, seq = ++_lSeq;
+  const rows = await j('/rest/v1/lecture_lessons?select=*&course_id=eq.' + cid + '&order=idx,id');
+  if (seq !== _lSeq || cid !== selC) return;
+  lessons = rows;
   const b = $('lBody'); b.innerHTML = '';
   if (!lessons.length) { const tr = el('tr'); const td = el('td', 'empty', '강의가 없어요. 아래에서 넣으세요.'); td.colSpan = 6; tr.appendChild(td); b.appendChild(tr); }
   lessons.forEach(l => {
@@ -278,7 +291,11 @@ async function loadOrders(){
     const ext = el('button', 'btn ghost sm', '+30일'); ext.type = 'button'; ext.onclick = async () => { try { await grant({p_member: e.member_id, p_course: e.course_id, p_days: 30}); refreshOrders(); } catch (err) { alert(err.message); } };
     bx.appendChild(ext);
     if (live) {
-      const rv = el('button', 'btn ghost sm', '회수'); rv.type = 'button'; arm(rv, '정말 회수', async () => { await send('/rest/v1/lecture_enrollments?id=eq.' + e.id, 'PATCH', {status: 'revoked'}); refreshOrders(); });
+      const rv = el('button', 'btn ghost sm', '회수'); rv.type = 'button'; arm(rv, '정말 회수', async () => {
+        // 12-13: 활성 수강권만 회수(그 사이 환불된 것을 «회수»로 덮지 않게)
+        try { const r = await rpc('lecture_revoke', {p_enroll: e.id}); if (r !== 'ok') alert('이미 환불·회수·만료된 수강권이에요'); } catch (err) { alert('회수하지 못했어요: ' + err.message); }
+        refreshOrders();
+      });
       const rf = el('button', 'btn ghost sm', '환불 표시'); rf.type = 'button'; arm(rf, '환불로 닫기', async () => {
         // 12-12: 이 수강권과 가장 최근 승인 주문 하나만, DB 에서 한 번에
         try { const r = await rpc('lecture_refund', {p_enroll: e.id}); if (r !== 'ok') alert(r === 'already' ? '이미 환불·회수된 수강권이에요' : '환불 표시를 하지 못했어요: ' + r); } catch (err) { alert('환불 표시를 하지 못했어요: ' + err.message); }
@@ -292,9 +309,12 @@ async function loadOrders(){
 async function refreshOrders(){ await loadCourses(); await loadOrders(); }
 // 12-12: 서버가 거절한 이유를 보여 준다(인강 계정만·이미 승인된 신청)
 async function grant(args){
+  // 12-13: 직접 지급은 요청 번호를 붙여 응답이 끊겨 다시 눌러도 두 번 연장되지 않게
+  if (args.p_order == null && !args.p_req) args.p_req = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random());
   const r = await rpc('lecture_grant', args);
   if (r === 'ok') return true;
-  const why = {not_learner: '인강 계정(learner)에게만 수강권을 줄 수 있어요', already: '이미 승인된 신청이에요', bad_order: '그 사이 취소·환불됐거나 다른 신청이에요 — 목록을 새로 보고 다시 해 주세요'};
+  const why = {not_learner: '인강 계정(learner)에게만 수강권을 줄 수 있어요', already: '이미 승인된 신청이에요', bad_order: '그 사이 취소·환불됐거나 다른 신청이에요 — 목록을 새로 보고 다시 해 주세요',
+               has_order: '이 학생의 처리 안 된 신청이 있어요 — 신청 목록에서 «승인»으로 열어 주세요(결제 기록과 이어지게)', dup: '이미 처리된 요청이에요 — 목록을 새로 봐 주세요', bad_days: '기간(일)을 확인해 주세요'};
   throw new Error(why[r] || ('거절됨: ' + r));
 }
 $('gForm').onsubmit = async e => {

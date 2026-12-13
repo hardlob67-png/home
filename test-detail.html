@@ -107,6 +107,9 @@ body::before{content:'';position:fixed;top:-200px;right:-200px;width:500px;heigh
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <script>
+// 12-13: 한 탭에서 로그아웃하면 같은 브라우저의 다른 탭도 함께 로그아웃(공용 PC에 관리자·학생 화면이 남지 않게)
+window.addEventListener('storage',function(e){if(e.key==='qhub_logout'&&e.newValue){try{sessionStorage.clear();}catch(_){}location.replace('index.html');}});
+function qhubLogoutAll(){try{localStorage.setItem('qhub_logout',String(Date.now()));}catch(_){}}
 const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
 const HDR = {'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'};   // 12-13: RPC(POST) 통계 호출에 꼭 필요
@@ -119,7 +122,8 @@ function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'
 const params = new URLSearchParams(location.search);
 const testSetId = params.get('test');
 const memberId = params.get('member');
-const fromReport = params.get('from'); // 뒤로가기용
+// 12-13: 돌아가기 주소는 같은 사이트의 report.html 만(밖에서 받은 링크의 from 값을 그대로 HTML 에 넣지 않게)
+const fromReport = (()=>{ try{ const u = new URL(params.get('from')||'', location.href); return (u.origin===location.origin && /\/report\.html$/.test(u.pathname)) ? u.pathname.split('/').pop()+u.search : null; }catch(e){ return null; } })();
 
 async function load(){
   const content = document.getElementById('content');
@@ -195,7 +199,7 @@ async function load(){
 
     // 뒤로가기
     if(fromReport){
-      html += `<a class="back-link" href="${fromReport}">← 성적표로 돌아가기</a>`;
+      html += `<a class="back-link" href="${fromReport.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;')}">← 성적표로 돌아가기</a>`;
     }
 
     // 헤더 카드

@@ -226,6 +226,9 @@
 <div class="toast" id="toast"></div>
 
 <script>
+// 12-13: 한 탭에서 로그아웃하면 같은 브라우저의 다른 탭도 함께 로그아웃(공용 PC에 관리자·학생 화면이 남지 않게)
+window.addEventListener('storage',function(e){if(e.key==='qhub_logout'&&e.newValue){try{sessionStorage.clear();}catch(_){}location.replace('index.html');}});
+function qhubLogoutAll(){try{localStorage.setItem('qhub_logout',String(Date.now()));}catch(_){}}
 function kstYmd(d){ return new Date(Date.now() + 9*3600e3 + (d||0)*86400e3).toISOString().slice(0,10); }   // 12-12: 한국 날짜(오전 9시 전에 어제로 잡히던 문제)
 const SB_URL='https://cheuclwcrxuofiomhtuz.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
@@ -262,7 +265,7 @@ async function doLogin(){
     location.reload(); // sb 클라이언트가 토큰을 새로 인식하도록 reload
   }catch(_){e.textContent='서버 연결 오류가 발생했습니다.';e.style.display='block'}
 }
-function doLogout(){localStorage.removeItem('ca');sessionStorage.clear();currentAdmin=null;location.href='index.html'}
+function doLogout(){localStorage.removeItem('ca');qhubLogoutAll();sessionStorage.clear();currentAdmin=null;location.href='index.html'}
 (function(){
   // JWT가 있는 현재 세션만 복원한다. 오래된 localStorage 사용자 정보만으로 앱을 열면
   // Supabase 요청은 anon으로 처리되어 명단이 빈 것처럼 보인다.
@@ -360,9 +363,18 @@ function renderStudents(list){
 }
 
 /* ── SMS ── */
+// 12-13: 보내기 직전에 회원 id 로 지금 연락처를 서버에서 다시 받는다(관리자·클리닉 관리자 공통, 못 받으면 보내지 않음)
+async function freshContact(id){
+  const{data,error}=await sb.rpc('clinic_member_contact',{p_member:id});
+  if(error) return {err:true};
+  return {s:(data||[])[0]||null};
+}
 async function sms(id,type,btnEl){
-  const s=allStudents.find(x=>x.id===id);
-  if(!s||!s.phone){toast('전화번호 없음',1);return}
+  const fc=await freshContact(id);
+  if(fc.err){toast('회원 정보를 불러오지 못했어요. 잠시 뒤 다시 해 주세요',1);return}
+  const s=fc.s;
+  if(!s){toast('지워진 회원이라 보내지 않았어요',1);return}
+  if(!s.phone){toast('전화번호 없음',1);return}
   // 11-30 사용자 «실수 안 하게 보내기 전에 확인»
   const nTo=[...new Set([s.phone,s.student_phone].filter(Boolean))].length;
   if(!confirm(`${s.name} 학생 ${type==='a'?'등원':'하원'} 문자를 보낼까요?\n(보호자·학생 ${nTo}명에게 발송)`))return;
@@ -418,9 +430,10 @@ async function loadRes(){
   if(error){el.innerHTML='<div class="empty-msg">예약을 불러오지 못했습니다. 새로고침해 주세요</div>';return}
   if(!data||!data.length){el.innerHTML='<div class="empty-msg">예약이 없습니다</div>';return}
   el.innerHTML=data.map((r,i)=>{
-    const student=allStudents.find(s=>s.id===r.member_id)||allStudents.find(s=>s.phone===r.member_phone);
-    const name=esc(student?student.name:(r.member_name||r.member_phone));
-    const sid=student?student.id:(r.member_id||'');
+    // 12-13: 예약의 회원 id 로만 찾는다(같은 번호를 쓰는 형제의 이름·번호로 바꿔 보이지 않게)
+    const student=allStudents.find(s=>s.id===r.member_id);
+    const name=esc(student?student.name:(r.member_name||'(회원 확인 필요)'));
+    const sid=r.member_id||'';
     const badges=student?classBadges(student):'';
     return `
     <div class="clinic-item">
@@ -449,8 +462,9 @@ async function clinicSms(studentId,phone,type,i){
   // 12-13: 예약의 회원 id 로 «지금» 회원 표를 다시 읽어 그 번호로만 보낸다.
   //        회원이 지워졌거나 못 읽으면 보내지 않는다(예약 때 번호·같은 번호의 다른 회원으로 대신 보내지 않음)
   if(!studentId){toast('회원 정보가 없는 예약이라 보내지 않았어요. 예약을 다시 등록해 주세요',1);return}
-  const{data:student,error:se}=await sb.from('members').select('id,name,phone,student_phone').eq('id',studentId).maybeSingle();
-  if(se){toast('회원 정보를 불러오지 못했어요. 잠시 뒤 다시 해 주세요',1);return}
+  const fc=await freshContact(studentId);
+  if(fc.err){toast('회원 정보를 불러오지 못했어요. 잠시 뒤 다시 해 주세요',1);return}
+  const student=fc.s;
   if(!student){toast('지워진 회원이라 보내지 않았어요',1);return}
   const name=student.name||'학생';
   const parentPhone=student.phone;

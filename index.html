@@ -69,8 +69,12 @@ input::placeholder{color:#9A9A9A;font-size:15px}
 const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
 
+// 12-13: 저장소를 못 쓰는 브라우저(인앱·사생활 보호)에서 첫 확인이 멈춰 로그인 버튼까지 죽지 않게
+function storageOk(){ try{ sessionStorage.setItem('__t','1'); sessionStorage.removeItem('__t'); return true; }catch(e){ return false; } }
+const NO_STORAGE = '이 브라우저는 로그인 정보를 저장할 수 없어요(앱 안 브라우저·사생활 보호 모드). 크롬·사파리 같은 일반 브라우저에서 다시 열어 주세요.';
 function goIfLoggedIn(){
-  const me = JSON.parse(sessionStorage.getItem('qhub_user')||'null');
+  let me = null;
+  try{ me = JSON.parse(sessionStorage.getItem('qhub_user')||'null'); }catch(e){ me = null; }
   if(me) location.replace(me.role==='admin' ? 'admin.html' : me.role==='learner' ? 'lecture.html' : 'dashboard.html');
 }
 goIfLoggedIn();
@@ -86,6 +90,7 @@ async function _doLogin(){
   const name  = document.getElementById('name').value.trim();
   const phone = document.getElementById('phone').value.trim().replace(/-/g,'');
   if(!name||!phone){ showMsg('이름과 비밀번호를 모두 입력해주세요.'); return }
+  if(!storageOk()){ showMsg(NO_STORAGE); return }
   const btn = document.getElementById('login-btn');
   btn.disabled=true; btn.textContent='확인 중...';
   try {
@@ -108,8 +113,10 @@ async function _doLogin(){
       btn.disabled=false; btn.innerHTML='입장하기<span class="arr">→</span>'; return;
     }
     const {token, user} = await res.json();
-    sessionStorage.setItem('qhub_token', token);
-    sessionStorage.setItem('qhub_user', JSON.stringify(user));
+    try{
+      sessionStorage.setItem('qhub_token', token);
+      sessionStorage.setItem('qhub_user', JSON.stringify(user));
+    }catch(e){ showMsg(NO_STORAGE); btn.disabled=false; btn.innerHTML='입장하기<span class="arr">→</span>'; return; }
     location.replace(user.role==='admin' ? 'admin.html' : 'dashboard.html');   // 기록에서 로그인 화면을 빼 «뒤로»로 돌아오지 않게(2026-11-30)
   } catch(e){ showMsg('서버 연결 오류가 발생했어요. 잠시 후 다시 시도해주세요.'); btn.disabled=false; btn.innerHTML='입장하기<span class="arr">→</span>' }
 }

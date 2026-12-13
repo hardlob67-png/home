@@ -107,6 +107,7 @@ textarea{resize:vertical;min-height:60px}
   .mobile-overlay{display:none;position:fixed;inset:0;z-index:98;background:rgba(0,0,0,.06)}
   .mobile-overlay.show{display:block}
 }
+body.edit-locked input[data-qi],body.edit-locked input[data-member],body.edit-locked select[data-member]{pointer-events:none;opacity:.55}   /* 12-13: 저장 중 편집 잠금 */
 </style>
 <link rel="stylesheet" href="admin-theme.css?v=20261130"><!-- 관리 화면 공통 B안 테마(11-30) — 되돌리려면 이 줄만 지움 -->
 </head>
@@ -253,6 +254,10 @@ textarea{resize:vertical;min-height:60px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
+// 12-13: 한 탭에서 로그아웃하면 같은 브라우저의 다른 탭도 함께 로그아웃(공용 PC에 관리자·학생 화면이 남지 않게)
+window.addEventListener('storage',function(e){if(e.key==='qhub_logout'&&e.newValue){try{sessionStorage.clear();}catch(_){}location.replace('index.html');}});
+function qhubLogoutAll(){try{localStorage.setItem('qhub_logout',String(Date.now()));}catch(_){}}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}   // 12-13: 화면·인쇄 창에 넣는 글자는 모두 이스케이프
 const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
 const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
 const HDR = {'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'};
@@ -286,7 +291,7 @@ async function loadTests(){
     return `<div class="card" style="cursor:pointer;padding:20px 24px;margin-bottom:10px" onclick="openTest('${t.id}')">
       <div style="display:flex;justify-content:space-between;align-items:center">
         <div>
-          <div style="font-size:16px;font-weight:700">${t.title}</div>
+          <div style="font-size:16px;font-weight:700">${esc(t.title)}</div>
           <div style="font-size:14px;color:var(--muted);margin-top:4px">${new Date(t.created_at).toLocaleDateString('ko-KR')}</div>
         </div>
         <div style="font-size:20px;color:var(--muted)">→</div>
@@ -331,7 +336,19 @@ async function deleteTest(){
 }
 
 // ===== 시험 상세 =====
-let savedQ = {}, savingAll = false;
+let savedQ = {}, savingAll = false, qSaving = false;
+// 12-13: 문항 저장·전체 저장 중에는 정답·배점·버전·답안을 고치지 못한다(보낸 것과 화면·채점 기준이 어긋나지 않게)
+function editLocked(){
+  if(!(savingAll||qSaving)) return false;
+  showToast(savingAll?'전체 저장 중이에요. 끝난 뒤에 고쳐 주세요':'문항 저장 중이에요. 끝난 뒤에 고쳐 주세요','err');
+  return true;
+}
+function setEditLock(on){ document.body.classList.toggle('edit-locked', !!on); }
+// 배점 있는 객관식 중 정답이 빈 문항 번호(버전별)
+function missingKeys(v){
+  const qs = v?(typeof v.questions==='string'?JSON.parse(v.questions):(v.questions||[])):[];
+  return qs.map((q,i)=>(q.type==='mc' && Number(q.points)>0 && String(q.answer==null?'':q.answer).trim()==='')?i+1:0).filter(Boolean);
+}
 function qKey(q){ try{ return JSON.stringify(typeof q==='string'?JSON.parse(q):(q||[])); }catch(e){ return String(q); } }
 function unsavedVersions(){ return (currentVersions||[]).filter(v=>savedQ[v.id]!==undefined && qKey(v.questions)!==savedQ[v.id]); }
 function blockIfUnsaved(){
@@ -377,7 +394,7 @@ async function loadVersions(){
   }
 
   tabs.innerHTML = currentVersions.map(v=>
-    `<button class="btn-outline ${v.id===selectedVersionId?'active':''}" onclick="selectVersion('${v.id}')">${v.name}</button>`
+    `<button class="btn-outline ${v.id===selectedVersionId?'active':''}" onclick="selectVersion('${esc(v.id)}')">${esc(v.name)}</button>`
   ).join('');
 
   showVersionDetail();
@@ -409,7 +426,7 @@ function showVersionDetail(){
   const totalPts = questions.reduce((s,q)=>s+(q.points||0),0);
 
   let html = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-    <div style="font-size:15px;color:var(--muted)">${v.name} · ${questions.length}문항 · 총 <span id="v-total-pts">${totalPts}</span>점</div>
+    <div style="font-size:15px;color:var(--muted)">${esc(v.name)} · ${questions.length}문항 · 총 <span id="v-total-pts">${totalPts}</span>점</div>
     <div class="row">
       <button class="btn-red" onclick="deleteVersion('${v.id}')">버전 삭제</button>
     </div>
@@ -448,7 +465,7 @@ function showVersionDetail(){
     const usedCats = [...new Set(questions.map(q=>q.category).filter(Boolean))];
 
     // 문항 편집 그리드
-    html += `<datalist id="cat-list">${usedCats.map(c=>`<option value="${c}">`).join('')}</datalist>
+    html += `<datalist id="cat-list">${usedCats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
     <div style="overflow-x:auto">
       <table style="width:100%;border-collapse:collapse;min-width:600px">
         <thead><tr>
@@ -471,7 +488,7 @@ function showVersionDetail(){
             ">${q.type==='mc'?'객관식':'주관식'}</button>
           </td>
           <td style="padding:4px">
-            <input type="text" list="cat-list" value="${q.category||''}" placeholder="-"
+            <input type="text" list="cat-list" value="${esc(q.category||'')}" placeholder="-"
               style="width:100%;text-align:center;padding:5px 2px;font-size:13px"
               data-qi="${i}" data-field="category" onchange="updateQField(${i},'category',this.value)">
           </td>
@@ -481,7 +498,7 @@ function showVersionDetail(){
           </td>
           <td style="padding:4px">
             ${q.type==='mc'
-              ?`<input type="text" value="${q.answer}" placeholder="정답" style="width:100%;text-align:center;padding:5px 2px;font-size:14px"
+              ?`<input type="text" value="${esc(q.answer)}" placeholder="정답" style="width:100%;text-align:center;padding:5px 2px;font-size:14px"
                   data-qi="${i}" data-field="answer" onchange="updateQField(${i},'answer',this.value)">`
               :'<span style="font-size:13px;color:var(--yellow);display:block;text-align:center">직접채점</span>'}
           </td>
@@ -654,9 +671,9 @@ function previewParsedExam(){
         <tbody>${parsedQuestions.map(q=>`<tr>
           <td style="padding:4px;text-align:center">${q.num}</td>
           <td style="padding:4px;text-align:center;color:${q.type==='mc'?'#6776D3':'#A7842D'}">${q.type==='mc'?'객관식':'주관식'}</td>
-          <td style="padding:4px;text-align:center;color:var(--muted)">${q.category||'-'}</td>
+          <td style="padding:4px;text-align:center;color:var(--muted)">${esc(q.category||'-')}</td>
           <td style="padding:4px;text-align:center">${q.points}</td>
-          <td style="padding:4px;text-align:center;font-weight:700">${q.answer||'-'}</td>
+          <td style="padding:4px;text-align:center;font-weight:700">${esc(q.answer||'-')}</td>
         </tr>`).join('')}</tbody>
       </table>
     </div>`;
@@ -711,6 +728,7 @@ async function generateQuestions(){
 function toggleQType(idx){
   const v = currentVersions.find(v=>v.id===selectedVersionId);
   if(!v) return;
+  if(editLocked()){ showVersionDetail(); return; }
   const questions = typeof v.questions==='string'?JSON.parse(v.questions):[...v.questions];
   questions[idx].type = questions[idx].type==='mc' ? 'sa' : 'mc';
   if(questions[idx].type==='sa') questions[idx].answer='';
@@ -746,6 +764,7 @@ document.addEventListener('keydown', function(e){
 function updateQField(idx, field, value){
   const v = currentVersions.find(v=>v.id===selectedVersionId);
   if(!v) return;
+  if(editLocked()){ showVersionDetail(); return; }
   const questions = typeof v.questions==='string'?JSON.parse(v.questions):[...v.questions];
   if(field==='points') questions[idx].points = Number(value);
   else questions[idx][field] = value;
@@ -761,21 +780,25 @@ function updateQField(idx, field, value){
 async function saveQuestions(){
   const v = currentVersions.find(v=>v.id===selectedVersionId);
   if(!v) return;
-  const questions = typeof v.questions==='string'?JSON.parse(v.questions):v.questions;
-
-  if(!(await okFetch(`${SUPA_URL}/rest/v1/test_versions?id=eq.${v.id}`,{
-    method:'PATCH',headers:HDR,
-    body:JSON.stringify({questions})
-  }))){ showToast('문항을 저장하지 못했어요. 다시 눌러 주세요','err'); return; }
-
-  savedQ[v.id]=qKey(questions);
-  showToast('문항 저장 완료 ✓','ok');
+  if(editLocked()) return;
+  // 12-13: 보내는 순간의 사본만 보내고, 저장된 기준(savedQ)도 그 사본으로 — 저장 중에는 편집 잠금
+  const sent = JSON.parse(JSON.stringify(typeof v.questions==='string'?JSON.parse(v.questions):v.questions));
+  qSaving = true; setEditLock(true);
+  let ok = false;
+  try{
+    ok = await okFetch(`${SUPA_URL}/rest/v1/test_versions?id=eq.${v.id}`,{method:'PATCH',headers:HDR,body:JSON.stringify({questions:sent})});
+  } finally { qSaving = false; setEditLock(false); }
+  if(!ok){ showToast('문항을 저장하지 못했어요. 다시 눌러 주세요','err'); return; }
+  savedQ[v.id]=qKey(sent);
+  const miss = missingKeys({questions:sent});
+  showToast(miss.length ? `문항 저장 완료 — 정답이 빈 객관식 ${miss.length}문항(${miss.slice(0,8).join(', ')}${miss.length>8?'…':''}번)이 있어 성적 저장은 막혀요` : '문항 저장 완료 ✓', miss.length?'err':'ok');
 }
 
 // 문항 추가
 function addMoreQuestions(){
   const v = currentVersions.find(v=>v.id===selectedVersionId);
   if(!v) return;
+  if(editLocked()) return;
   const count = prompt('추가할 문항 수를 입력하세요:','5');
   if(!count) return;
   const n = parseInt(count);
@@ -860,7 +883,7 @@ async function loadClassesForScoring(){
   document.getElementById('score-empty').innerHTML='반을 선택하세요';
   const cls = linked.grade_sessions.classes;
   if(cls){
-    sel.innerHTML = `<option value="">-- 반 선택 --</option><option value="${cls.id}">${cls.name}</option>`;
+    sel.innerHTML = `<option value="">-- 반 선택 --</option><option value="${esc(cls.id)}">${esc(cls.name)}</option>`;
   } else {
     sel.innerHTML = '<option value="">-- 반 선택 --</option>';
   }
@@ -927,10 +950,10 @@ async function loadScoringGrid(){
 
     return `<tr>
       <td class="sticky-col" style="left:0;color:var(--muted);font-size:14px;padding:6px;background:var(--card)">${mi+1}</td>
-      <td class="sticky-col name-cell" style="left:36px;background:var(--card)">${m.name}</td>
+      <td class="sticky-col name-cell" style="left:36px;background:var(--card)">${esc(m.name)}</td>
       <td class="sticky-col" style="left:116px;background:var(--card)">
         <select data-member="${m.id}" onchange="onVersionSelect(this)">
-          ${currentVersions.map(v=>`<option value="${v.id}" ${v.id===vId?'selected':''}>${v.name}</option>`).join('')}
+          ${currentVersions.map(v=>`<option value="${esc(v.id)}" ${v.id===vId?'selected':''}>${esc(v.name)}</option>`).join('')}
         </select>
       </td>
       ${Array.from({length:maxQ},(_,qi)=>{
@@ -946,7 +969,7 @@ async function loadScoringGrid(){
           if(q && q.type==='mc') cls = sc>0?'correct':'wrong';
         }
         return `<td><input class="${cls}" data-member="${m.id}" data-qnum="${qi+1}" data-row="${mi}"
-          value="${val}" placeholder="·"
+          value="${esc(val)}" placeholder="·"
           oninput="onResponseInput('${m.id}',${qi+1},this)"
           onfocus="this.select()"></td>`;
       }).join('')}
@@ -959,12 +982,14 @@ async function loadScoringGrid(){
 
 function onVersionSelect(selectEl){
   const memberId = selectEl.getAttribute('data-member');
+  if(editLocked()){ const r=scoringResponses[memberId]; if(r&&r.version_id) selectEl.value=r.version_id; return; }
   if(!scoringResponses[memberId]) scoringResponses[memberId]={responses:{},scores:{}};
   scoringResponses[memberId].version_id = selectEl.value;
   recalcStudent(memberId);
 }
 
 function onResponseInput(memberId, qnum, inputEl){
+  if(editLocked()){ const r=scoringResponses[memberId]; inputEl.value=(r&&r.responses&&r.responses[String(qnum)])||''; return; }
   if(!scoringResponses[memberId]) scoringResponses[memberId]={version_id:currentVersions[0].id,responses:{},scores:{}};
   scoringResponses[memberId].responses[String(qnum)] = inputEl.value;
   recalcStudent(memberId);
@@ -1025,6 +1050,9 @@ async function saveStudentScore(memberId, quiet){
   const r = scoringResponses[memberId] ? JSON.parse(JSON.stringify(scoringResponses[memberId])) : null;
   if(!r) return false;
   const member = scoringMembers.find(m=>m.id===memberId);
+  // 12-13: 배점 있는 객관식 정답이 비어 있으면 성적으로 확정하지 않는다(모두 0점으로 저장되는 사고 방지)
+  const miss = missingKeys(currentVersions.find(v=>v.id===r.version_id));
+  if(miss.length){ if(!quiet) showToast(`정답이 빈 객관식이 있어 저장하지 않았어요(${miss.slice(0,8).join(', ')}${miss.length>8?'…':''}번) — 정답을 넣고 «문항 저장» 뒤에 다시 해 주세요`,'err'); return false; }
 
   const res = await fetch(`${SUPA_URL}/rest/v1/test_responses?on_conflict=test_set_id,member_id`,{
     method:'POST',
@@ -1057,7 +1085,11 @@ async function saveAllScores(){
   if(!currentTest || blockIfUnsaved()) return;
   // 12-13: 저장하는 동안 시험·반 바꾸기를 막고, 시작할 때의 시험·학생 목록으로만 저장한다
   const test=currentTest, members=scoringMembers.slice();
-  savingAll=true;
+  // 12-13: 답안이 있는 학생이 쓰는 버전에 빈 정답이 있으면 시작하지 않는다
+  const usedV=new Set(members.filter(m=>scoringResponses[m.id]&&Object.keys(scoringResponses[m.id].responses||{}).length).map(m=>scoringResponses[m.id].version_id));
+  const bad=(currentVersions||[]).filter(v=>usedV.has(v.id)&&missingKeys(v).length);
+  if(bad.length){ showToast(`정답이 빈 객관식이 있는 버전이 있어요: ${bad.map(v=>v.name||'버전').join(', ')} — 정답을 넣고 «문항 저장» 뒤에 다시 해 주세요`,'err'); return; }
+  savingAll=true; setEditLock(true);
   const sc=document.getElementById('score-class'); if(sc) sc.disabled=true;
   let count=0, fail=0;
   try{
@@ -1068,7 +1100,7 @@ async function saveAllScores(){
         (await saveStudentScore(m.id, true)) ? count++ : fail++;
       }
     }
-  } finally { savingAll=false; if(sc) sc.disabled=false; }
+  } finally { savingAll=false; setEditLock(false); if(sc) sc.disabled=false; }
   if(fail) showToast(`${count}명 저장 · ${fail}명 실패 — 실패한 학생은 다시 저장해 주세요`,'err');
   else showToast(`${count}명 전체 저장 완료 ✓`,'ok');
 }
@@ -1096,7 +1128,7 @@ function showToast(msg,type='ok'){
   setTimeout(()=>t.classList.remove('show'),2500);
 }
 function toggleMore(){document.getElementById('mobile-more').classList.toggle('show');document.getElementById('mobile-overlay').classList.toggle('show')}
-function logout(){ sessionStorage.clear(); location.href='index.html' }
+function logout(){ qhubLogoutAll(); sessionStorage.clear(); location.href='index.html' }
 
 // 채점 그리드 Enter/Tab 이동
 document.addEventListener('keydown', function(e){
@@ -1153,7 +1185,7 @@ function renderStats(){
   let html=`<div style="display:flex;gap:6px;margin-bottom:16px">
     ${currentVersions.map(ver=>{
       const cnt=allScored.filter(m=>scoringResponses[m.id]?.version_id===ver.id).length;
-      return `<button onclick="statsVersionId='${ver.id}';renderStats()" class="btn-outline${ver.id===v.id?' active':''}" style="font-size:14px;padding:5px 12px">${ver.name} (${cnt}명)</button>`;
+      return `<button onclick="statsVersionId='${ver.id}';renderStats()" class="btn-outline${ver.id===v.id?' active':''}" style="font-size:14px;padding:5px 12px">${esc(ver.name)} (${cnt}명)</button>`;
     }).join('')}
   </div>`;
 
@@ -1210,7 +1242,7 @@ function renderStats(){
         const color=s.rate>=80?'#22A06B':s.rate>=50?'#C29A3B':'#E5484D';
         return `<div style="display:flex;align-items:center;gap:8px">
           <span style="font-size:13px;font-weight:700;min-width:32px;color:var(--muted)">${s.num}번</span>
-          <span style="font-size:12px;min-width:60px;color:var(--muted)">${s.category||''}</span>
+          <span style="font-size:12px;min-width:60px;color:var(--muted)">${esc(s.category||'')}</span>
           <div style="flex:1;height:18px;background:var(--surface);border-radius:4px;overflow:hidden;position:relative">
             <div style="height:100%;width:${s.rate}%;background:${color};border-radius:4px;transition:width .5s"></div>
           </div>
@@ -1226,7 +1258,7 @@ function renderStats(){
       <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap">
         ${worst.map((s,i)=>`<div style="flex:1;min-width:100px;background:${i===0?'rgba(239,68,68,.08)':'var(--surface)'};border:1px solid ${i===0?'rgba(239,68,68,.2)':'var(--border)'};border-radius:10px;padding:14px;text-align:center">
           <div style="font-size:20px;font-weight:800;color:var(--red)">${s.num}번</div>
-          <div style="font-size:13px;color:var(--muted);margin:4px 0">${s.category||''}</div>
+          <div style="font-size:13px;color:var(--muted);margin:4px 0">${esc(s.category||'')}</div>
           <div style="font-size:16px;font-weight:700;color:var(--red)">${s.rate}%</div>
         </div>`).join('')}
       </div>`;
@@ -1340,8 +1372,8 @@ function buildNoteHTML(note, testTitle){
       <div class="wn-logo">META ENGLISH</div>
       <div class="wn-title">오답노트</div>
       <div class="wn-info">
-        <span class="wn-name">${note.name}</span>
-        <span class="wn-test">${testTitle}</span>
+        <span class="wn-name">${esc(note.name)}</span>
+        <span class="wn-test">${esc(testTitle)}</span>
         <span class="wn-score">총점: ${note.total} · 오답: ${note.wrongCount}/${note.totalCount}문항</span>
       </div>
     </div>
@@ -1349,13 +1381,13 @@ function buildNoteHTML(note, testTitle){
       <div class="wn-item">
         <div class="wn-item-header">
           <span class="wn-qnum">${item.num}번</span>
-          <span class="wn-cat">${item.category||''}</span>
+          <span class="wn-cat">${esc(item.category||'')}</span>
           <span class="wn-pts">${item.earnedPoints}/${item.points}점</span>
         </div>
-        <div class="wn-body">${item.body.replace(/</g,'&lt;').replace(/\n/g,'<br>')}</div>
+        <div class="wn-body">${esc(item.body).replace(/\n/g,'<br>')}</div>
         <div class="wn-answer-row">
-          <div class="wn-wrong">내 답: <strong>${circleNums[item.studentAnswer]||item.studentAnswer||'미응답'}</strong></div>
-          <div class="wn-correct">정답: <strong>${circleNums[item.correctAnswer]||item.correctAnswer||'-'}</strong></div>
+          <div class="wn-wrong">내 답: <strong>${esc(circleNums[item.studentAnswer]||item.studentAnswer||'미응답')}</strong></div>
+          <div class="wn-correct">정답: <strong>${esc(circleNums[item.correctAnswer]||item.correctAnswer||'-')}</strong></div>
         </div>
         <div class="wn-memo">
           <div class="wn-memo-label">오답 메모</div>
@@ -1401,7 +1433,7 @@ function openPrintableNotes(studentNotes){
   if(!win){ alert('팝업이 막혀 인쇄 창을 열 수 없어요. 브라우저 설정에서 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요.'); return; }   // 12-12
   win.document.write(`<!DOCTYPE html><html><head>
     <meta charset="UTF-8">
-    <title>오답노트 - ${testTitle}</title>
+    <title>오답노트 - ${esc(testTitle)}</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
     <style>${getNotesCSS()}</style>
   </head><body>

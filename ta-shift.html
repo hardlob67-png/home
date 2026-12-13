@@ -73,10 +73,14 @@ async function rpc(fn, body){
 
 function say(text, kind){ const m=$('msg'); m.textContent=text; m.className='msg '+(kind||''); }
 
-// 12-12: 서버는 이름을 가려(홍○○) 보내므로 «신청됨»은 이 기기에서 신청에 성공한 자리로만 표시한다(같은 칸 중복은 서버가 dup 으로 막음)
-function myKey(){ return 'ta_mine:' + normName(nm.value); }
-function myCodes(){ try{ return JSON.parse(localStorage.getItem(myKey())||'[]'); }catch(_){ return []; } }
-function addMine(code){ try{ const a=myCodes(); if(!a.includes(code)){ a.push(code); localStorage.setItem(myKey(), JSON.stringify(a)); } }catch(_){} }
+// 12-12: 서버는 이름을 가려(홍○○) 보내므로 «신청됨»은 이 기기에서 신청에 성공한 자리로만 표시한다
+// 12-13: 신청할 때 서버가 준 확인값(ticket)을 이 기기에 두고, 목록을 받을 때마다 «아직 명단에 있는지» 서버에 묻는다
+//        (관리자가 취소하면 신청됨이 풀리고 다시 신청할 수 있다 · 신청 버튼을 누른 순간의 이름으로 저장)
+const TK = 'ta_tickets';
+function tickets(){ try{ const a = JSON.parse(localStorage.getItem(TK)||'[]'); return Array.isArray(a) ? a : []; }catch(_){ return []; } }
+function addTicket(name, code, t){ try{ const a = tickets().filter(x => x.t !== t); a.push({name, code, t}); localStorage.setItem(TK, JSON.stringify(a.slice(-50))); }catch(_){} }
+let liveCodes = new Set();   // 서버가 «아직 명단에 있음»이라고 확인한 이 기기의 신청
+function myCodes(){ const me = normName(nm.value); return tickets().filter(x => x.name === me && liveCodes.has(x.code + '|' + x.t)).map(x => x.code); }
 function render(){
   const me = normName(nm.value);
   const mineCodes = me ? myCodes() : [];
@@ -96,9 +100,21 @@ function render(){
   }).join('');
 }
 
+let loadSeq = 0;
 async function load(){
-  try{ slots = await rpc('ta_shift_status'); render(); }
-  catch(e){ $('slots').innerHTML=''; say('목록을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.', 'err'); }
+  const my = ++loadSeq;   // 12-13: 마지막으로 시작한 조회의 응답만 쓴다(늦게 온 옛 응답이 최신 자리 수를 덮지 않게)
+  try{
+    const all = tickets();
+    const [st, mine] = await Promise.all([rpc('ta_shift_status'), all.length ? rpc('ta_shift_mine', {p_tickets: all.map(x => x.t)}) : Promise.resolve([])]);
+    if(my !== loadSeq) return;
+    slots = st;
+    const live = new Set((mine||[]).map(String));
+    liveCodes = new Set(all.filter(x => live.has(x.code)).map(x => x.code + '|' + x.t));
+    // 명단에서 빠진(취소된) 기록은 이 기기에서도 지운다
+    try{ localStorage.setItem(TK, JSON.stringify(all.filter(x => live.has(x.code)))); }catch(_){}
+    render();
+  }
+  catch(e){ if(my !== loadSeq) return; $('slots').innerHTML=''; say('목록을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.', 'err'); }
 }
 
 $('slots').addEventListener('click', async ev => {
@@ -109,13 +125,14 @@ $('slots').addEventListener('click', async ev => {
   const slot = slots.find(s => s.code === b.dataset.slot);
   busy = true; render(); say('신청 중…');
   try{
-    const res = await rpc('ta_shift_apply', {p_slot:b.dataset.slot, p_name:name});
+    const code = b.dataset.slot;
+    const res = String(await rpc('ta_shift_apply', {p_slot:code, p_name:name}));
     const label = slot ? slot.label : '';
-    if(res === 'ok' || res === 'dup') addMine(b.dataset.slot);
-    if(res === 'ok')        say(`${label} 신청 완료!`, 'ok');
+    if(res.startsWith('ok:')){ addTicket(name, code, res.slice(3)); say(`${label} 신청 완료!`, 'ok'); }
+    else if(res === 'ok')   say(`${label} 신청 완료!`, 'ok');
     else if(res === 'full') say(`${label}은(는) 방금 마감됐어요.`, 'err');
     else if(res === 'closed') say(`${label}은(는) 이미 시작한 근무라 신청할 수 없어요.`, 'err');
-    else if(res === 'dup')  say(`이미 ${label}에 신청돼 있어요.`, 'ok');
+    else if(res === 'dup')  say(myCodes().includes(code) ? `이미 ${label}에 신청돼 있어요.` : `${label}에 «${name}» 이름이 이미 있어요. 다른 사람이면 이름 뒤에 구분을 붙여(예: ${name}B) 다시 신청해 주세요.`, 'err');
     else if(res === 'bad_name') say('이름은 1~20자로 써 주세요.', 'err');
     else say('신청하지 못했어요. 새로고침 뒤 다시 해 주세요.', 'err');
   }catch(e){

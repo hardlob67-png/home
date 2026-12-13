@@ -111,7 +111,11 @@ html[data-theme=dark] .ko{background:#1F2430;color:#C9CED9}
   </div>
 </div>
 
+<script>/* 12-13: 로그아웃·계정 바꾼 뒤 «뒤로 가기»로 옛 학생의 화면·답안이 보이지 않게(단어·문장 퀴즈와 같게) */(function(){var t0=null;try{t0=sessionStorage.getItem('qhub_token');}catch(e){}addEventListener('pageshow',function(e){var t=null;try{t=sessionStorage.getItem('qhub_token');}catch(_){}if(e.persisted&&t!==t0)location.reload();});})();</script>
 <script>
+// 12-13: 한 탭에서 로그아웃하면 같은 브라우저의 다른 탭도 함께 로그아웃(공용 PC에 관리자·학생 화면이 남지 않게)
+window.addEventListener('storage',function(e){if(e.key==='qhub_logout'&&e.newValue){try{sessionStorage.clear();}catch(_){}location.replace('index.html');}});
+function qhubLogoutAll(){try{localStorage.setItem('qhub_logout',String(Date.now()));}catch(_){}}
 // 로그인 가드(다른 퀴즈 페이지와 동일). iframe 안에서도 sessionStorage 공유.
 var user=null; try{ user=JSON.parse(sessionStorage.getItem('qhub_user')||'null'); }catch(e){}
 if(!user){ location.href='index.html'; }
@@ -125,11 +129,11 @@ function goBack(){
   try{ if(window.parent && window.parent!==window){ window.parent.postMessage({type:'wordquiz-close'},'*'); } }catch(e){}
   if(cur>=0){ showList(); } else { location.href='dashboard.html'; }
 }
-// 12-13: 퀴즈 기록은 로그인한 사람별로(같은 기기를 여러 학생이 쓰면 섞이던 문제). 예전 키의 기록은 처음 연 사람에게 한 번 옮긴다
+// 12-13: 퀴즈 기록은 로그인한 사람별로(같은 기기를 여러 학생이 쓰면 섞이던 문제). 주인을 알 수 없는 예전 공용 기록은 옮기지 않고 버린다
 var UPFX='u:'+((user&&user.id)||'guest')+':';
 function bestKey(no){
   var k='ldict_best_'+(ROUND?ROUND.id:'')+'_'+no;
-  try{ if(localStorage.getItem(UPFX+k)===null){ var o=localStorage.getItem(k); if(o!==null){ localStorage.setItem(UPFX+k,o); localStorage.removeItem(k); } } }catch(e){}
+  try{ if(localStorage.getItem(k)!==null) localStorage.removeItem(k); }catch(e){}
   return UPFX+k;
 }
 

@@ -595,6 +595,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+// 12-13: 한 탭에서 로그아웃하면 같은 브라우저의 다른 탭도 함께 로그아웃(공용 PC에 관리자·학생 화면이 남지 않게)
+window.addEventListener('storage',function(e){if(e.key==='qhub_logout'&&e.newValue){try{sessionStorage.clear();}catch(_){}location.replace('index.html');}});
+function qhubLogoutAll(){try{localStorage.setItem('qhub_logout',String(Date.now()));}catch(_){}}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function ja(s){return esc(JSON.stringify(String(s==null?'':s)))}   // onclick 인자용(12-12)
 function kstYmd(d){ return new Date(Date.now() + 9*3600e3 + (d||0)*86400e3).toISOString().slice(0,10); }   // 12-12: 한국 날짜(오전 9시 전에 어제로 잡히던 문제)
@@ -721,6 +724,7 @@ async function selectSessionCard(sessionId){
   const data = await res.json();
   if(seq !== navSeq || selectedClassId !== cls) return;          // 그 사이 다른 반·성적표를 골랐다
   if(!res.ok || !Array.isArray(data) || !data.length){ showToast('성적표를 열지 못했어요','err'); return; }
+  if(String(data[0].class_id||'') !== String(cls||'')){ showToast('다른 반의 성적표예요. 목록을 다시 열어 주세요','err'); return; }   // 12-13
   currentSession = data[0];
   currentSession.columns = typeof currentSession.columns==='string'?JSON.parse(currentSession.columns):currentSession.columns;
   if(Array.isArray(currentSession.columns)){   // 12-12: 예전에 겹치게 만든 항목은 한 번만 보여 준다(같은 칸이라 점수가 같이 바뀜)
@@ -771,6 +775,7 @@ async function createSession(){
 
   const btn = document.getElementById('btn-create-session');
   btn.disabled=true; btn.textContent='생성 중...';
+  const seq0 = navSeq;   // 12-13: 만드는 사이 다른 화면으로 옮겼으면 그 화면을 바꾸지 않는다
   try{
     const res = await fetch(`${SUPA_URL}/rest/v1/grade_sessions`,{
       method:'POST', headers:{...HDR,'Prefer':'return=representation'},
@@ -780,13 +785,20 @@ async function createSession(){
     if(res.ok && data.length){
       closeModal();
       document.getElementById('new-session-title').value='';
-      selectedClassId = classId;
-      // 반 이름 가져오기
-      const cRes = await fetch(`${SUPA_URL}/rest/v1/classes?id=eq.${classId}&select=name`,{headers:HDR});
-      const cData = await cRes.json();
-      if(cData.length) selectedClassName = cData[0].name;
-      await selectSessionCard(data[0].id);
-      showToast('성적표 생성 완료 ✓','ok');
+      if(seq0 !== navSeq){ showToast('성적표를 만들었어요(그 반 목록에서 열 수 있어요)','ok'); }
+      else {
+        // 12-13: 반 id·반 이름·목록 제목을 한 번에 바꾼다(다른 반으로 만들었을 때 옛 반 제목이 남지 않게)
+        const cRes = await fetch(`${SUPA_URL}/rest/v1/classes?id=eq.${encodeURIComponent(classId)}&select=name`,{headers:HDR});
+        const cData = cRes.ok ? await cRes.json() : [];
+        if(seq0 !== navSeq){ showToast('성적표를 만들었어요(그 반 목록에서 열 수 있어요)','ok'); }
+        else {
+          selectedClassId = classId;
+          selectedClassName = (cData[0] && cData[0].name) || '';
+          document.getElementById('selected-class-title').textContent = selectedClassName;
+          await selectSessionCard(data[0].id);
+          showToast('성적표 생성 완료 ✓','ok');
+        }
+      }
     } else { showToast('생성 실패','err') }
   }catch(e){ showToast('서버 오류','err') }
   btn.disabled=false; btn.textContent='만들기';
@@ -926,8 +938,11 @@ function showNamePopup(e, memberId, name, phone, studentPhone){
   popup.classList.add('show'); fitPopup(popup);
 }
 
-function popupStudentInfo(){
+async function popupStudentInfo(){
   document.getElementById('name-popup').classList.remove('show');
+  // 12-13: 정보 창은 지금 회원 표의 번호로 연다
+  const fr = await freshPhones([{id: popupMemberId}]);
+  if(fr && fr.length){ popupMemberPhone = fr[0].phone || ''; popupStudentPhone = fr[0].student_phone || ''; }
   document.getElementById('info-popup-name').textContent = popupMemberName;
   document.getElementById('info-parent-phone').value = popupMemberPhone;
   document.getElementById('info-student-phone').value = popupStudentPhone;
@@ -945,12 +960,17 @@ async function saveStudentInfo(){
   const sphone = document.getElementById('info-student-phone').value.trim();
   if(!phone){showToast('보호자번호는 필수입니다','err');return}
   try{
-    const body = {phone};
-    body.student_phone = sphone||null;
-    await fetch(`${SUPA_URL}/rest/v1/members?id=eq.${popupMemberId}`,{
-      method:'PATCH',headers:{...HDR,'Prefer':'return=minimal'},body:JSON.stringify(body)
+    const body = {phone: phone.replace(/\D/g,'')};
+    body.student_phone = sphone ? sphone.replace(/\D/g,'') : null;
+    // 12-13: 실제로 바뀐 줄을 돌려받아 확인하고, 화면의 번호 캐시도 모두 고친다
+    const r = await fetch(`${SUPA_URL}/rest/v1/members?id=eq.${encodeURIComponent(popupMemberId)}&select=id,phone,student_phone`,{
+      method:'PATCH',headers:{...HDR,'Prefer':'return=representation'},body:JSON.stringify(body)
     });
-    popupMemberPhone=phone; popupStudentPhone=sphone;
+    const rows = r.ok ? await r.json().catch(()=>[]) : [];
+    if(!r.ok || !rows.length){ showToast('수정하지 못했어요(권한·연결을 확인해 주세요)','err'); return; }
+    popupMemberPhone=rows[0].phone; popupStudentPhone=rows[0].student_phone||'';
+    (typeof smsMemberList!=='undefined'?smsMemberList:[]).forEach(m=>{ if(m.id===popupMemberId){ m.phone=rows[0].phone; m.student_phone=rows[0].student_phone; } });
+    loadGrid();   // 표의 이름 칸(번호 포함)도 새 번호로
     document.getElementById('info-popup').classList.remove('show');
     showToast('학생 정보 수정 완료 ✓','ok');
   }catch(e){showToast('수정 실패','err')}
@@ -1012,12 +1032,15 @@ async function saveClinicPopup(){
     if(loc) location = JSON.stringify({name:loc.name, address:loc.address, link:loc.naver_link});
   }
 
-  await fetch(`${SUPA_URL}/rest/v1/clinics`,{
+  // 12-13: 예약에 적는 번호는 지금 회원 표의 번호 · 저장 실패는 알린다
+  const fr = await freshPhones([{id: popupMemberId}]);
+  if(!fr || !fr.length){ showToast('지금 번호를 확인하지 못해 예약하지 않았어요','err'); return; }
+  const cr = await fetch(`${SUPA_URL}/rest/v1/clinics`,{
     method:'POST',headers:HDR,
     body:JSON.stringify({
       member_id:popupMemberId,
       member_name:popupMemberName,
-      member_phone:popupMemberPhone,
+      member_phone:fr[0].phone,
       clinic_date:date,
       clinic_time:clinicSelectedTime,
       memo:memo,
@@ -1025,6 +1048,7 @@ async function saveClinicPopup(){
     })
   });
 
+  if(!cr.ok){ showToast('클리닉 예약을 저장하지 못했어요','err'); return; }
   document.getElementById('clinic-popup').classList.remove('show');
   showToast(`${popupMemberName} 클리닉 ${date} ${clinicSelectedTime} 예약 완료 ✓`,'ok');
   loadClinicSummary();
@@ -1179,8 +1203,12 @@ function showColMenu(e, colIdx, colName){
 }
 
 async function openTestLink(colName){
+  // 12-13: 창을 연 성적표·항목·화면 번호를 고정 — 목록을 기다리는 사이 다른 성적표로 옮겼으면 창을 띄우지 않는다
+  const seq=navSeq, sid=currentSession&&currentSession.id;
+  if(!sid) return;
   const res=await fetch(`${SUPA_URL}/rest/v1/test_sets?select=id,title&order=created_at.desc`,{headers:HDR});
   const tests=await res.json();
+  if(seq!==navSeq || !currentSession || currentSession.id!==sid) return;
   if(!Array.isArray(tests)||!tests.length){showToast('등록된 시험이 없습니다. 실전테스트에서 먼저 만들어주세요.','err');return}
 
   const existing=document.getElementById('test-link-modal');
@@ -1196,18 +1224,19 @@ async function openTestLink(colName){
     </select>
     <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end">
       <button class="btn-sm" onclick="document.getElementById('test-link-modal').remove()">취소</button>
-      <button class="btn-primary" onclick="saveTestLink(${ja(colName)})">연결</button>
+      <button class="btn-primary" onclick="saveTestLink(${ja(colName)},${ja(sid)})">연결</button>
     </div>
   </div>`;
   document.body.appendChild(div);
 }
 
-async function saveTestLink(colName){
+async function saveTestLink(colName, sid){
   const testId=document.getElementById('test-link-select').value;
   if(!testId) return;
+  if(!currentSession || currentSession.id!==sid){ document.getElementById('test-link-modal').remove(); showToast('다른 성적표로 옮겨서 연결하지 않았어요. 다시 눌러 주세요','err'); return; }
   try{
     // 기존 연결 해제 (같은 세션의 같은 컬럼)
-    const oldRes=await fetch(`${SUPA_URL}/rest/v1/test_sets?grade_session_id=eq.${currentSession.id}&grade_column=eq.${encodeURIComponent(colName)}&select=id`,{headers:HDR});
+    const oldRes=await fetch(`${SUPA_URL}/rest/v1/test_sets?grade_session_id=eq.${sid}&grade_column=eq.${encodeURIComponent(colName)}&select=id`,{headers:HDR});
     const oldTests=await oldRes.json();
     for(const t of (oldTests||[])){
       await fetch(`${SUPA_URL}/rest/v1/test_sets?id=eq.${t.id}`,{method:'PATCH',headers:{...HDR,'Prefer':'return=minimal'},body:JSON.stringify({grade_session_id:null,grade_column:null})});
@@ -1215,9 +1244,10 @@ async function saveTestLink(colName){
     // 새 연결
     await fetch(`${SUPA_URL}/rest/v1/test_sets?id=eq.${testId}`,{
       method:'PATCH',headers:{...HDR,'Prefer':'return=minimal'},
-      body:JSON.stringify({grade_session_id:currentSession.id,grade_column:colName})
+      body:JSON.stringify({grade_session_id:sid,grade_column:colName})
     });
     document.getElementById('test-link-modal').remove();
+    if(!currentSession || currentSession.id!==sid) return;
     showToast('시험 연결 완료 ✓','ok');
     loadGrid();
   }catch(e){showToast('연결 실패','err')}
@@ -1407,10 +1437,10 @@ function showToast(msg,type='ok'){
   setTimeout(()=>t.classList.remove('show'),2500);
 }
 function toggleMore(){document.getElementById('mobile-more').classList.toggle('show');document.getElementById('mobile-overlay').classList.toggle('show')}
-function logout(){ sessionStorage.clear(); location.href='index.html' }
+function logout(){ qhubLogoutAll(); sessionStorage.clear(); location.href='index.html' }
 
 // ===== 마킹지 입력 모달 =====
-let scoringModalTestId='', scoringModalMemberId='', scoringModalMemberName='';
+let scoringModalTestId='', scoringModalMemberId='', scoringModalMemberName='', scoringModalLink=null;
 let scoringModalVersions=[], scoringModalResp={};
 
 // 12-13: 마킹지는 «마지막으로 연 학생»만 그린다 · 저장 중에는 다른 학생을 열지 않는다(저장 대상이 바뀌지 않게)
@@ -1430,6 +1460,8 @@ async function openScoringModal(e, testSetId, memberId, memberName){
   // 12-12: 기존 답안을 못 읽었으면 빈 답안지로 열지 않는다(저장하면 기존 답이 지워짐)
   if(!Array.isArray(existing) || !Array.isArray(versions)){ showToast('기존 채점 기록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요','err'); return; }
   scoringModalTestId=testSetId;
+  // 12-13: 연 순간의 성적표·항목을 고정(저장 때 시험 연결이 바뀌었으면 멈춘다)
+  scoringModalLink = currentSession ? {sid: currentSession.id, col: Object.keys(testColMap||{}).find(k=>testColMap[k]===testSetId) || null} : null;
   scoringModalMemberId=memberId;
   scoringModalMemberName=memberName;
   scoringModalVersions = versions;
@@ -1561,10 +1593,18 @@ async function saveScoringModal(){
   if(!v) return;
   scoringSaving = true;
   const btns = [...document.querySelectorAll('#modal-scoring button')]; btns.forEach(b=>b.disabled=true);
-  try { await saveScoringModalNow(v, vId, scoringModalTestId, scoringModalMemberId, scoringModalMemberName); } finally { scoringSaving = false; btns.forEach(b=>b.disabled=false); }
+  try { await saveScoringModalNow(v, vId, scoringModalTestId, scoringModalMemberId, scoringModalMemberName, scoringModalLink); } finally { scoringSaving = false; btns.forEach(b=>b.disabled=false); }
 }
 // 저장을 시작한 순간의 시험·학생으로 고정(매개변수가 같은 이름의 전역을 가린다)
-async function saveScoringModalNow(v, vId, scoringModalTestId, scoringModalMemberId, scoringModalMemberName){
+async function saveScoringModalNow(v, vId, scoringModalTestId, scoringModalMemberId, scoringModalMemberName, link){
+  // 12-13: 저장 전에 시험 연결이 연 때와 같은지 확인(다른 선생님이 다른 성적표에 다시 연결했으면 점수를 그쪽에 넣지 않는다)
+  const lRes = await fetch(`${SUPA_URL}/rest/v1/test_sets?id=eq.${encodeURIComponent(scoringModalTestId)}&select=grade_session_id,grade_column`,{headers:HDR}).catch(()=>null);
+  const lData = lRes && lRes.ok ? await lRes.json().catch(()=>null) : null;
+  if(!Array.isArray(lData) || !lData.length){ showToast('시험 연결을 확인하지 못해 저장하지 않았어요. 다시 눌러 주세요','err'); return; }
+  const L = lData[0];
+  if(link && link.col && (String(L.grade_session_id||'') !== String(link.sid) || L.grade_column !== link.col)){
+    showToast('그 사이 이 시험의 성적표 연결이 바뀌어 저장하지 않았어요. 마킹지를 닫고 다시 열어 주세요','err'); return;
+  }
   const questions = typeof v.questions==='string'?JSON.parse(v.questions):v.questions;
   rescoreModal(questions);   // 12-12: 저장 직전 지금 버전 기준으로 다시 채점
   let total=0, max=0;
@@ -1589,11 +1629,9 @@ async function saveScoringModalNow(v, vId, scoringModalTestId, scoringModalMembe
 
   if(res.ok){
     // 성적표에도 반영
-    const testRes = await fetch(`${SUPA_URL}/rest/v1/test_sets?id=eq.${scoringModalTestId}&select=grade_session_id,grade_column`,{headers:HDR});
-    const testData = testRes.ok ? await testRes.json().catch(()=>null) : null;
-    if(!Array.isArray(testData)){ showToast('채점은 저장했지만 성적표 반영 실패 — 다시 저장해 주세요','err'); return }
-    if(testData.length && testData[0].grade_session_id && testData[0].grade_column){
-      const ts = testData[0];
+    // 12-13: 위에서 확인한 연결(L)로만 반영한다
+    if(L.grade_session_id && L.grade_column){
+      const ts = L;
       // 12-12: 이 칸만 DB 에서 합친다(다른 칸·다른 선생님 입력은 그대로)
       const pRes = await fetch(`${SUPA_URL}/rest/v1/rpc/grade_patch`,{
         method:'POST', headers:HDR,
@@ -1633,6 +1671,17 @@ function getSmsPhones(member, target){
 }
 
 let smsLoading = false, smsSending = false;
+// 12-13: 보내기 직전에 회원 id 로 지금 번호를 다시 읽는다(창을 연 뒤 바뀐 번호·옛 캐시로 보내지 않게). 못 읽으면 null
+async function freshPhones(list){
+  const ids = [...new Set(list.map(m=>m.id))], map = {};
+  for(let i=0;i<ids.length;i+=100){
+    const chunk = ids.slice(i,i+100);
+    const r = await fetch(`${SUPA_URL}/rest/v1/members?id=in.(${chunk.join(',')})&select=id,name,phone,student_phone`,{headers:HDR}).catch(()=>null);
+    if(!r || !r.ok) return null;
+    (await r.json()).forEach(x=>{ map[x.id]=x; });
+  }
+  return list.map(m=>{ const x = map[m.id]; if(!x) return null; Object.assign(m, {phone:x.phone, student_phone:x.student_phone}); return m; }).filter(Boolean);
+}
 async function loadSmsMembers(){
   // 12-12: 새 명단을 받기 전에 옛 반 명단을 비우고, 받는 동안·실패 때는 발송을 막는다
   smsMemberList = []; smsLoading = true;
@@ -1738,8 +1787,12 @@ function getReportMsg(name, memberId, sid, tmpl){
 }
 
 async function sendOneReport(memberId, name){
-  const m = smsMemberList.find(x=>x.id===memberId);
-  if(!m) return;
+  const m0 = smsMemberList.find(x=>x.id===memberId);
+  if(!m0) return;
+  const fr = await freshPhones([m0]);
+  if(!fr){ showToast('지금 번호를 확인하지 못해 보내지 않았어요','err'); return; }
+  if(!fr.length){ showToast('그 사이 지워진 회원이에요','err'); return; }
+  const m = fr[0];
   const msg = getReportMsg(name, memberId);
   const phones = getSmsPhones(m);
   let ok=false;
@@ -1757,9 +1810,10 @@ async function sendBulkReport(){
   smsSending = true;
   const status = document.getElementById('sms-report-status');
   let sent=0, fail=0, skip=0;
-  const list = smsMemberList.slice();   // 12-12: 보내기 시작한 명단으로 끝까지
   const sid = currentSession && currentSession.id, tmpl = document.getElementById('sms-template-report').value, target = smsTarget;
   if(!sid){ smsSending = false; return; }
+  const list = await freshPhones(smsMemberList.slice());   // 12-12: 보내기 시작한 명단으로 끝까지 · 12-13: 지금 번호로
+  if(!list){ smsSending = false; showToast('지금 번호를 확인하지 못해 보내지 않았어요','err'); return; }
   try{
   for(const m of list){
     if(!getSmsPhones(m, target).length){ skip++; continue; }
@@ -1800,7 +1854,8 @@ async function sendBulkCustom(){
   smsSending = true;
   const status = document.getElementById('sms-bulk-status');
   let sent=0, fail=0;
-  const list = smsMemberList.slice();   // 12-12: 보내기 시작한 명단으로 끝까지
+  const list = await freshPhones(smsMemberList.slice());   // 12-12: 보내기 시작한 명단으로 끝까지 · 12-13: 지금 번호로
+  if(!list){ smsSending = false; showToast('지금 번호를 확인하지 못해 보내지 않았어요','err'); return; }
   const target = smsTarget;             // 12-13: 보내는 도중 대상(보호자·학생)을 바꿔도 처음 고른 대로
   try{
   for(const m of list){
@@ -1844,8 +1899,11 @@ async function sendSingleMsg(){
   if(!opt||!opt.value){ showToast('학생을 선택해주세요','err'); return }
   const msg = document.getElementById('sms-single-msg').value.trim();
   if(!msg){ showToast('메시지를 입력해주세요','err'); return }
-  const m = smsMemberList.find(x=>x.id===opt.value);
-  if(!m) return;
+  const m0 = smsMemberList.find(x=>x.id===opt.value);
+  if(!m0) return;
+  const fr = await freshPhones([m0]);
+  if(!fr || !fr.length){ showToast(fr ? '그 사이 지워진 회원이에요' : '지금 번호를 확인하지 못해 보내지 않았어요','err'); return; }
+  const m = fr[0];
   const name = m.name;
   const text = msg.replace(/\{이름\}/g, name);
   const phones = getSmsPhones(m);
@@ -1868,11 +1926,12 @@ const DEFAULT_QUICK_MSGS = [
 
 // 12-13: 퀵 메시지는 로그인한 사람별로 이 기기에 둔다(다른 사람이 같은 PC 에서 로그인해도 안 보이게). 학생 이름·번호 같은 개인 정보는 넣지 않는다 — {이름} 자리표시만
 const QUICK_KEY = 'meta_quick_msgs:' + ((user && user.id) || '');
-try { const old = localStorage.getItem('meta_quick_msgs'); if(old && !localStorage.getItem(QUICK_KEY)) localStorage.setItem(QUICK_KEY, old); localStorage.removeItem('meta_quick_msgs'); } catch(e) {}
+// 12-13: 옛 공용 키는 누구 것인지 알 수 없어 버리고, 사람별 퀵 메시지도 이 기기에 남기지 않는다(탭을 닫거나 로그아웃하면 지워지는 sessionStorage)
+try { localStorage.removeItem('meta_quick_msgs'); Object.keys(localStorage).filter(k=>k.startsWith('meta_quick_msgs:')).forEach(k=>localStorage.removeItem(k)); } catch(e) {}
 function getQuickMsgs(){
-  try { const saved = localStorage.getItem(QUICK_KEY); return saved ? JSON.parse(saved) : DEFAULT_QUICK_MSGS; } catch(e) { return DEFAULT_QUICK_MSGS; }
+  try { const saved = sessionStorage.getItem(QUICK_KEY); return saved ? JSON.parse(saved) : DEFAULT_QUICK_MSGS; } catch(e) { return DEFAULT_QUICK_MSGS; }
 }
-function setQuickMsgs(msgs){ try { localStorage.setItem(QUICK_KEY, JSON.stringify(msgs)); } catch(e) {} }
+function setQuickMsgs(msgs){ try { sessionStorage.setItem(QUICK_KEY, JSON.stringify(msgs)); } catch(e) {} }
 
 function renderQuickBtns(){
   const msgs = getQuickMsgs();
@@ -2003,12 +2062,18 @@ async function loadClassFiles(){
     const res=await fetch(`${SUPA_URL}/rest/v1/class_files?class_id=eq.${selectedClassId}&select=*&order=created_at.desc`,{headers:HDR});
     const files=await res.json();
     if(!Array.isArray(files)||!files.length){el.innerHTML='<div style="text-align:center;color:var(--muted);padding:20px;font-size:15px">파일이 없습니다</div>';return}
+    // 12-13: 자료실 비공개 — 관리자 화면도 10분짜리 서명 주소로 연다
+    const signed={};
+    try{
+      const sr=await fetch(`${SUPA_URL}/storage/v1/object/sign/class-files`,{method:'POST',headers:{...HDR,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:600,paths:files.map(f=>f.file_path)})});
+      if(sr.ok) (await sr.json()).forEach(x=>{ if(x.signedURL) signed[x.path]=SUPA_URL+'/storage/v1'+x.signedURL; });
+    }catch(_){}
     el.innerHTML=files.map(f=>{
       const size=f.file_size?(f.file_size/1024).toFixed(0)+'KB':'';
       const date=new Date(f.created_at).toLocaleDateString('ko-KR',{month:'short',day:'numeric'});
       const ext=(f.file_name.split('.').pop()||'').toLowerCase();
       const icon=ext==='pdf'?'📄':ext==='jpg'||ext==='png'||ext==='jpeg'?'🖼':ext==='mp3'||ext==='mp4'?'🎬':'📎';
-      const url=`${SUPA_URL}/storage/v1/object/public/class-files/${String(f.file_path).split('/').map(encodeURIComponent).join('/')}`;
+      const url=signed[f.file_path]||'#';
       return `<div style="display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:6px">
         <span style="font-size:22px">${icon}</span>
         <a href="${esc(url)}" target="_blank" rel="noopener" style="flex:1;min-width:0;color:var(--text);text-decoration:none;font-size:15px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.file_name)}</a>
