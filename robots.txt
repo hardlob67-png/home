@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /admin.html
+Disallow: /*-admin.html
+
+Sitemap: https://xn--oh5bnfltpyu64c.com/sitemap.xml
