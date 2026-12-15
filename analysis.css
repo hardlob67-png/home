@@ -1,0 +1,36 @@
+/* 시험 분석 글 공용 모양(2026-12-16) — 학원 분석지처럼: 남색 머리띠, 본문은 굵은 소제목·가는 줄, 적중 비교는 위아래로 붙은 상자.
+   쓰는 글: 262f단대1·262f휘문1·262m단대1·261m휘문1. 새 분석 글도 <header class="head"> · <main> · <footer class="foot"> 와 .cmp(시험 p + 우리 자료 p.ours) 꼴로 쓰면 그대로 맞는다. */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:auto;text-size-adjust:auto}
+body{margin:0;background:#fff;color:#111;font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:17px;line-height:1.8;word-break:keep-all;overflow-wrap:anywhere}
+
+.head{background:#0D132B;color:#fff}
+.head .in,main,.foot{max-width:760px;margin:0 auto;padding-left:22px;padding-right:22px}
+.head .in{padding-top:16px;padding-bottom:34px}
+.head a{color:#fff;font-size:14px;text-decoration:none}
+.head a:hover{text-decoration:underline;text-underline-offset:3px}
+.head h1{margin:26px 0 0;font-size:27px;line-height:1.4;font-weight:700}
+.head .date{margin-top:8px;font-size:15px}
+
+main{padding-top:30px;padding-bottom:6px}
+p{margin:0 0 1em}
+h2{margin:2em 0 .4em;font-size:1.08em;font-weight:700}
+h2.sec{margin-top:2.6em;padding-bottom:.35em;border-bottom:2px solid #111;font-size:1.2em}
+u{text-underline-offset:3px}
+
+/* 적중 비교: 시험(흰 바탕) 위, 우리 수업 자료(옅은 종이색) 아래 */
+.cmp{margin:.6em 0 1.5em}
+.cmp p{margin:0;padding:.75em 1em;border:1px solid #111;font-size:.95em;line-height:1.75}
+.cmp p+p{border-top:0}
+.cmp p.ours{background:#F5F1EA}
+.cmp p>b:first-child{font-size:.9em}
+
+.foot{margin-top:30px;padding-top:18px;padding-bottom:46px;border-top:1px solid #111;font-size:15px}
+.foot a{color:#111;font-weight:700}
+
+@media (min-width:900px){
+  body{font-size:19px}
+  .head .in{padding-bottom:42px}
+  .head h1{font-size:34px}
+  main{padding-top:42px}
+}
