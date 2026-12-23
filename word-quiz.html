@@ -195,6 +195,7 @@ html[data-theme=light] .choice,html[data-theme=light] .card{box-shadow:0 1px 3px
     <p id="homeSub">- · -단어</p>
     <div class="hbadge" id="homeBadge">🔥 COMBO MODE</div>
   </div>
+  <div class="lesson-grid" id="missCard" style="display:none"></div>
   <div class="section-title">퀴즈 모드</div>
   <div class="mode-selector">
     <button class="mode-btn selected" data-mode="kor2eng"><span class="mode-icon">🇰🇷→🇬🇧</span>한글 뜻 → 영단어</button>
@@ -202,6 +203,19 @@ html[data-theme=light] .choice,html[data-theme=light] .card{box-shadow:0 1px 3px
   </div>
   <div class="section-title">단원 선택</div>
   <div class="lesson-grid" id="lessonGrid"></div>
+</div>
+
+<!-- 내 틀린 단어(12-23) -->
+<div class="screen" id="missScreen">
+  <div style="padding:36px 20px 40px">
+    <h2 style="font-size:22px;font-weight:800;margin-bottom:6px;text-align:center">내 틀린 단어 <span id="missCount"></span></h2>
+    <p style="color:var(--text-dim);font-size:13px;margin-bottom:20px;text-align:center">두 번 이어서 한 번에 맞히면 목록에서 빠져요</p>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px">
+      <button class="result-btn fire" id="missStart" data-action="miss-start">🔥 틀린 단어로 게임하기</button>
+      <button class="result-btn secondary" data-action="home">← 돌아가기</button>
+    </div>
+    <div id="missList"></div>
+  </div>
 </div>
 
 <!-- Mode select -->
@@ -454,10 +468,82 @@ async function init(){
 
     renderLessonGrid();
     showScreen('homeScreen');
+    loadMisses();
   }catch(e){
     console.error(e);
     showError('불러오기 실패');
   }
+}
+
+// ===== 내 틀린 단어(12-23, 표 word_misses · 함수 word_miss_record) =====
+// 서버에 저장해 휴대폰·PC 에서 같게 보인다. 불러오기·저장이 안 돼도 퀴즈는 그대로 돌아간다.
+var MISS={}, MISS_ON=false;          // {영단어: {n: 틀린 횟수, s: 이어서 맞힌 횟수}}
+var _missSend={}, _hitRun={id:-1,seen:{}};
+async function loadMisses(){
+  if(!user||!user.id) return;
+  try{
+    var rows=[];
+    for(;;){
+      var r=await fetch(SUPA_URL+'/rest/v1/word_misses?wordlist_id=eq.'+encodeURIComponent(wordlistId)+'&member_id=eq.'+encodeURIComponent(user.id)+'&cleared=is.false&select=en,miss_count,hit_streak&order=en.asc&limit=1000&offset='+rows.length,{headers:HDR});
+      if(!r.ok) return;
+      var part=await r.json(); rows=rows.concat(part);
+      if(part.length<1000) break;
+    }
+    var got={};
+    rows.forEach(function(x){ got['$'+x.en]={n:x.miss_count,s:x.hit_streak}; });
+    for(var k in MISS) got[k]=MISS[k];   // 불러오는 사이에 틀린 단어가 있으면 그것을 살린다
+    MISS=got; MISS_ON=true; renderMissCard();
+  }catch(e){}
+}
+function missWords(){ return ALL_WORDS.filter(function(w){ return MISS['$'+w[1]]; }); }
+function sendMiss(en,action){
+  // 같은 단어는 차례대로 보낸다(틀림 → 맞힘 순서가 뒤바뀌지 않게)
+  var go=function(){ return fetch(SUPA_URL+'/rest/v1/rpc/word_miss_record',{method:'POST',headers:HDR,keepalive:true,body:JSON.stringify({p_wordlist:wordlistId,p_en:en,p_action:action})}).catch(function(){}); };
+  _missSend['$'+en]=(_missSend['$'+en]||Promise.resolve()).then(go);
+}
+function saveMiss(w){
+  var k='$'+w[1], m=MISS[k];
+  MISS[k]={n:(m?m.n:0)+1,s:0};
+  sendMiss(w[1],'miss');
+}
+function saveHit(w){
+  var k='$'+w[1], m=MISS[k];
+  if(!m) return;
+  if(_hitRun.id!==_runId) _hitRun={id:_runId,seen:{}};
+  if(_hitRun.seen[k]) return;        // 한 판에 한 번만 센다(무한 콤보에서 같은 단어가 되풀이될 때)
+  _hitRun.seen[k]=1;
+  m.s++;
+  if(m.s>=2) delete MISS[k];
+  sendMiss(w[1],'hit');
+}
+function renderMissCard(){
+  var el=document.getElementById('missCard');
+  if(!MISS_ON){ el.style.display='none'; return; }
+  var n=missWords().length;
+  el.style.display='';
+  el.innerHTML='<button class="lesson-card all-lessons" data-action="misses"'+(n?'':' disabled style="opacity:.6;cursor:default"')+'><span class="lesson-num">📌 내 틀린 단어'+(n?' '+n+'개':'')+'</span><span class="lesson-range">'+(n?'모아 보기 · 이 단어로만 게임':'퀴즈에서 틀린 단어가 여기에 모여요')+'</span></button>';
+}
+function showMisses(){
+  var ws=missWords().sort(function(a,b){ return MISS['$'+b[1]].n-MISS['$'+a[1]].n||a[0]-b[0]; });
+  document.getElementById('missCount').textContent=ws.length+'개';
+  document.getElementById('missStart').style.display=ws.length?'':'none';
+  document.getElementById('missList').innerHTML=ws.map(function(w){
+    var m=MISS['$'+w[1]];
+    return '<div class="wrong-item"><span class="eng"><small style="display:block;font-size:11px;font-weight:600;color:var(--text-muted)">'+esc(unitLabelOf(w))+' · '+m.n+'번 틀림'+(m.s?' · 1번 맞힘':'')+'</small>'+esc(w[1])+'</span>'
+      +'<span class="kor" style="margin-left:auto">'+esc(w[2])+'</span>'
+      +'<button data-action="miss-drop" data-num="'+w[0]+'" aria-label="'+esc(w[1])+' 목록에서 지우기" style="background:none;border:none;color:var(--text-muted);font-size:18px;line-height:1;padding:8px;cursor:pointer;flex-shrink:0">×</button></div>';
+  }).join('');
+}
+function dropMiss(num){
+  var w=ALL_WORDS[num-1]; if(!w) return;
+  delete MISS['$'+w[1]];
+  sendMiss(w[1],'drop');
+  showMisses();
+}
+function startMisses(){
+  quizWords=missWords(); if(!quizWords.length) return;
+  currentLessonLabel='내 틀린 단어';   // «전체»가 아니라서 리더보드에는 올라가지 않는다
+  showModeScreen();
 }
 
 function renderLessonGrid(){
@@ -571,7 +657,7 @@ function beginQuiz(){
   renderQuestion();
 }
 
-function goHome(){_runId++;cancelComboTimer();hideCombo();showScreen('homeScreen')}
+function goHome(){_runId++;cancelComboTimer();hideCombo();renderMissCard();showScreen('homeScreen')}
 
 function startComboTimer(){
   var bar=document.getElementById('comboTimerBar');
@@ -593,6 +679,7 @@ function startComboTimer(){
       combo=0;hideCombo();updateStreakUI();
       markCorrectChoice();
       infMiss={word:quizQueue[currentIndex],picked:null,timeout:true};
+      saveMiss(quizQueue[currentIndex]);
       var rid0=_runId; setTimeout(function(){ if(rid0===_runId) showInfiniteResult(); },1300);
     }else{
       combo=0;hideCombo();updateStreakUI();
@@ -682,7 +769,7 @@ function handleAnswer(btn,isCorrect){
     if(combo>=2) showComboPopup(combo);
     if(FEVER_STEPS[combo]) showFever(FEVER_STEPS[combo]);
     updateStreakUI();
-    if(!quizQueue[currentIndex]._wrong) score++;
+    if(!quizQueue[currentIndex]._wrong){ score++; saveHit(quizQueue[currentIndex]); }
     // 12-12: 문제마다 기록 한 줄 — 틀렸다가 맞히면 그 줄에 마지막 시간만 더한다(첫 시도 오답은 그대로)
     var prev=answerLog.length&&answerLog[answerLog.length-1]._i===currentIndex?answerLog[answerLog.length-1]:null;
     if(prev){ prev.time=answerTime; prev.combo=combo; }
@@ -712,12 +799,14 @@ function handleAnswer(btn,isCorrect){
       markCorrectChoice();
       _qLocked=true;
       infMiss={word:quizQueue[currentIndex],picked:btn._opt?btn._opt.w:null,timeout:false};
+      saveMiss(quizQueue[currentIndex]);
       var rid2=_runId; setTimeout(function(){ if(rid2===_runId) showInfiniteResult(); },1300);
       return;
     }
     if(!quizQueue[currentIndex]._wrong){
       quizQueue[currentIndex]._wrong=true;
       wrongList.push(quizQueue[currentIndex]);
+      saveMiss(quizQueue[currentIndex]);
       answerLog.push({word:quizQueue[currentIndex],correct:false,combo:0,time:answerTime,_i:currentIndex});
     }
   }
@@ -893,6 +982,9 @@ document.addEventListener('click',function(e){
   if(b.dataset.group!==undefined){startGroup(parseInt(b.dataset.group));return}
   if(b.dataset.lesson!==undefined){startQuiz(parseInt(b.dataset.lesson));return}
   if(b.classList.contains('back-btn')){goHome();return}
+  if(b.dataset.action==='misses'){showMisses();showScreen('missScreen');return}
+  if(b.dataset.action==='miss-start'){startMisses();return}
+  if(b.dataset.action==='miss-drop'){dropMiss(parseInt(b.dataset.num));return}
   if(b.dataset.action==='retry-wrong'){retryWrong();return}
   if(b.dataset.action==='restart'){beginQuiz();return}
   if(b.dataset.action==='home'){goHome();return}
