@@ -209,7 +209,10 @@ html[data-theme=light] .choice,html[data-theme=light] .card{box-shadow:0 1px 3px
 <div class="screen" id="missScreen">
   <div style="padding:36px 20px 40px">
     <h2 style="font-size:22px;font-weight:800;margin-bottom:6px;text-align:center">내 틀린 단어 <span id="missCount"></span></h2>
-    <p style="color:var(--text-dim);font-size:13px;margin-bottom:20px;text-align:center">두 번 이어서 한 번에 맞히면 목록에서 빠져요</p>
+    <p style="color:var(--text-dim);font-size:13px;margin-bottom:20px;text-align:center" id="missSub"></p>
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px">몇 번 맞힌 단어를 뺄까요?</div>
+    <div id="missOpts" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:6px"></div>
+    <p style="color:var(--text-muted);font-size:12px;margin-bottom:18px">이 게임에서 한 번에 맞힌 횟수예요. 한 판에 1번씩 세고, 틀리면 0부터 다시 세요.</p>
     <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px">
       <button class="result-btn fire" id="missStart" data-action="miss-start">🔥 틀린 단어로 게임하기</button>
       <button class="result-btn secondary" data-action="home">← 돌아가기</button>
@@ -496,6 +499,20 @@ async function loadMisses(){
   }catch(e){}
 }
 function missWords(){ return ALL_WORDS.filter(function(w){ return MISS['$'+w[1]]; }); }
+// 학생 설정: N번 이상 맞힌 단어는 게임에 안 나온다(0 = 빼지 않기). 이 기기에 학생별로 기억
+var MISS_LABEL='내 틀린 단어', MISS_OPTS=[1,2,3,5,0];
+var missN=(function(){ var v=parseInt(lsGetU('missN')); return MISS_OPTS.indexOf(v)>=0?v:2; })();
+function isDone(w){ return missN>0&&MISS['$'+w[1]].s>=missN; }
+function practiceWords(){ return missWords().filter(function(w){ return !isDone(w); }); }
+function setMissN(n){ missN=n; try{localStorage.setItem(UPFX+'missN',String(n))}catch(e){} showMisses(); }
+// «다시 풀기·다시 도전»: 방금 맞혀서 빠질 단어를 빼고 시작한다. 남은 단어가 없으면 목록 화면으로
+function refreshPersonal(){
+  if(currentLessonLabel!==MISS_LABEL) return true;
+  quizWords=practiceWords();
+  if(!quizWords.length){ _runId++; showMisses(); showScreen('missScreen'); return false; }
+  QUIZ_SIZE=Math.min(QUIZ_SIZE,quizWords.length);
+  return true;
+}
 function sendMiss(en,action){
   // 같은 단어는 차례대로 보낸다(틀림 → 맞힘 순서가 뒤바뀌지 않게)
   var go=function(){ return fetch(SUPA_URL+'/rest/v1/rpc/word_miss_record',{method:'POST',headers:HDR,keepalive:true,body:JSON.stringify({p_wordlist:wordlistId,p_en:en,p_action:action})}).catch(function(){}); };
@@ -508,28 +525,33 @@ function saveMiss(w){
 }
 function saveHit(w){
   var k='$'+w[1], m=MISS[k];
-  if(!m) return;
+  if(!m||currentLessonLabel!==MISS_LABEL) return;   // «내 틀린 단어» 게임에서 맞힌 것만 센다
   if(_hitRun.id!==_runId) _hitRun={id:_runId,seen:{}};
   if(_hitRun.seen[k]) return;        // 한 판에 한 번만 센다(무한 콤보에서 같은 단어가 되풀이될 때)
   _hitRun.seen[k]=1;
   m.s++;
-  if(m.s>=2) delete MISS[k];
   sendMiss(w[1],'hit');
 }
 function renderMissCard(){
   var el=document.getElementById('missCard');
   if(!MISS_ON){ el.style.display='none'; return; }
-  var n=missWords().length;
+  var all=missWords().length, n=practiceWords().length;
   el.style.display='';
-  el.innerHTML='<button class="lesson-card all-lessons" data-action="misses"'+(n?'':' disabled style="opacity:.6;cursor:default"')+'><span class="lesson-num">📌 내 틀린 단어'+(n?' '+n+'개':'')+'</span><span class="lesson-range">'+(n?'모아 보기 · 이 단어로만 게임':'퀴즈에서 틀린 단어가 여기에 모여요')+'</span></button>';
+  el.innerHTML='<button class="lesson-card all-lessons" data-action="misses"'+(all?'':' disabled style="opacity:.6;cursor:default"')+'><span class="lesson-num">📌 내 틀린 단어'+(all?' '+n+'개':'')+'</span><span class="lesson-range">'+(all?(all>n?'외운 단어 '+(all-n)+'개 · ':'')+'이 단어로만 게임':'퀴즈에서 틀린 단어가 여기에 모여요')+'</span></button>';
 }
 function showMisses(){
-  var ws=missWords().sort(function(a,b){ return MISS['$'+b[1]].n-MISS['$'+a[1]].n||a[0]-b[0]; });
-  document.getElementById('missCount').textContent=ws.length+'개';
-  document.getElementById('missStart').style.display=ws.length?'':'none';
+  // 아직 연습할 단어 먼저(많이 틀린 순), 외운 단어는 아래에 흐리게
+  var ws=missWords().sort(function(a,b){ return isDone(a)-isDone(b)||MISS['$'+b[1]].n-MISS['$'+a[1]].n||a[0]-b[0]; });
+  var n=practiceWords().length, done=ws.length-n;
+  document.getElementById('missCount').textContent=n+'개';
+  document.getElementById('missSub').textContent=n?(done?'외운 단어 '+done+'개는 게임에 나오지 않아요':'많이 틀린 단어부터 보여요'):(done?'모두 외웠어요! 횟수를 바꾸면 다시 연습할 수 있어요':'틀린 단어가 없어요');
+  document.getElementById('missOpts').innerHTML=MISS_OPTS.map(function(o){
+    return '<button class="mode-btn'+(o===missN?' selected':'')+'" data-missn="'+o+'" aria-pressed="'+(o===missN)+'" style="padding:10px 2px;font-size:12px;white-space:nowrap">'+(o?o+'번':'안 빼기')+'</button>';
+  }).join('');
+  document.getElementById('missStart').style.display=n?'':'none';
   document.getElementById('missList').innerHTML=ws.map(function(w){
     var m=MISS['$'+w[1]];
-    return '<div class="wrong-item"><span class="eng"><small style="display:block;font-size:11px;font-weight:600;color:var(--text-muted)">'+esc(unitLabelOf(w))+' · '+m.n+'번 틀림'+(m.s?' · 1번 맞힘':'')+'</small>'+esc(w[1])+'</span>'
+    return '<div class="wrong-item"'+(isDone(w)?' style="opacity:.5"':'')+'><span class="eng"><small style="display:block;font-size:11px;font-weight:600;color:var(--text-muted)">'+esc(unitLabelOf(w))+' · '+m.n+'번 틀림'+(m.s?' · '+m.s+'번 맞힘':'')+'</small>'+esc(w[1])+'</span>'
       +'<span class="kor" style="margin-left:auto">'+esc(w[2])+'</span>'
       +'<button data-action="miss-drop" data-num="'+w[0]+'" aria-label="'+esc(w[1])+' 목록에서 지우기" style="background:none;border:none;color:var(--text-muted);font-size:18px;line-height:1;padding:8px;cursor:pointer;flex-shrink:0">×</button></div>';
   }).join('');
@@ -541,8 +563,8 @@ function dropMiss(num){
   showMisses();
 }
 function startMisses(){
-  quizWords=missWords(); if(!quizWords.length) return;
-  currentLessonLabel='내 틀린 단어';   // «전체»가 아니라서 리더보드에는 올라가지 않는다
+  quizWords=practiceWords(); if(!quizWords.length) return;
+  currentLessonLabel=MISS_LABEL;   // «전체»가 아니라서 리더보드에는 올라가지 않는다
   showModeScreen();
 }
 
@@ -978,6 +1000,7 @@ function showInfiniteResult(){
 document.addEventListener('click',function(e){
   var b=e.target.closest('button');
   if(!b) return;
+  if(b.dataset.missn!==undefined){setMissN(parseInt(b.dataset.missn));return}
   if(b.classList.contains('mode-btn')&&b.dataset.mode){selectMode(b.dataset.mode);return}
   if(b.dataset.group!==undefined){startGroup(parseInt(b.dataset.group));return}
   if(b.dataset.lesson!==undefined){startQuiz(parseInt(b.dataset.lesson));return}
@@ -986,10 +1009,10 @@ document.addEventListener('click',function(e){
   if(b.dataset.action==='miss-start'){startMisses();return}
   if(b.dataset.action==='miss-drop'){dropMiss(parseInt(b.dataset.num));return}
   if(b.dataset.action==='retry-wrong'){retryWrong();return}
-  if(b.dataset.action==='restart'){beginQuiz();return}
+  if(b.dataset.action==='restart'){if(refreshPersonal())beginQuiz();return}
   if(b.dataset.action==='home'){goHome();return}
   if(b.dataset.qmode){setQuizMode(b.dataset.qmode);return}
-  if(b.dataset.action==='retry-inf'){setQuizMode('inf');return}
+  if(b.dataset.action==='retry-inf'){if(refreshPersonal())setQuizMode('inf');return}
 });
 
 init();
