@@ -38,14 +38,14 @@ async function api(path,body,extra){const r=await fetch(SUPA+path,{method:body==
 const ITEMS=[['과제','과제'],['단어','단어 시험'],['암기','본문 암기'],['클리닉','클리닉']],WORD={'과제통과':'완료','과제불통과':'미완료'},GOOD=['통과','참여','완료'],BAD=['불통과','미참여','미완료'],MIN_AVG=5;
 const r1=x=>Math.round((x+1e-9)*10)/10;
 const score=v=>{if(v===null||v===undefined||String(v).trim()==='')return null;const x=Number(v);return Number.isFinite(x)&&x>=0&&x<=100?r1(x):null};
-const clsName=g=>{const m=/^\d{3}[a-z]\s+(.+?)\s+([월화수목금토일])$/.exec((g||'').trim());return m?`${m[1]} ${m[2]}요일반`:(g||'').trim()};
+const clsName=(c,g)=>{c=(c||'').trim().replace(/^단(?=\d)/,'단대');g=(g||'').trim();const m=/(?:^|[\s-])([월화수목금토일])(?:요일)?(?:반)?$/.exec(g);return m?`${c} ${m[1]}요일반`:`${c} ${g}`.trim()};
 function build(od,seq){
   const S=od.students.filter(s=>s.linked&&!s.error),Q=od.sessions.map(x=>x.seq).filter(q=>q<=seq).sort((a,b)=>a-b),at=(s,q)=>score(((s.rows||{})[q]||{})['실전테스트']),avg={};
   for(const q of Q){const v=S.map(s=>at(s,q)).filter(x=>x!==null);avg[q]=v.length>=MIN_AVG?r1(v.reduce((a,b)=>a+b,0)/v.length):null}
   return S.map(s=>{const row=(s.rows||{})[seq]||{},checks=[],odd=[];
     for(const[k,label]of ITEMS){let v=String(row[k]||'').trim();v=WORD[k+v]||v;if(!v)continue;if(GOOD.includes(v))checks.push([label,v,1]);else if(BAD.includes(v))checks.push([label,v,0]);else odd.push(k)}
     const raw=row['실전테스트'],me=at(s,seq);if(raw&&me===null)odd.push('점수');
-    return{id:s.member_id,group:s.group||'',stale:!!s.stale,odd,note:String(row['개별전달사항']||'').trim(),data:{name:s.name,cls:clsName(s.group),seq,score:me,avg:avg[seq]??null,avg_label:'전체 평균',checks,hist:Q.map(q=>({s:q,d:'',me:at(s,q),avg:avg[q]})).filter(h=>h.me!==null)}}
+    return{id:s.member_id,group:s.group||'',stale:!!s.stale,odd,note:String(row['개별전달사항']||'').trim(),data:{name:s.name,cls:clsName(od.class.name,s.group),seq,score:me,avg:avg[seq]??null,avg_label:'전체 평균',checks,hist:Q.map(q=>({s:q,d:'',me:at(s,q),avg:avg[q]})).filter(h=>h.me!==null)}}
   }).filter(r=>r.data.score!==null||r.data.checks.length||r.note)}
 function dataOf(r){const d={...r.data,date:$('date').value.trim(),note:$('iNote').checked?r.note:''};
   if(!$('iAvg').checked){d.avg=null;d.hist=d.hist.map(h=>({...h,avg:null}))}if(!$('iChk').checked)d.checks=[];if(!$('iHist').checked)d.hist=d.hist.filter(h=>h.s===d.seq);return d}
@@ -68,7 +68,7 @@ const disarm=()=>{armed=false;if(!busy)$('state').textContent='';foot()};
 async function loadLinks(seq,t){const L=await api(`/rest/v1/report_links?select=id,member_id,created_at,expires_at,closed_at,first_opened_at,open_count&is_test=eq.false&seq=eq.${seq}&order=created_at.asc&limit=5000`);if(t!==turn)return;links={};L.forEach(l=>links[l.member_id]=l)}
 async function setSeq(){const t=++turn,seq=+$('seq').value;pick.clear();rows=build(od,seq);cur=rows[0]&&rows[0].id;armed=false;mem={};links={};
   const ids=rows.map(r=>r.id);for(let i=0;i<ids.length;i+=100)(await api(`/rest/v1/members?select=id,phone,student_phone&id=in.(${ids.slice(i,i+100).join(',')})`)).forEach(m=>{if(t===turn)mem[m.id]=m});
-  await loadLinks(seq,t);if(t!==turn)return;$('grp').innerHTML='<option value="">전체</option>'+[...new Set(rows.map(r=>r.group))].sort().map(g=>`<option value="${esc(g)}">${esc(clsName(g))}</option>`).join('');list();view()}
+  await loadLinks(seq,t);if(t!==turn)return;$('grp').innerHTML='<option value="">전체</option>'+[...new Set(rows.map(r=>r.group))].sort().map(g=>`<option value="${esc(g)}">${esc(clsName(od.class.name,g))}</option>`).join('');list();view()}
 async function setCls(){const id=$('cls').value;$('list').textContent='오다비에서 점수를 가져오는 중입니다. 20초쯤 걸립니다.';od=null;rows=[];pick.clear();$('send').disabled=$('test').disabled=true;const t=++turn;
   try{const j=await api('/functions/v1/odabi_reports',{class_id:id});if(t!==turn)return;od=j;const S=od.sessions.map(x=>x.seq).sort((a,b)=>b-a),has=S.find(q=>od.students.some(s=>score(((s.rows||{})[q]||{})['실전테스트'])!==null));
     $('seq').innerHTML=S.map(q=>`<option value="${q}" ${q===has?'selected':''}>${q}회차</option>`).join('');$('at').textContent=`${when(od.fetched_at)}에 가져옴`;$('test').disabled=false;await setSeq()}catch(e){if(t===turn)$('list').textContent='점수를 가져오지 못했습니다. 다시 가져오기를 눌러 주세요. ('+e.message+')'}}
