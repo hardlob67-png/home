@@ -21,32 +21,32 @@ dl{text-align:right}dl div{display:flex;gap:14px;justify-content:flex-end;align-
 .checks span{display:block;font-size:15px;color:var(--muted)}.checks b{font-size:21px}.bad b{color:#B23A1A}
 h2{padding-top:42px}.note{margin-top:8px}footer{background:var(--ink);color:#fff}
 
-.msg{padding:90px 24px;text-align:center;font-size:18px}.msg b{display:block;font-size:22px;margin-bottom:8px}</style></head>
+#r .num.long b{font-size:82px}#r .none{font-size:22px;font-weight:700;line-height:1.4}.msg{padding:90px 24px;text-align:center;font-size:18px}.msg b{display:block;font-size:22px;margin-bottom:8px}</style></head>
 <body class="a"><main id="r"><p class="msg" role="status">성적표를 불러오는 중입니다.</p></main><script>
 // 성적표 링크(12-25): 주소의 # 뒤 열쇠 10자로 report_open 을 불러 그린다. 열쇠는 # 뒤라 웹 서버 기록에 남지 않는다.
 const U='https://cheuclwcrxuofiomhtuz.supabase.co/rest/v1/rpc/report_open',K="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw";
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),num=v=>v!==null&&v!==''&&Number.isFinite(+v)?+v:null;
 const say=(a,b)=>{$('#r').innerHTML=`<p class="msg" role="status"><b>${a}</b>${b}</p>`};
-function trend(H,name){
+function trend(H,name,A){
   const v=H.flatMap(h=>[h.me,h.avg]).filter(x=>x!==null),lo=Math.max(0,Math.min(60,Math.floor(Math.min(...v)/20)*20)),n=H.length-1;
   const W=346,h=196,l=26,r=70,t=14,b=30,x=i=>l+14+i*(W-l-r-14)/n,y=a=>t+(100-a)/(100-lo)*(h-t-b);
   const path=k=>{let pen=0;return H.map((a,i)=>a[k]===null?(pen=0,''):(pen++?'L':'M')+x(i).toFixed(1)+' '+y(a[k]).toFixed(1)).join('')};
   const L=H[n],yn=y(L.me),step=H.length>7?2:1;let ya=L.avg===null?null:y(L.avg)+5,ym=yn+5;
   if(ya!==null&&Math.abs(ya-ym)<20){const up=L.me>=L.avg,c=(ya+ym)/2;ym=c+(up?-10:10);ya=c+(up?10:-10)}
   const g=[];for(let q=lo;q<=100;q+=20)g.push(q);
-  return `<p class="read" id="read" aria-live="polite"></p><svg viewBox="0 0 ${W} ${h}" role="img" aria-label="회차별 점수와 반 평균">${g.map(q=>`<line class="grid" x1="${l}" x2="${W-r+8}" y1="${y(q)}" y2="${y(q)}"/><text class="ax" x="0" y="${y(q)+4}">${q}</text>`).join('')}<line class="cross" id="cross" y1="${t}" y2="${h-b}"/><path class="avg" d="${path('avg')}"/><path class="me" d="${path('me')}"/>${H.map((a,i)=>`<circle class="pt${i===n?' last':''}" cx="${x(i)}" cy="${y(a.me)}" r="${i===n?6:4.5}"/>${(n-i)%step?'':`<text class="ax" text-anchor="middle" x="${x(i)}" y="${h-8}">${esc(a.s)}회</text>`}`).join('')}<text class="lb strong" x="${x(n)+13}" y="${ym}">${esc(name)}</text>${ya===null?'':`<text class="lb" x="${x(n)+13}" y="${ya}">반 평균</text>`}${H.map((a,i)=>`<rect class="hit" data-i="${i}" data-x="${x(i)}" x="${x(i)-(W-l-r-14)/n/2}" y="0" width="${(W-l-r-14)/n}" height="${h}"/>`).join('')}</svg>`;
+  return `<p class="read" id="read" aria-live="polite"></p><svg viewBox="0 0 ${W} ${h}" role="img" aria-label="회차별 점수">${g.map(q=>`<line class="grid" x1="${l}" x2="${W-r+8}" y1="${y(q)}" y2="${y(q)}"/><text class="ax" x="0" y="${y(q)+4}">${q}</text>`).join('')}<line class="cross" id="cross" y1="${t}" y2="${h-b}"/><path class="avg" d="${path('avg')}"/><path class="me" d="${path('me')}"/>${H.map((a,i)=>`<circle class="pt${i===n?' last':''}" cx="${x(i)}" cy="${y(a.me)}" r="${i===n?6:4.5}"/>${(n-i)%step?'':`<text class="ax" text-anchor="middle" x="${x(i)}" y="${h-8}">${esc(a.s)}회</text>`}`).join('')}<text class="lb strong" x="${x(n)+13}" y="${ym}">${esc(name)}</text>${ya===null?'':`<text class="lb" x="${x(n)+13}" y="${ya}">${esc(A)}</text>`}${H.map((a,i)=>`<rect class="hit" data-i="${i}" data-x="${x(i)}" x="${x(i)-(W-l-r-14)/n/2}" y="0" width="${(W-l-r-14)/n}" height="${h}"/>`).join('')}</svg>`;
 }
 function draw(R){
-  const H=(R.hist||[]).map(h=>({s:h.s,d:h.d,me:num(h.me),avg:num(h.avg)})).filter(h=>h.me!==null),L=H.at(-1),P=H.at(-2);
-  if(!L){say('성적표를 표시할 수 없습니다','선생님께 알려 주세요.');return}
-  $('#r').innerHTML=`<header><p>${esc(R.cls)} ${esc(R.seq)}회차, ${esc(R.date)}</p><h1>${esc(R.name)}</h1></header>
- <section class="hero"><div class="num"><b>${L.me}</b><span>점</span></div><dl>${L.avg===null?'':`<div><dt>반 평균</dt><dd>${L.avg}</dd></div>`}${P?`<div><dt>지난 회차</dt><dd>${P.me}</dd></div>`:''}</dl></section>
+  const H=(R.hist||[]).map(h=>({s:h.s,d:h.d,me:num(h.me),avg:num(h.avg)})).filter(h=>h.me!==null),cur=R.score===undefined?H.at(-1)?.me??null:num(R.score),avg=R.score===undefined?H.at(-1)?.avg??null:num(R.avg),A=R.avg_label||'반 평균',P=H.filter(h=>+h.s<+R.seq).at(-1),days=H.some(h=>h.d),avgs=H.some(h=>h.avg!==null);
+  if(!R.name){say('성적표를 표시할 수 없습니다','선생님께 알려 주세요.');return}
+  $('#r').innerHTML=`<header><p>${esc(R.cls)} ${esc(R.seq)}회차${R.date?`, ${esc(R.date)}`:''}</p><h1>${esc(R.name)}</h1></header>
+ <section class="hero">${cur===null?'<p class="none">이번 회차는<br>시험 점수가 없습니다</p>':`<div class="num${String(cur).length>2?' long':''}"><b>${cur}</b><span>점</span></div>`}<dl>${avg===null?'':`<div><dt>${esc(A)}</dt><dd>${avg}</dd></div>`}${P?`<div><dt>${+P.s===+R.seq-1?'지난 회차':esc(P.s)+'회차'}</dt><dd>${P.me}</dd></div>`:''}</dl></section>
  ${(R.checks||[]).length?`<section><ul class="checks">${R.checks.map(c=>`<li class="${c[2]?'':'bad'}"><span>${esc(c[0])}</span><b>${esc(c[1])}</b></li>`).join('')}</ul></section>`:''}
- ${R.note?`<section><h2>선생님 한마디</h2><p class="note" style="white-space:pre-line">${esc(R.note)}</p></section>`:''}
- ${P?`<section><h2>점수 변화</h2>${trend(H,R.name)}</section>`:''}
- <section><h2>회차별 기록</h2><table><thead><tr><th>회차</th><th>날짜</th><th>점수</th><th>반 평균</th></tr></thead><tbody>${[...H].reverse().map(h=>`<tr><td>${esc(h.s)}회</td><td>${esc(h.d)}</td><td><b>${h.me}</b></td><td>${h.avg??''}</td></tr>`).join('')}</tbody></table></section>
+ ${R.note?`<section><h2>전달사항</h2><p class="note" style="white-space:pre-line">${esc(R.note)}</p></section>`:''}
+ ${H.length>1?`<section><h2>점수 변화</h2>${trend(H,R.name,A)}</section>`:''}
+ ${H.length?`<section><h2>회차별 기록</h2><table><thead><tr><th>회차</th>${days?'<th>날짜</th>':''}<th>점수</th>${avgs?`<th>${esc(A)}</th>`:''}</tr></thead><tbody>${[...H].reverse().map(h=>`<tr><td>${esc(h.s)}회</td>${days?`<td>${esc(h.d)}</td>`:''}<td><b>${h.me}</b></td>${avgs?`<td>${h.avg??''}</td>`:''}</tr>`).join('')}</tbody></table></section>`:''}
  <footer>이현우 영어</footer>`;
-  if(P){const show=i=>{const h=H[i],q=$(`.hit[data-i="${i}"]`);$('#read').innerHTML=`${esc(h.s)}회 <b>${h.me}점</b>${h.avg===null?'':`, 반 평균 ${h.avg}점`}`;for(const k of['x1','x2'])$('#cross').setAttribute(k,q.dataset.x)};
+  if(H.length>1){const show=i=>{const h=H[i],q=$(`.hit[data-i="${i}"]`);$('#read').innerHTML=`${esc(h.s)}회 <b>${h.me}점</b>${h.avg===null?'':`, ${esc(A)} ${h.avg}점`}`;for(const k of['x1','x2'])$('#cross').setAttribute(k,q.dataset.x)};
    document.querySelectorAll('.hit').forEach(q=>['click','pointerenter'].forEach(e=>q.addEventListener(e,()=>show(+q.dataset.i))));show(H.length-1)}
 }
 let turn=0;
@@ -59,5 +59,7 @@ async function go(){
     if(j&&j.closed===false&&j.data)draw(j.data);else say('보는 기간이 지난 성적표입니다','다시 보시려면 선생님께 말씀해 주세요.');
   }catch(e){if(me===turn)say('성적표를 불러오지 못했습니다','인터넷 연결을 확인하고 다시 열어 주세요.')}
 }
-addEventListener('hashchange',go);go();
+// 관리 화면(report-send.html)의 미리 보기 — 같은 사이트의 부모 창이 준 자료만 그린다(DB 를 부르지 않음)
+if(location.hash==='#preview'){addEventListener('message',e=>{if(e.origin===location.origin&&e.source===parent&&e.data&&e.data.report)draw(e.data.report)});parent.postMessage({ready:1},location.origin)}
+else{addEventListener('hashchange',go);go()}
 </script></body></html>

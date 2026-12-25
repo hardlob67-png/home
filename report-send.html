@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script>(function(){var t0=sessionStorage.getItem('qhub_token');addEventListener('pageshow',function(e){if(e.persisted&&sessionStorage.getItem('qhub_token')!==t0)location.reload()})})();</script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex">
+<title>META ENGLISH - 성적표 보내기</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 성적표 보내기(2026-12-25) — 오다비 점수로 성적표를 만들어 학생마다 다른 7일짜리 링크를 문자로 보낸다. 화면 = r.html, DB = report_links_setup.sql */
+*{box-sizing:border-box;margin:0;padding:0}:root{--navy:#0D132B;--muted:#5A6474;--red:#B23A1A;--green:#1B7A4D;--line:#D5D9E0}
+body{font:400 16px/1.5 'IBM Plex Sans KR','Malgun Gothic',sans-serif;background:#F3F4F6;color:#111;word-break:keep-all}
+button,select,input,textarea{font:inherit}button{border:1px solid #111;background:#fff;padding:7px 14px;cursor:pointer;font-weight:500}button:hover:not(:disabled){background:#E9ECF1}button:disabled{opacity:.45;cursor:default}button.go{background:var(--navy);color:#fff;border-color:var(--navy);font-weight:700;padding:11px 22px;font-size:18px}button.go:hover:not(:disabled){background:#26305A}
+select,input[type=text],input[type=search],textarea{border:1px solid #8A93A3;background:#fff;padding:7px 9px}
+header{background:var(--navy);color:#fff;padding:16px 24px;display:flex;justify-content:space-between;align-items:center}h1{font-size:24px}header a{color:#fff}
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:22px;max-width:1500px;margin:auto;padding:20px 24px 120px}
+.set{grid-column:1/-1;background:#fff;padding:16px 18px;display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center}.set label{display:inline-flex;gap:7px;align-items:center}
+.msg{white-space:pre-line;background:#EEF1F6;padding:10px 14px;flex:1 1 340px;overflow-wrap:anywhere}.small{font-size:14px;color:var(--muted)}.warn{color:var(--red);font-weight:500}
+table{width:100%;border-collapse:collapse;background:#fff}th{background:#E1E5EC;text-align:left;font-weight:500;position:sticky;top:0;z-index:1}th,td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}tr.cur td{background:#EDF2FF}td textarea{width:100%;min-width:180px;height:62px;resize:vertical;font-size:15px}td b{font-size:18px}.bad{color:var(--red)}.ok{color:var(--green)}input[type=checkbox],input[type=radio]{width:18px;height:18px}
+aside{position:sticky;top:12px;align-self:start}aside iframe{width:390px;height:min(760px,calc(100vh - 130px));border:8px solid #111;border-radius:26px;background:#fff}
+.foot{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid var(--navy);padding:12px 24px;display:flex;gap:16px;align-items:center;justify-content:flex-end;z-index:5}.foot p{margin-right:auto}
+@media(max-width:1100px){main{grid-template-columns:minmax(0,1fr)}aside{position:static}aside iframe{width:100%;max-width:390px}#list{overflow-x:auto}.msg{flex-basis:100%}.foot{flex-wrap:wrap}}
+</style></head>
+<body><header><h1>성적표 보내기</h1><a href="reports-admin.html">성적 현황</a></header>
+<main><div class="set"><label>반 <select id="cls"></select></label><label>회차 <select id="seq"></select></label><label>수업 날짜 <input type="text" id="date" size="9" placeholder="12월 2일" maxlength="20"></label><label>분반 <select id="grp"></select></label><button id="again">오다비에서 다시 가져오기</button><span class="small" id="at"></span></div>
+<div class="set"><b>받는 사람</b><label><input type="radio" name="to" value="both" checked>학생과 보호자</label><label><input type="radio" name="to" value="student">학생만</label><label><input type="radio" name="to" value="parent">보호자만</label><b>넣을 항목</b><label><input type="checkbox" id="iAvg" checked>전체 평균</label><label><input type="checkbox" id="iChk" checked>과제·단어·암기·클리닉</label><label><input type="checkbox" id="iNote" checked>전달사항</label><label><input type="checkbox" id="iHist" checked>지난 회차 기록</label></div>
+<div class="set"><p class="msg" id="sms"></p><label>내 번호 <input type="text" id="mine" size="14" inputmode="numeric" placeholder="010"></label><button id="test">고른 학생 1명 것을 내 번호로 시험</button></div>
+<section><div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><input type="search" id="q" placeholder="이름 찾기"><span class="small" id="cnt"></span></div><div id="list" role="region" aria-label="학생 목록">불러오는 중입니다.</div></section>
+<aside><iframe id="pv" title="성적표 미리 보기" src="r.html#preview"></iframe></aside></main>
+<div class="foot"><p id="state" role="status"></p><button id="stop" hidden>멈추기</button><button id="no" hidden>취소</button><button class="go" id="send" disabled>보내기</button></div>
+<script>
+window.addEventListener('storage',e=>{if(e.key==='qhub_logout'&&e.newValue){sessionStorage.clear();location.replace('index.html')}});
+const SUPA='https://cheuclwcrxuofiomhtuz.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw',SITE='https://xn--oh5bnfltpyu64c.com/r#';
+const token=sessionStorage.getItem('qhub_token'),user=JSON.parse(sessionStorage.getItem('qhub_user')||'null');
+if(!user||!token)location.replace('index.html');else if(user.role!=='admin')location.replace('dashboard.html');
+const HDR={apikey:KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},$=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+async function api(path,body,extra){const r=await fetch(SUPA+path,{method:body===undefined?'GET':'POST',headers:{...HDR,...extra},body:body===undefined?undefined:JSON.stringify(body)});if(r.status===401){sessionStorage.clear();location.replace('index.html')}const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(_){}if(!r.ok)throw new Error((j&&(j.message||j.error))||'HTTP '+r.status);return j}
+// ── 오다비 자료 → 성적표 자료(tools/class_ops/report_build.py 와 같은 규칙) ──
+const ITEMS=[['과제','과제'],['단어','단어 시험'],['암기','본문 암기'],['클리닉','클리닉']],WORD={'과제통과':'완료','과제불통과':'미완료'},GOOD=['통과','참여','완료'],BAD=['불통과','미참여','미완료'],MIN_AVG=5;
+const r1=x=>Math.round((x+1e-9)*10)/10;
+const score=v=>{if(v===null||v===undefined||String(v).trim()==='')return null;const x=Number(v);return Number.isFinite(x)&&x>=0&&x<=100?r1(x):null};
+const clsName=g=>{const m=/^\d{3}[a-z]\s+(.+?)\s+([월화수목금토일])$/.exec((g||'').trim());return m?`${m[1]} ${m[2]}요일반`:(g||'').trim()};
+function build(od,seq){
+  const S=od.students.filter(s=>s.linked&&!s.error),Q=od.sessions.map(x=>x.seq).filter(q=>q<=seq).sort((a,b)=>a-b),at=(s,q)=>score(((s.rows||{})[q]||{})['실전테스트']),avg={};
+  for(const q of Q){const v=S.map(s=>at(s,q)).filter(x=>x!==null);avg[q]=v.length>=MIN_AVG?r1(v.reduce((a,b)=>a+b,0)/v.length):null}
+  return S.map(s=>{const row=(s.rows||{})[seq]||{},checks=[],odd=[];
+    for(const[k,label]of ITEMS){let v=String(row[k]||'').trim();v=WORD[k+v]||v;if(!v)continue;if(GOOD.includes(v))checks.push([label,v,1]);else if(BAD.includes(v))checks.push([label,v,0]);else odd.push(k)}
+    const raw=row['실전테스트'],me=at(s,seq);if(raw&&me===null)odd.push('점수');
+    return{id:s.member_id,group:s.group||'',stale:!!s.stale,odd,note:String(row['개별전달사항']||'').trim(),data:{name:s.name,cls:clsName(s.group),seq,score:me,avg:avg[seq]??null,avg_label:'전체 평균',checks,hist:Q.map(q=>({s:q,d:'',me:at(s,q),avg:avg[q]})).filter(h=>h.me!==null)}}
+  }).filter(r=>r.data.score!==null||r.data.checks.length||r.note)}
+function dataOf(r){const d={...r.data,date:$('date').value.trim(),note:$('iNote').checked?r.note:''};
+  if(!$('iAvg').checked){d.avg=null;d.hist=d.hist.map(h=>({...h,avg:null}))}if(!$('iChk').checked)d.checks=[];if(!$('iHist').checked)d.hist=d.hist.filter(h=>h.s===d.seq);return d}
+const bytes=t=>[...t].reduce((n,c)=>n+(c.charCodeAt(0)>127?2:1),0);
+const message=(name,key)=>{const t=`이현우T 영어 ${name} 성적표 링크입니다!\n${SITE}${key}`;return bytes(t)<=90?t:`이현우T 영어 성적표 링크입니다!\n${SITE}${key}`};
+const digits=p=>String(p||'').replace(/\D/g,''),okPhone=p=>/^01\d{8,9}$/.test(p),to=()=>document.querySelector('[name=to]:checked').value;
+const phones=(m,t=to())=>[...new Set([t!=='parent'?digits(m&&m.student_phone):'',t!=='student'?digits(m&&m.phone):''].filter(okPhone))];
+let od=null,rows=[],mem={},links={},pick=new Set(),cur=null,busy=false,stop=false,armed=false,turn=0;
+const shown=()=>rows.filter(r=>(!$('grp').value||r.group===$('grp').value)&&r.data.name.includes($('q').value.trim())),chosen=()=>rows.filter(r=>pick.has(r.id));
+const when=t=>new Date(t).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'});
+function status(r){const l=links[r.id];if(r.res)return r.res;if(!l)return'<span class="small">아직 안 보냄</span>';const live=!l.closed_at&&new Date(l.expires_at)>new Date();return`<span class="${live?'ok':'small'}">${live?'보냄':'닫힘'}</span><br><span class="small">${when(l.created_at)}${l.first_opened_at?`, ${l.open_count}번 열어 봄`:', 아직 안 열어 봄'}</span>${live?`<br><button data-close="${l.id}">지금 닫기</button>`:''}`}
+function view(){const f=$('pv').contentWindow,r=rows.find(x=>x.id===cur);if(r&&f)f.postMessage({report:dataOf(r)},location.origin);$('sms').textContent=`${message(r?r.data.name:'홍길동','XXXXXXXXXX')}\n(${bytes(message(r?r.data.name:'홍길동','XXXXXXXXXX'))}바이트, 단문)`}
+function foot(){const c=chosen(),n=c.reduce((a,r)=>a+phones(mem[r.id]).length,0),none=c.filter(r=>!phones(mem[r.id]).length).length;
+  if(!busy){$('send').textContent=armed?`정말 보내기 (${c.length}명, 문자 ${n}통)`:`${c.length}명에게 보내기`;$('send').disabled=!n;$('no').hidden=!armed;
+    if(armed)$('state').textContent=`${c.length}명에게 문자 ${n}통이 나갑니다.${none?` 번호가 없는 ${none}명은 빠집니다.`:''} 보낸 뒤에는 되돌릴 수 없습니다.`}
+  $('cnt').textContent=`${shown().length}명 중 ${c.length}명 고름`}
+function list(){$('list').innerHTML=`<table><thead><tr><th><input type="checkbox" id="all" aria-label="보이는 학생 모두 고르기"></th><th>이름</th><th>점수</th><th>확인</th><th>전달사항</th><th>받는 번호</th><th>보낸 기록</th></tr></thead><tbody>${shown().map(r=>{const p=phones(mem[r.id]);return`<tr data-id="${r.id}" class="${r.id===cur?'cur':''}"><td><input type="checkbox" class="pk" aria-label="${esc(r.data.name)} 고르기" ${pick.has(r.id)?'checked':''}></td><td><button class="see">${esc(r.data.name)}</button><br><span class="small">${esc(r.data.cls)}</span></td><td><b>${r.data.score??'없음'}</b></td><td>${r.data.checks.map(c=>`<span class="${c[2]?'':'bad'}">${esc(c[0])} ${esc(c[1])}</span>`).join('<br>')}${r.odd.length?`<br><span class="warn">오다비 값 확인: ${esc(r.odd.join(', '))}</span>`:''}${r.stale?'<br><span class="warn">오다비에서 못 가져와 옛 점수임</span>':''}</td><td><textarea aria-label="${esc(r.data.name)} 전달사항" maxlength="1000">${esc(r.note)}</textarea></td><td>${p.length?p.map(x=>'…'+x.slice(-4)).join('<br>'):'<span class="warn">번호 없음</span>'}</td><td class="st">${status(r)}</td></tr>`}).join('')}</tbody></table>`;
+  const v=shown();$('all').checked=v.length>0&&v.every(r=>pick.has(r.id));foot()}
+const disarm=()=>{armed=false;if(!busy)$('state').textContent='';foot()};
+async function loadLinks(seq,t){const L=await api(`/rest/v1/report_links?select=id,member_id,created_at,expires_at,closed_at,first_opened_at,open_count&is_test=eq.false&seq=eq.${seq}&order=created_at.asc&limit=5000`);if(t!==turn)return;links={};L.forEach(l=>links[l.member_id]=l)}
+async function setSeq(){const t=++turn,seq=+$('seq').value;pick.clear();rows=build(od,seq);cur=rows[0]&&rows[0].id;armed=false;mem={};links={};
+  const ids=rows.map(r=>r.id);for(let i=0;i<ids.length;i+=100)(await api(`/rest/v1/members?select=id,phone,student_phone&id=in.(${ids.slice(i,i+100).join(',')})`)).forEach(m=>{if(t===turn)mem[m.id]=m});
+  await loadLinks(seq,t);if(t!==turn)return;$('grp').innerHTML='<option value="">전체</option>'+[...new Set(rows.map(r=>r.group))].sort().map(g=>`<option value="${esc(g)}">${esc(clsName(g))}</option>`).join('');list();view()}
+async function setCls(){const id=$('cls').value;$('list').textContent='오다비에서 점수를 가져오는 중입니다. 20초쯤 걸립니다.';od=null;rows=[];pick.clear();$('send').disabled=$('test').disabled=true;const t=++turn;
+  try{const j=await api('/functions/v1/odabi_reports',{class_id:id});if(t!==turn)return;od=j;const S=od.sessions.map(x=>x.seq).sort((a,b)=>b-a),has=S.find(q=>od.students.some(s=>score(((s.rows||{})[q]||{})['실전테스트'])!==null));
+    $('seq').innerHTML=S.map(q=>`<option value="${q}" ${q===has?'selected':''}>${q}회차</option>`).join('');$('at').textContent=`${when(od.fetched_at)}에 가져옴`;$('test').disabled=false;await setSeq()}catch(e){if(t===turn)$('list').textContent='점수를 가져오지 못했습니다. 다시 가져오기를 눌러 주세요. ('+e.message+')'}}
+async function sendOne(r,nums,test,seq){const d=dataOf(r),k=await api('/rest/v1/rpc/report_issue',{p_member:test?null:r.id,p_seq:String(seq),p_data:d,p_test:!!test}),m=message(d.name,k.key);let ok=0,err='';
+  for(const p of nums){let good=false,e1=null;try{const j=await api('/functions/v1/send-sms',{to:p,text:m});good=!!(j&&j.success);if(!good)e1=String((j&&j.error)||'실패').slice(0,200)}catch(e){e1=e.message}if(good)ok++;else err=e1;
+    await api('/rest/v1/sms_log',{recipient_name:test?'시험(선생님)':d.name,recipient_phone:p,message:m.replace(k.key,'**********'),status:good?'success':'failed',error:e1},{Prefer:'return=minimal'}).catch(()=>{})}
+  if(!ok&&k.id)await api('/rest/v1/rpc/report_close',{p_id:k.id}).catch(()=>{});return{ok,err}}
+const lock=on=>{busy=on;document.querySelectorAll('main input,main select,main textarea,main button').forEach(e=>e.disabled=on);$('send').disabled=on;$('stop').hidden=!on;$('no').hidden=true};
+async function sendAll(){const C=chosen(),seq=+$('seq').value,T=to();armed=false;stop=false;lock(true);let sent=0,fail=0,done=0;const bad=[];
+  try{const fresh={};for(let i=0;i<C.length;i+=100)(await api(`/rest/v1/members?select=id,phone,student_phone&id=in.(${C.slice(i,i+100).map(r=>r.id).join(',')})`)).forEach(m=>fresh[m.id]=m);   // 번호는 보내는 순간 다시 읽는다
+    for(const r of C){if(stop)break;const nums=phones(fresh[r.id],T);$('state').textContent=`${done+1}/${C.length}명째 ${r.data.name}에게 보내는 중입니다. 창을 닫지 마세요.`;
+      if(!nums.length){r.res='<span class="warn">번호 없음</span>';fail++;bad.push(r.data.name)}else try{const x=await sendOne(r,nums,false,seq);sent+=x.ok;if(x.ok===nums.length)pick.delete(r.id);else{fail++;bad.push(r.data.name)}r.res=x.ok===nums.length?`<span class="ok">방금 ${x.ok}통 보냄</span>`:`<span class="warn">${nums.length}통 중 ${x.ok}통 보냄<br>${esc(x.err)}</span>`}catch(e){fail++;bad.push(r.data.name);r.res=`<span class="warn">못 보냄<br>${esc(e.message)}</span>`}
+      done++;const td=document.querySelector(`tr[data-id="${r.id}"] .st`);if(td)td.innerHTML=r.res}
+    $('state').textContent=`${stop?'멈췄습니다. ':''}문자 ${sent}통을 보냈습니다.${fail?` 다 보내지 못한 학생 ${fail}명: ${bad.join(', ')}`:''}`}
+  catch(e){$('state').textContent='보내기를 시작하지 못했습니다. ('+e.message+')'}lock(false);const s=$('state').textContent;list();$('state').textContent=s}
+$('send').onclick=()=>{if(busy)return;if(!armed){armed=true;foot();$('send').disabled=true;setTimeout(()=>{if(armed)foot()},700);return}sendAll()};
+$('no').onclick=disarm;$('stop').onclick=()=>{stop=true;$('state').textContent='지금 보내는 학생까지만 보내고 멈춥니다.'};
+$('test').onclick=async()=>{const r=rows.find(x=>x.id===cur),p=digits($('mine').value);if(busy||!r)return;if(!okPhone(p)){$('state').textContent='내 번호를 먼저 적어 주세요.';return}localStorage.setItem('report_mine',p);lock(true);$('stop').hidden=true;$('state').textContent='내 번호로 보내는 중입니다.';try{const x=await sendOne(r,[p],true,$('seq').value);$('state').textContent=x.ok?`${r.data.name} 성적표를 내 번호로 보냈습니다.`:'보내지 못했습니다. ('+x.err+')'}catch(e){$('state').textContent='보내지 못했습니다. ('+e.message+')'}const s=$('state').textContent;lock(false);list();$('state').textContent=s};
+$('list').addEventListener('click',async e=>{const tr=e.target.closest('tr[data-id]');if(e.target.id==='all'){shown().forEach(r=>e.target.checked?pick.add(r.id):pick.delete(r.id));disarm();list();return}if(!tr||busy)return;const id=tr.dataset.id;
+  if(e.target.classList.contains('pk')){e.target.checked?pick.add(id):pick.delete(id);disarm()}
+  if(e.target.dataset.close){e.target.disabled=true;try{await api('/rest/v1/rpc/report_close',{p_id:e.target.dataset.close});await loadLinks(+$('seq').value,turn);list();$('state').textContent='링크를 닫았습니다.'}catch(x){$('state').textContent='닫지 못했습니다. ('+x.message+')'}return}
+  cur=id;document.querySelectorAll('tr.cur').forEach(x=>x.classList.remove('cur'));tr.classList.add('cur');view()});
+$('list').addEventListener('input',e=>{if(e.target.tagName==='TEXTAREA'){const r=rows.find(x=>x.id===e.target.closest('tr').dataset.id);r.note=e.target.value;cur=r.id;disarm();view()}});
+$('cls').onchange=$('again').onclick=setCls;$('seq').onchange=()=>setSeq().catch(e=>{$('list').textContent='불러오지 못했습니다. ('+e.message+')'});$('grp').onchange=$('q').oninput=list;
+for(const i of['date','iAvg','iChk','iNote','iHist'])$(i).oninput=()=>{disarm();view()};document.querySelectorAll('[name=to]').forEach(x=>x.onchange=()=>{disarm();list()});
+addEventListener('message',e=>{if(e.origin===location.origin&&e.source===$('pv').contentWindow&&e.data&&e.data.ready)view()});addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
+$('mine').value=localStorage.getItem('report_mine')||'';
+(async()=>{try{const C=await api('/rest/v1/classes?select=id,name&odabi_class_id=not.is.null&order=name');$('cls').innerHTML=C.map(c=>`<option value="${c.id}" ${c.name==='단1'?'selected':''}>${esc(c.name)}</option>`).join('');await setCls()}catch(e){$('list').textContent='불러오지 못했습니다. ('+e.message+')'}})();
+</script></body></html>
