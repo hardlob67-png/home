@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="조교 근무 신청">
+<meta property="og:description" content="1/2 개강 · 매주 고정 · 수·금 1시~5시 / 일 5시 30분~9시 30분, 타임별 1명">
+<title>조교 근무 신청</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --ink:#1b1f24; --muted:#6b7380; --line:#e3e6eb;
+    --accent:#1f5fd1; --accent-ink:#fff; --ok:#13804a; --full:#9aa1ab; --warn:#b4231b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+  main{max-width:520px;margin:0 auto;padding:28px 18px 60px}
+  h1{font-size:22px;margin:0 0 6px;letter-spacing:-.3px}
+  .sub{color:var(--muted);font-size:14px;line-height:1.55;margin:0 0 22px}
+  label.name{display:block;font-size:14px;font-weight:600;margin-bottom:8px}
+  input{width:100%;font:inherit;font-size:17px;padding:13px 14px;border:1.5px solid var(--line);border-radius:10px;background:#fff;outline:none}
+  input:focus{border-color:var(--accent)}
+  .slots{margin-top:22px;display:flex;flex-direction:column;gap:12px}
+  .slot{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 16px 14px}
+  .slot.full{background:#fafbfc}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .when{font-size:17px;font-weight:700;letter-spacing:-.2px}
+  .left{font-size:13px;font-weight:600;padding:4px 9px;border-radius:999px;background:#e8f0fe;color:var(--accent);white-space:nowrap}
+  .slot.full .left{background:#eceef1;color:var(--full)}
+  .names{margin-top:10px;font-size:14px;color:var(--muted);min-height:20px}
+  .names b{color:var(--ink);font-weight:600}
+  button{font:inherit;font-size:15px;font-weight:700;border:0;border-radius:10px;padding:11px 16px;cursor:pointer;background:var(--accent);color:var(--accent-ink);margin-top:12px;width:100%}
+  button:disabled{background:#d9dde3;color:#8a919b;cursor:default}
+  .mine{background:#e7f5ed;color:var(--ok)}
+  .msg{margin-top:18px;font-size:14px;line-height:1.5;min-height:21px}
+  .msg.ok{color:var(--ok)} .msg.err{color:var(--warn)}
+  .foot{margin-top:26px;font-size:13px;color:var(--muted);line-height:1.6}
+</style>
+</head>
+<body>
+<main>
+  <h1>조교 근무 신청</h1>
+  <p class="sub">1월 2일(토) 개강, 매주 같은 요일에 나오는 고정 근무입니다. 이름을 쓰고 원하는 타임의 '신청'을 누르세요. 타임마다 1명, 먼저 신청한 순서로 마감됩니다. 여러 타임 신청 가능.</p>
+
+  <label class="name" for="nm">이름</label>
+  <input id="nm" maxlength="20" autocomplete="name" placeholder="예: 홍길동">
+
+  <div class="slots" id="slots"><div class="names">불러오는 중…</div></div>
+  <div class="msg" id="msg" role="status" aria-live="polite"></div>
+
+  <p class="foot">취소·변경은 선생님께 말씀해 주세요.</p>
+</main>
+
+<script>
+const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
+const HDR = {'apikey':SUPA_KEY,'Authorization':'Bearer '+SUPA_KEY,'Content-Type':'application/json'};
+const $ = id => document.getElementById(id);
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const normName = s => String(s||'').trim().replace(/\s+/g,' ');
+
+const nm = $('nm');
+// 12-12: 저장소를 못 쓰는 브라우저(인앱·사생활 보호)에서도 신청은 되게
+try{ nm.value = localStorage.getItem('ta_shift_name') || ''; }catch(_){}
+nm.addEventListener('input', () => { try{ localStorage.setItem('ta_shift_name', normName(nm.value)); }catch(_){} render(); });
+
+let slots = [];
+let busy = false;
+
+async function rpc(fn, body){
+  const r = await fetch(`${SUPA_URL}/rest/v1/rpc/${fn}`, {method:'POST', headers:HDR, body:JSON.stringify(body||{})});
+  if(!r.ok) throw new Error(fn+' '+r.status);
+  return r.json();
+}
+
+function say(text, kind){ const m=$('msg'); m.textContent=text; m.className='msg '+(kind||''); }
+
+// 12-12: 서버는 이름을 가려(홍○○) 보내므로 «신청됨»은 이 기기에서 신청에 성공한 자리로만 표시한다
+// 12-13: 신청할 때 서버가 준 확인값(ticket)을 이 기기에 두고, 목록을 받을 때마다 «아직 명단에 있는지» 서버에 묻는다
+//        (관리자가 취소하면 신청됨이 풀리고 다시 신청할 수 있다 · 신청 버튼을 누른 순간의 이름으로 저장)
+const TK = 'ta_tickets';
+function tickets(){ try{ const a = JSON.parse(localStorage.getItem(TK)||'[]'); return Array.isArray(a) ? a : []; }catch(_){ return []; } }
+function addTicket(name, code, t){ try{ const a = tickets().filter(x => x.t !== t); a.push({name, code, t}); localStorage.setItem(TK, JSON.stringify(a.slice(-50))); }catch(_){} }
+let liveCodes = new Set();   // 서버가 «아직 명단에 있음»이라고 확인한 이 기기의 신청
+function myCodes(){ const me = normName(nm.value); return tickets().filter(x => x.name === me && liveCodes.has(x.code + '|' + x.t)).map(x => x.code); }
+function render(){
+  const me = normName(nm.value);
+  const mineCodes = me ? myCodes() : [];
+  $('slots').innerHTML = slots.map(s => {
+    const names = s.names || [];
+    const left = s.cap - names.length;
+    const full = left <= 0 || s.closed === true;   // 12-12: 이미 시작한 근무도 마감
+    const mine = me && mineCodes.includes(s.code);
+    const btn = mine ? `<button class="mine" disabled>신청됨</button>`
+              : full ? `<button disabled>마감</button>`
+              : `<button data-slot="${esc(s.code)}" ${busy?'disabled':''}>신청</button>`;
+    return `<div class="slot${full?' full':''}">
+      <div class="row"><div class="when">${esc(s.label)}</div><div class="left">${s.closed===true?'지난 근무':full?'마감':`${left}자리 남음`} · 정원 ${s.cap}</div></div>
+      <div class="names">${names.length ? '신청: ' + names.map(n=>`<b>${esc(n)}</b>`).join(', ') : '아직 신청자 없음'}</div>
+      ${btn}
+    </div>`;
+  }).join('');
+}
+
+let loadSeq = 0;
+async function load(){
+  const my = ++loadSeq;   // 12-13: 마지막으로 시작한 조회의 응답만 쓴다(늦게 온 옛 응답이 최신 자리 수를 덮지 않게)
+  try{
+    const all = tickets();
+    const [st, mine] = await Promise.all([rpc('ta_shift_status'), all.length ? rpc('ta_shift_mine', {p_tickets: all.map(x => x.t)}) : Promise.resolve([])]);
+    if(my !== loadSeq) return;
+    slots = st.filter(s => String(s.code).startsWith('w27'));   // 이 페이지는 겨울방학 매주 근무(w27…)만 보여 준다
+    if(!slots.length){ $('slots').innerHTML=''; say('아직 열린 근무가 없어요.', 'err'); return; }
+    const live = new Set((mine||[]).map(String));
+    liveCodes = new Set(all.filter(x => live.has(x.code)).map(x => x.code + '|' + x.t));
+    // 명단에서 빠진(취소된) 기록은 이 기기에서도 지운다
+    try{ localStorage.setItem(TK, JSON.stringify(all.filter(x => live.has(x.code)))); }catch(_){}
+    render();
+  }
+  catch(e){ if(my !== loadSeq) return; $('slots').innerHTML=''; say('목록을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.', 'err'); }
+}
+
+$('slots').addEventListener('click', async ev => {
+  const b = ev.target.closest('button[data-slot]');
+  if(!b || busy) return;
+  const name = normName(nm.value);
+  if(!name){ say('이름을 먼저 써 주세요.', 'err'); nm.focus(); return; }
+  const slot = slots.find(s => s.code === b.dataset.slot);
+  busy = true; render(); say('신청 중…');
+  try{
+    const code = b.dataset.slot;
+    const res = String(await rpc('ta_shift_apply', {p_slot:code, p_name:name}));
+    const label = slot ? slot.label : '';
+    if(res.startsWith('ok:')){ addTicket(name, code, res.slice(3)); say(`${label} 신청 완료!`, 'ok'); }
+    else if(res === 'ok')   say(`${label} 신청 완료!`, 'ok');
+    else if(res === 'full') say(`${label}은(는) 방금 마감됐어요.`, 'err');
+    else if(res === 'closed') say(`${label}은(는) 이미 시작한 근무라 신청할 수 없어요.`, 'err');
+    else if(res === 'dup')  say(myCodes().includes(code) ? `이미 ${label}에 신청돼 있어요.` : `${label}에 «${name}» 이름이 이미 있어요. 다른 사람이면 이름 뒤에 구분을 붙여(예: ${name}B) 다시 신청해 주세요.`, 'err');
+    else if(res === 'bad_name') say('이름은 1~20자로 써 주세요.', 'err');
+    else say('신청하지 못했어요. 새로고침 뒤 다시 해 주세요.', 'err');
+  }catch(e){
+    say('연결 오류로 신청하지 못했어요. 다시 눌러 주세요.', 'err');
+  }
+  busy = false;
+  await load();
+});
+
+load();
+setInterval(() => { if(!busy && document.visibilityState==='visible') load(); }, 20000);
+</script>
+</body>
+</html>
