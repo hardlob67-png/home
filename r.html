@@ -35,11 +35,12 @@ function trend(all,A){
 }
 function draw(R){
   const H=(R.hist||[]).map(h=>({s:h.s,d:h.d,me:num(h.me),avg:num(h.avg)})).filter(h=>h.me!==null),cur=R.score===undefined?H.at(-1)?.me??null:num(R.score),avg=R.score===undefined?H.at(-1)?.avg??null:num(R.avg),A=R.avg_label||'반 평균',P=H.filter(h=>+h.s<+R.seq).at(-1);
-  if(!R.name){say('성적표를 표시할 수 없습니다','선생님께 알려 주세요.');return}
-  $('#r').innerHTML=`<header><p>${esc(R.cls)} ${esc(R.seq)}회차${R.date?`, ${esc(R.date)}`:''}</p><h1>${esc(R.name)}</h1></header>
+  if(!R.name&&!R.app){say('성적표를 표시할 수 없습니다','선생님께 알려 주세요.');return}
+  if(R.app)scrollTo(0,0);   // 앱(/app/)에서는 이름과 반을 싣지 않는다
+  $('#r').innerHTML=(R.app?`<header>${R.date?`<p>${esc(R.date)}</p>`:''}<h1>${esc(R.seq)}회차</h1></header>`:`<header><p>${esc(R.cls)} ${esc(R.seq)}회차${R.date?`, ${esc(R.date)}`:''}</p><h1>${esc(R.name)}</h1></header>`)+`
  <section class="hero">${cur===null?'<p class="none">이번 회차는<br>시험 점수가 없습니다</p>':`<div class="num${String(cur).length>2?' long':''}"><b>${cur}</b><span>점</span></div>`}<dl>${avg===null?'':`<div><dt>${esc(A)}</dt><dd>${avg}</dd></div>`}${P?`<div><dt>${+P.s===+R.seq-1?'지난 회차':esc(P.s)+'회차'}</dt><dd>${P.me}</dd></div>`:''}</dl></section>
  ${(R.checks||[]).length?`<section><ul class="checks">${R.checks.map(c=>`<li class="${c[2]?'':'bad'}"><span>${esc(c[0])}</span><b>${esc(c[1])}</b></li>`).join('')}</ul></section>`:''}
- ${R.note?`<section class="note${R.note.length>110?' more':''}"><h2>${esc(R.name)} 학생과 학부모님께</h2><svg viewBox="0 0 34 26" aria-hidden="true"><path d="M0 26V13L7 0h7l-5 12h5v14zM19 26V13L26 0h7l-5 12h5v14z"/></svg><blockquote>${esc(R.note)}</blockquote><p class="by">이현우 드림</p></section>`:''}
+ ${R.note?`<section class="note${R.note.length>110?' more':''}"><h2>${R.app?'':esc(R.name)+' '}학생과 학부모님께</h2><svg viewBox="0 0 34 26" aria-hidden="true"><path d="M0 26V13L7 0h7l-5 12h5v14zM19 26V13L26 0h7l-5 12h5v14z"/></svg><blockquote>${esc(R.note)}</blockquote><p class="by">이현우 드림</p></section>`:''}
  ${H.length>1?`<section class="trend"><h2>점수 변화</h2>${trend(H,A)}</section>`:''}
  <footer>이현우 영어</footer>`;
 }
