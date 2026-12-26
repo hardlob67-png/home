@@ -57,7 +57,8 @@ let od=null,rows=[],mem={},links={},pick=new Set(),cur=null,busy=false,stop=fals
 const shown=()=>rows.filter(r=>(!$('grp').value||r.group===$('grp').value)&&r.data.name.includes($('q').value.trim())),chosen=()=>rows.filter(r=>pick.has(r.id));
 const when=t=>new Date(t).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'});
 function status(r){const l=links[r.id];if(r.res)return r.res;if(!l)return'<span class="small">아직 안 보냄</span>';const live=!l.closed_at&&new Date(l.expires_at)>new Date();return`<span class="${live?'ok':'small'}">${live?'보냄':'닫힘'}</span><br><span class="small">${when(l.created_at)}${l.first_opened_at?`, ${l.open_count}번 열어 봄`:', 아직 안 열어 봄'}</span>${live?`<br><button data-close="${l.ids.join(',')}">지금 닫기</button>`:''}`}
-function view(){const f=$('pv').contentWindow,r=rows.find(x=>x.id===cur);if(r&&f)f.postMessage({report:{...dataOf(r),app:1}},location.origin);$('sms').textContent=`${message(r?r.data.name:'홍길동','XXXXXXXXXX')}\n(${bytes(message(r?r.data.name:'홍길동','XXXXXXXXXX'))}바이트, 단문)`}
+const given=n=>{const h=(/^[가-힣]+/.exec(n||'')||[''])[0];return/^(남궁|황보|제갈|선우|독고|사공|서문|동방)../.test(h)?h.slice(2):h.slice(1)};   // 성을 뺀 이름, DB report_given 과 같은 규칙
+function view(){const f=$('pv').contentWindow,r=rows.find(x=>x.id===cur);if(r&&f)f.postMessage({report:{...dataOf(r),app:1,nm:given(r.data.name)}},location.origin);$('sms').textContent=`${message(r?r.data.name:'홍길동','XXXXXXXXXX')}\n(${bytes(message(r?r.data.name:'홍길동','XXXXXXXXXX'))}바이트, 단문)`}
 function foot(){const c=chosen(),n=c.reduce((a,r)=>a+phones(mem[r.id]).length,0),none=c.filter(r=>!phones(mem[r.id]).length).length;
   if(!busy){$('send').textContent=armed?`정말 보내기 (${c.length}명, 문자 ${n}통)`:`${c.length}명에게 보내기`;$('send').disabled=!n;$('no').hidden=!armed;
     if(armed)$('state').textContent=`${c.length}명에게 문자 ${n}통이 나갑니다.${none?` 번호가 없는 ${none}명은 빠집니다.`:''} 보낸 뒤에는 되돌릴 수 없습니다.`}

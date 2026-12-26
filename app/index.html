@@ -20,6 +20,7 @@ button{min-height:48px;padding:0 20px;border:0;border-radius:6px;background:var(
 #app{position:relative;display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:480px;margin:0 auto;background:#fff;overflow:hidden}
 #bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 24px;background:var(--ink);color:#fff}#bar b{font-size:17px;line-height:44px}
 #bar select,#back{min-height:44px;min-width:0;padding:0 12px;border:1px solid #6B7690;border-radius:6px;background:var(--ink);color:#fff;font-size:16px}#back{flex:none}
+#kid{display:flex;gap:8px;min-width:0;overflow-x:auto;padding:6px 6px 6px 0}#kid button{position:relative;flex:none;min-height:44px;padding:0 16px;border:1px solid #6B7690;background:var(--ink);color:#fff;font-size:17px;font-weight:500}#kid button[aria-pressed=true]{background:#fff;color:var(--ink);border-color:#fff;font-weight:700}#kid i{position:absolute;top:-4px;right:-4px;width:12px;height:12px;border-radius:6px;background:#F08A5D}
 .strip{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 24px;border-bottom:1px solid var(--line);font-size:16px;line-height:1.4}.strip button{flex:none;min-height:44px;padding:0 16px;font-size:16px}
 #how{padding:0 24px 20px;border-bottom:1px solid var(--line);overflow-y:auto;flex:none;max-height:70%}
 ol{list-style:none;counter-reset:n}li{counter-increment:n;display:flex;gap:14px;padding:13px 0;border-bottom:1px solid var(--line);font-size:16px;line-height:1.5}
@@ -30,14 +31,14 @@ iframe{flex:1;width:100%;border:0;min-height:0}
 #log .d{align-self:center;margin:12px 0 6px;font-size:15px;color:var(--muted)}#log .m{max-width:82%;padding:9px 13px;border-radius:10px;background:#fff;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}#log .me{align-self:flex-end;background:var(--ink);color:#fff}#log .t{align-self:flex-start;font-size:14px;color:var(--muted);margin-bottom:8px}#log .t.r{align-self:flex-end}
 #log .e{margin:auto;text-align:center;color:var(--muted)}#send{display:flex;gap:8px;align-items:flex-end;padding:10px 16px;background:#fff;border-top:1px solid var(--line)}
 #send textarea{flex:1;min-width:0;height:48px;max-height:140px;padding:11px 12px;border:1px solid var(--muted);border-radius:6px;font-size:16px;line-height:1.5;resize:none}#chatmsg{padding:0 16px 8px;background:#fff;color:#A93213;font-size:15px}
-#how input,#pick input,#pick textarea{display:block;width:100%;height:50px;padding:0 14px;border:1px solid var(--muted);border-radius:6px;font-size:16px}#how input{margin-top:14px}#pick textarea{height:96px;padding:11px 14px;line-height:1.5;resize:none}#pick input+input{margin-top:8px}#pick a{color:inherit;font-weight:700;text-underline-offset:4px;display:inline-block;padding:8px 0 8px 6px}.times small{display:block;font-size:13px}
+#pick a{color:inherit;font-weight:700;text-underline-offset:4px;display:inline-block;padding:8px 0 8px 6px}.times small{display:block;font-size:13px}
 #pick{position:absolute;inset:0;display:flex;flex-direction:column;background:#fff;z-index:2}#pick .in{flex:1;overflow-y:auto;padding:28px 24px}#pick p{color:var(--muted);margin-top:6px}
 #pick h3{font-size:17px;margin:26px 0 10px}.days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .days button,.times button{padding:6px 0;border:1px solid var(--muted);background:#fff;color:var(--ink);font-weight:500;line-height:1.35}.times button{font-size:16px;letter-spacing:-.03em}.days small{display:block;font-size:14px}.days button[aria-pressed=true],.times button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
 #pick .ft{display:flex;gap:10px;padding:14px 24px;border-top:1px solid var(--line)}#pick .ft button:last-child{flex:1;padding:0 8px;letter-spacing:-.03em}#pick .say{min-height:27px;color:var(--ink);font-weight:500}</style></head>
 <body><main id="page"><p role="status">불러오는 중입니다.</p></main>
 <div id="app" hidden>
- <div id="bar" hidden><button id="back" hidden>성적표로</button><b id="ttl">영어 성적표</b><select id="kid" aria-label="아이 고르기" hidden></select><select id="seq" aria-label="회차 고르기"></select></div>
+ <div id="bar" hidden><button id="back" hidden>성적표로</button><b id="ttl">영어 성적표</b><div id="kid" role="group" aria-label="아이 고르기" hidden></div><select id="seq" aria-label="회차 고르기"></select></div>
  <div class="strip" id="inst" hidden><span id="instmsg">홈 화면에 두면 다음부터 바로 열립니다.</span><button id="put">설치</button></div><div id="how" hidden></div>
  <div class="strip" id="bell" hidden><span id="bellmsg" role="status">새 성적표와 선생님 답장을 알려 드립니다.</span><button id="on">알림 켜기</button></div>
  <iframe id="pv" title="성적표"></iframe>
@@ -47,7 +48,7 @@ iframe{flex:1;width:100%;border:0;min-height:0}
 <script>
 // 성적표 앱(12-26). 문자 링크(/app/#열쇠 10자)를 인터넷 앱에서 열면 성적표가 바로 보이고, 위의 설치 줄로 홈 화면에 둘 수 있다.
 // 아이콘으로 처음 열 때 링크 열쇠가 이 휴대폰 열쇠로 바뀐다. 채팅과 지난 회차는 설치한 앱에서만 보인다. DB = report_app_3.sql
-// 한 휴대폰에 형제 넷까지(12-26 오후). 아이 이름은 이 휴대폰에만 두고(mem names) 서버로 보내지 않는다. 화면을 가르는 것은 서버가 준 번호(id)다.
+// 형제(12-26 오후): 문자는 학생마다 따로 가고, 열면 그 학생(own)이 먼저 보인다. 보호자 번호가 같은 형제는 옆 단추로 나온다. 학부모가 할 일은 없다. DB = report_app_4.sql
 const U='https://cheuclwcrxuofiomhtuz.supabase.co/rest/v1/rpc/',K="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw";
 const VK='BI3xc2KcAKD7YQzBWXDqF4gZcxo17eBGgBvlRqbnzhMR-0YZWaQ5neJbufQdmCzkD452BtB_zIOfG9mBPQwwMVQ';   // 알림 서명 공개 열쇠 = report_app.py --pubkey
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),b64=a=>btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
@@ -60,36 +61,23 @@ const W='일월화수목금토',day=d=>{const x=new Date(d+'T00:00:00');return`$
 
 // ── 성적표(그리기는 r.html 이 맡는다) ──
 let D=[],cur=null,clinic=null,ready=false,busy=false,kids=[],kid=null;
-const pv=$('#pv'),show=()=>{if(ready&&cur)pv.contentWindow.postMessage({report:{...cur,app:1,clinic:cur===D[0]?clinic:null,...(kid?{kid:kid.id,chat:kid.chat}:{})}},location.origin)};
-addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==pv.contentWindow||!e.data)return;if(e.data.ready){ready=true;show()}if(e.data.clinic)pick();if(kid&&e.data.chat)go('chat');if(kid&&e.data.kids)family()});
+const pv=$('#pv'),show=()=>{if(ready&&cur)pv.contentWindow.postMessage({report:{...cur,app:1,clinic:cur===D[0]?clinic:null,nm:kid.nm,kid:kid.id,...(APP?{chat:+kid.chat||0}:{})}},location.origin)};
+addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==pv.contentWindow||!e.data)return;if(e.data.ready){ready=true;show()}if(e.data.clinic)pick();if(APP&&kid&&e.data.chat)go('chat')});
 $('#seq').onchange=e=>{cur=D[e.target.selectedIndex];show()};
 
-// ── 아이 이름과 형제(이름은 이 휴대폰에만) ──
-const names=()=>{try{return JSON.parse(mem.get('names'))||{}}catch(e){return{}}},setName=(id,n)=>{const o=names();n=(n||'').trim().slice(0,12);if(n)o[id]=n;else delete o[id];mem.set('names',JSON.stringify(o))};
-const nameOf=k=>names()[k.id]||`성적표 ${kids.indexOf(k)+1}`,mark=k=>k.reports.map(d=>d.seq).join(),seen=()=>{try{return JSON.parse(mem.get('seen'))||{}}catch(e){return{}}};
-const keyIn=t=>(/#([A-Za-z0-9]{10})(?![A-Za-z0-9])/.exec(t)||/^\s*([A-Za-z0-9]{10})\s*$/.exec(t)||[])[1],nameIn=t=>(/영어\s+(\S{1,12})\s+성적표/.exec(t)||[])[1]||'';
+// ── 형제(보호자 번호가 같으면 서버가 묶어 준다. nm = 성을 뺀 이름) ──
+const nameOf=k=>k.nm||`성적표 ${kids.indexOf(k)+1}`,mark=k=>k.reports.map(d=>d.seq).join(),seen=()=>{try{return JSON.parse(mem.get('seen'))||{}}catch(e){return{}}};
+const keyIn=t=>(/#([A-Za-z0-9]{10})(?![A-Za-z0-9])/.exec(t)||/^\s*([A-Za-z0-9]{10})\s*$/.exec(t)||[])[1];
 function use(k,keep){   // 이 아이의 성적표로 바꾼다
-  const s=keep&&cur&&cur.seq;kid=k;mem.set('kid',k.id);D=k.reports.slice().reverse();clinic=k.clinic;const i=Math.max(0,D.findIndex(d=>d.seq===s));cur=D[i];
+  const s=keep&&cur&&cur.seq;kid=k;D=k.reports.slice().reverse();clinic=k.clinic;const i=Math.max(0,D.findIndex(d=>d.seq===s));cur=D[i];
   $('#seq').innerHTML=D.map(d=>`<option>${+d.seq}회차</option>`).join('');$('#seq').selectedIndex=i;
-  const o=seen();o[k.id]=mark(k);mem.set('seen',JSON.stringify(o));bar();
+  if(APP){mem.set('kid',k.id);const o=seen();o[k.id]=mark(k);mem.set('seen',JSON.stringify(o))}bar();
 }
 function bar(){
-  const c=tab==='chat',many=kids.length>1,o=seen();$('#back').hidden=!c;$('#seq').hidden=c;$('#ttl').hidden=many;$('#ttl').textContent=c?'선생님과 채팅':'영어 성적표';
-  $('#kid').hidden=!many;$('#kid').innerHTML=kids.map(k=>`<option>${esc(nameOf(k))}${k!==kid&&k.chat?' (새 답장)':k!==kid&&o[k.id]!==mark(k)?' (새 성적표)':''}</option>`).join('');$('#kid').selectedIndex=kids.indexOf(kid);
+  const c=tab==='chat',many=kids.length>1,o=seen();$('#back').hidden=!c;$('#seq').hidden=c||!APP;$('#ttl').hidden=many;$('#ttl').textContent=c?'선생님과 채팅':'영어 성적표';$('#bar').hidden=!APP&&!many;
+  $('#kid').hidden=!many;$('#kid').innerHTML=many?kids.map((k,i)=>{const n=APP&&k!==kid?(k.chat?'새 답장':o[k.id]!==mark(k)?'새 성적표':''):'';return`<button data-i="${i}" aria-pressed="${k===kid}"${n?` aria-label="${esc(nameOf(k))}, ${n}"`:''}>${esc(nameOf(k))}${n?'<i></i>':''}</button>`}).join(''):'';
 }
-$('#kid').onchange=e=>{use(kids[e.target.selectedIndex]);show();if(tab==='chat'){last='';$('#log').innerHTML='';chat()}};
-function family(){
-  const P=$('#pick'),had=names();
-  P.innerHTML=`<div class="in"><h2>형제 성적표 함께 보기</h2><p>형제의 성적표 문자를 길게 눌러 복사한 뒤 붙여 넣어 주세요. 이름은 이 휴대폰에만 저장됩니다.</p><h3>형제의 성적표 문자</h3><textarea id="ft" aria-label="형제의 성적표 문자" placeholder="문자 전체 붙여 넣기" autocomplete="off" spellcheck="false"></textarea><h3>형제 이름</h3><input id="fn" aria-label="형제 이름" maxlength="12" placeholder="문자를 붙여 넣으면 채워집니다" autocomplete="off"><h3>${kids.length>1?'지금 보고 있는 아이들 이름':'지금 보고 있는 아이 이름'}</h3>${kids.map((k,i)=>`<input data-k="${i}" aria-label="아이 이름 ${i+1}" maxlength="12" placeholder="이름" autocomplete="off" value="${esc(had[k.id]||'')}">`).join('')}<p class="say" id="fm" role="status"></p></div><div class="ft"><button class="plain" id="px">닫기</button><button id="pg">저장하기</button></div>`;
-  $('#ft').oninput=e=>{$('#fm').textContent='';const n=nameIn(e.target.value);if(n)$('#fn').value=n;$('#pg').textContent=e.target.value.trim()?'추가하기':'저장하기'};
-  P.onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='px'){P.hidden=true;return}
-    P.querySelectorAll('[data-k]').forEach(x=>setName(kids[+x.dataset.k].id,x.value));const t=$('#ft').value.trim(),say=m=>{b.disabled=false;$('#fm').textContent=m;$('#fm').scrollIntoView({block:'nearest'})};
-    if(!t){bar();P.hidden=true;return}
-    const k=keyIn(t),n=$('#fn').value;if(!k){say('문자에 성적표 링크가 없습니다. 문자 전체를 복사해 주세요.');return}
-    b.disabled=true;let r=null;try{r=await app(k,n)}catch(x){}
-    if(r&&r.added)P.hidden=true;else if(r===null)say('인터넷 연결을 확인하고 다시 눌러 주세요.');else{bar();say(kids.length>3?'네 명까지 함께 볼 수 있습니다.':'이미 있는 성적표이거나 쓸 수 없는 링크입니다. 형제의 가장 최근 문자를 붙여 넣어 주세요.')}
-  };P.hidden=false;
-}
+$('#kid').onclick=e=>{const b=e.target.closest('button');if(!b||kids[+b.dataset.i]===kid)return;use(kids[+b.dataset.i]);show();if(tab==='chat'){last='';$('#log').innerHTML='';chat()}};
 
 // ── 1) 문자 링크를 인터넷 앱에서 열었을 때 ──
 let ask=null,view=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;if(view)$('#inst').hidden=!view.install});   // 이 신호가 오면 아직(또는 지워서) 앱이 없는 휴대폰
@@ -98,24 +86,23 @@ async function web(){
   const k=hash();if(!k){page(LOGO+'<h1>영어 성적표</h1><p>'+(mem.get('linked')?'홈 화면의 영어 성적표 아이콘으로 열어 주세요.':'문자로 받은 링크를 눌러 주세요.')+'</p>');return}
   const r=await rpc('report_view',{p_key:k,p_device:mem.get('device')});
   if(!r.ok){page(LOGO+'<h1>볼 수 없는 링크입니다</h1><p>새 성적표가 나왔거나 닫힌 링크입니다. 가장 최근 문자의 링크를 눌러 주세요.</p>');return}
-  D=[r.data];cur=D[0];clinic=r.clinic;view=r;$('#how').hidden=true;
-  // 안드로이드는 인터넷 앱과 설치한 앱이 저장 칸을 같이 쓴다. 이미 앱이 이어진 휴대폰에서 다른 아이의 링크를 열면 형제로 더한다.
-  view.sib=!!mem.get('linked')&&!r.mine;$('#inst').hidden=!r.install||(r.mine&&!ask);$('#instmsg').textContent=view.sib?'앱에 형제 성적표로 추가할 수 있습니다.':'홈 화면에 두면 다음부터 바로 열립니다.';$('#put').textContent=view.sib?'추가':'설치';$('#put').hidden=false;shell();
+  kids=r.kids;view=r;$('#how').hidden=true;use(kids.find(k=>k.id===r.own)||kids[0]);
+  // 안드로이드는 인터넷 앱과 설치한 앱이 저장 칸을 같이 쓴다. 이미 앱이 이어진 휴대폰에서 앱에 없는 아이(번호가 다르게 등록된 형제)의 링크를 열면 그 아이를 더한다.
+  view.sib=!!mem.get('linked')&&!r.mine;$('#inst').hidden=!r.install||(r.mine&&!ask);$('#instmsg').textContent=view.sib?'앱에 이 성적표를 추가할 수 있습니다.':'홈 화면에 두면 다음부터 바로 열립니다.';$('#put').textContent=view.sib?'추가':'설치';$('#put').hidden=false;shell();
 }
 $('#put').onclick=async()=>{
   const h=$('#how');if(!h.hidden){h.hidden=true;return}
   if(view.sib){
-    h.innerHTML='<input id="sn" aria-label="아이 이름" maxlength="12" placeholder="아이 이름" autocomplete="off"><p style="margin-top:8px">이름은 이 휴대폰에만 저장됩니다.</p><button>형제로 추가하기</button>';h.hidden=false;
-    h.querySelector('button').onclick=async e=>{const b=e.target;b.disabled=true;const r=await rpc('report_app_open',{p_device:mem.get('device'),p_key:hash()}).catch(()=>null);
-      if(!r){b.disabled=false;b.textContent='다시 추가하기';return}
-      if(!r.ok){mem.set('linked',null);h.hidden=true;await web().catch(oops);return}   // 앱 연결이 끊긴 휴대폰이면 처음 설치로
-      h.hidden=true;$('#put').hidden=true;if(r.added)setName(r.added,$('#sn').value);$('#instmsg').textContent=r.added?'추가했습니다. 홈 화면의 영어 성적표 아이콘으로 여세요.':'추가하지 못했습니다. 네 명까지 함께 볼 수 있습니다.';if(r.added&&ask){const a=ask;ask=null;a.prompt()}};
+    const b=$('#put');b.disabled=true;const r=await rpc('report_app_open',{p_device:mem.get('device'),p_key:hash()}).catch(()=>null);b.disabled=false;
+    if(!r){$('#instmsg').textContent='추가하지 못했습니다. 다시 눌러 주세요.';return}
+    if(!r.ok){mem.set('linked',null);await web().catch(oops);return}   // 앱 연결이 끊긴 휴대폰이면 처음 설치로
+    b.hidden=true;$('#instmsg').textContent=r.added?'추가했습니다. 홈 화면의 영어 성적표 아이콘으로 여세요.':'더 추가할 수 없습니다. 선생님께 문의해 주세요.';if(r.added&&ask){const a=ask;ask=null;a.prompt()}
     return;
   }
   mem.set('key',hash());   // 안드로이드는 아이콘이 이 열쇠를 이어받는다
   if(ask){const a=ask;ask=null;await a.prompt();return}
   h.innerHTML=/KAKAOTALK|NAVER\(inapp|Instagram|FBA[NV]/i.test(navigator.userAgent)?'<p>이 화면에서는 설치할 수 없습니다. 문자에 있는 링크를 눌러 주세요.</p>':IOS?
-    `<ol><li><span>공유 단추 ${SHARE} 를 누릅니다. 안 보이면 점 세 개 단추를 먼저 누르세요.</span></li><li><span>목록을 내려 <b>홈 화면에 추가</b>를 누릅니다.</span></li><li><span><b>웹 앱으로 열기</b>가 보이면 켜 두고 <b>추가</b>를 누릅니다.</span></li><li><span>홈 화면에 생긴 아이콘으로 엽니다.</span></li></ol><p style="margin-top:12px">이미 앱이 있고 형제를 추가하려면 앱을 열어 맨 아래 <b>형제 성적표 함께 보기</b>를 누르세요.</p>`:
+    `<ol><li><span>공유 단추 ${SHARE} 를 누릅니다. 안 보이면 점 세 개 단추를 먼저 누르세요.</span></li><li><span>목록을 내려 <b>홈 화면에 추가</b>를 누릅니다.</span></li><li><span><b>웹 앱으로 열기</b>가 보이면 켜 두고 <b>추가</b>를 누릅니다.</span></li><li><span>홈 화면에 생긴 아이콘으로 엽니다.</span></li></ol>`:
     `<ol><li><span>인터넷 앱의 메뉴를 엽니다.</span></li><li><span><b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 누릅니다.</span></li><li><span>홈 화면에 생긴 아이콘으로 엽니다.</span></li></ol>`;
   h.innerHTML+='<button class="plain">접기</button>';h.querySelector('button').onclick=()=>{h.hidden=true};h.hidden=false;
 };
@@ -123,9 +110,9 @@ $('#put').onclick=async()=>{
 // ── 2) 홈 화면 아이콘으로 열었을 때 ──
 function link(msg){   // 아이폰이 열쇠를 넘겨주지 않았을 때 쓰는 길
   page(LOGO+'<h1>성적표를 이어 주세요</h1><p>'+msg+'</p><input id="url" aria-label="문자로 받은 링크" placeholder="문자로 받은 링크 붙여 넣기" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="go">잇기</button>');
-  $('#go').onclick=()=>{const v=$('#url').value,k=keyIn(v);if(k)app(k,nameIn(v)).catch(oops);else link('링크가 맞지 않습니다. 문자에 있는 링크를 길게 눌러 복사한 뒤 붙여 넣어 주세요.')};
+  $('#go').onclick=()=>{const v=$('#url').value,k=keyIn(v);if(k)app(k).catch(oops);else link('링크가 맞지 않습니다. 문자에 있는 링크를 길게 눌러 복사한 뒤 붙여 넣어 주세요.')};
 }
-async function app(typed,name,want){   // typed = 붙여 넣은 열쇠, name = 그 아이 이름, want = 알림을 눌러 열었을 때 'chat' 또는 'report'
+async function app(typed,want){   // typed = 붙여 넣은 열쇠, want = 알림을 눌러 열었을 때 'chat' 또는 'report'
   while(busy&&typed)await new Promise(f=>setTimeout(f,100));if(busy)return;busy=true;
   try{
     let dk=mem.get('device');if(!dk){dk=b64(crypto.getRandomValues(new Uint8Array(32)));mem.set('device',dk)}
@@ -133,12 +120,12 @@ async function app(typed,name,want){   // typed = 붙여 넣은 열쇠, name = �
     if(!r.ok&&!k&&hash())r=await rpc('report_app_open',{p_device:dk,p_key:hash()});
     mem.set('key',null);
     if(!r.ok){mem.set('linked',null);link(was?'이 휴대폰의 연결이 끊겼습니다. 가장 최근 문자의 링크를 복사해 붙여 넣어 주세요.':'문자로 받은 링크를 길게 눌러 복사한 뒤 아래에 붙여 넣어 주세요.');return}
-    mem.set('linked','1');if(r.added&&name)setName(r.added,name);
+    mem.set('linked','1');
     const was1=kid&&mark(kid),o=seen();kids=r.kids.filter(k=>k.reports.length);
     if(!kids.length){page(LOGO+'<h1>아직 성적표가 없습니다</h1><p>새 성적표가 올라오면 여기에서 볼 수 있습니다.</p>');return r}
     if(location.hash==='#chat'){want='chat';history.replaceState(null,'','/app/')}
     const by=id=>kids.find(k=>k.id===id),old=by(kid?kid.id:mem.get('kid')),to=by(r.added)||(want==='chat'&&!(old&&old.chat)&&kids.find(k=>k.chat))||(want!=='chat'&&(want||!kid)&&!(old&&o[old.id]!==mark(old))&&kids.find(k=>k!==old&&o[k.id]!==mark(k)))||old||kids[0];
-    if(r.added)tab='report';const same=kid&&to.id===kid.id;use(to,same&&was1===mark(to));$('#bar').hidden=false;shell();
+    if(r.added)tab='report';const same=kid&&to.id===kid.id;use(to,same&&was1===mark(to));shell();
     if(want||r.added||!same)go(want==='chat'&&!r.added?'chat':want||r.added?'report':tab);else if(tab==='chat')chat();bell(r.push).catch(()=>{});return r;
   }finally{busy=false}
 }
@@ -158,7 +145,7 @@ $('#on').onclick=async()=>{
     m.textContent='알림을 켰습니다.';b.hidden=true;setTimeout(()=>{$('#bell').hidden=true},2500);
   }catch(e){m.textContent='알림을 켜지 못했습니다. 다시 눌러 주세요.'}finally{b.disabled=false}
 };
-if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const m=e.data||{};if(!APP)return;if(m.open){$('#pick').hidden=true;app(null,null,m.open==='chat'?'chat':'report').catch(oops)}else if(m.came&&$('#pick').hidden)start()});
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const m=e.data||{};if(!APP)return;if(m.open){$('#pick').hidden=true;app(null,m.open==='chat'?'chat':'report').catch(oops)}else if(m.came&&$('#pick').hidden)start()});
 
 // ── 채팅 ──
 let tab='report',last='';
@@ -185,7 +172,7 @@ function pick(msg){
     if(b.id==='px'){P.hidden=true;return}
     if(b.dataset.i!==undefined){d=+b.dataset.i;if(!S[d].t.includes(t)||shut(t))t=null}
     if(b.dataset.t)t=b.dataset.t;
-    if(b.id==='pg'){b.disabled=true;b.textContent=mv?'바꾸는 중':'신청하는 중';let r=null;try{r=await rpc('report_clinic_book',APP?{p_date:S[d].d,p_time:t,p_device:mem.get('device'),p_app:kid.id}:{p_date:S[d].d,p_time:t,p_key:hash()})}catch(x){}
+    if(b.id==='pg'){b.disabled=true;b.textContent=mv?'바꾸는 중':'신청하는 중';let r=null;try{r=await rpc('report_clinic_book',APP?{p_date:S[d].d,p_time:t,p_device:mem.get('device'),p_app:kid.id}:{p_date:S[d].d,p_time:t,p_key:hash(),p_app:kid.id})}catch(x){}
       if(r&&r.clinic!==undefined){clinic=r.clinic;if(kid)kid.clinic=clinic}if(r&&(r.ok||!clinic||!clinic.slots)){P.hidden=true;show();return}
       if(r){pick(r.why==='full'?'그 시간은 방금 마감되었습니다. 다른 시간을 골라 주세요.':'그 시간은 신청할 수 없습니다. 다른 시간을 골라 주세요.');return}
       b.disabled=false;b.textContent=mv?'다시 바꾸기':'다시 신청하기';return}
