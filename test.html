@@ -845,6 +845,8 @@ async function removeQuestion(idx){
     if(!Array.isArray(rows)){ showToast('채점 기록을 확인하지 못해 지우지 않았어요','err'); return }
     if(rows.length){ showToast('이미 채점한 학생이 있어 문항을 지울 수 없어요 — 배점을 0으로 바꿔 주세요','err'); return }
   }catch(_){ showToast('채점 기록을 확인하지 못해 지우지 않았어요','err'); return }
+  // 12-27: 아직 저장하지 않은 답안도 번호가 밀리므로 막는다
+  if(Object.values(scoringResponses||{}).some(r=>r.version_id===v.id&&hasAnswers(r))){ showToast('저장하지 않은 답안이 있어 문항을 지울 수 없어요 — 배점을 0으로 바꾸거나 답안을 먼저 비워 주세요','err'); return }
   const questions = typeof v.questions==='string'?JSON.parse(v.questions):[...v.questions];
   questions.splice(idx,1);
   questions.forEach((q,i)=>q.num=i+1);
@@ -923,7 +925,8 @@ async function loadScoringGrid(){
       responses: typeof r.responses==='string'?JSON.parse(r.responses):r.responses,
       scores: typeof r.scores==='string'?JSON.parse(r.scores):r.scores,
       total_score: r.total_score,
-      total_points: r.total_points
+      total_points: r.total_points,
+      saved: true
     };
   });
 
@@ -991,9 +994,12 @@ function onVersionSelect(selectEl){
 function onResponseInput(memberId, qnum, inputEl){
   if(editLocked()){ const r=scoringResponses[memberId]; inputEl.value=(r&&r.responses&&r.responses[String(qnum)])||''; return; }
   if(!scoringResponses[memberId]) scoringResponses[memberId]={version_id:currentVersions[0].id,responses:{},scores:{}};
-  scoringResponses[memberId].responses[String(qnum)] = inputEl.value;
+  // 12-27: 썼다가 지운 칸은 남기지 않는다(답을 모두 지운 결석생이 0점으로 저장되던 문제)
+  const rs = scoringResponses[memberId].responses || (scoringResponses[memberId].responses = {});
+  if(String(inputEl.value).trim()==='') delete rs[String(qnum)]; else rs[String(qnum)] = inputEl.value;
   recalcStudent(memberId);
 }
+const hasAnswers = r => !!r && Object.values(r.responses||{}).some(x=>String(x==null?'':x).trim()!=='');
 
 function recalcStudent(memberId){
   const r = scoringResponses[memberId];
@@ -1047,6 +1053,8 @@ async function saveStudentScore(memberId, quiet){
   if(!quiet && (savingAll || blockIfUnsaved())) { if(savingAll) showToast('전체 저장 중이에요. 끝난 뒤에 다시 해 주세요','err'); return false; }
   // 12-12: 저장 시작 때 시험·성적표·점수를 붙잡아 둔다(저장 중 다른 시험을 열어도 섞이지 않게)
   const test = currentTest;
+  if(!hasAnswers(scoringResponses[memberId])){ if(!quiet) showToast('답이 모두 비어 있어 저장하지 않았어요','err'); return false; }
+  recalcStudent(memberId);   // 12-27: 정답·배점을 고친 뒤 한 명만 저장해도 지금 기준 점수로
   const r = scoringResponses[memberId] ? JSON.parse(JSON.stringify(scoringResponses[memberId])) : null;
   if(!r) return false;
   const member = scoringMembers.find(m=>m.id===memberId);
@@ -1086,22 +1094,22 @@ async function saveAllScores(){
   // 12-13: 저장하는 동안 시험·반 바꾸기를 막고, 시작할 때의 시험·학생 목록으로만 저장한다
   const test=currentTest, members=scoringMembers.slice();
   // 12-13: 답안이 있는 학생이 쓰는 버전에 빈 정답이 있으면 시작하지 않는다
-  const usedV=new Set(members.filter(m=>scoringResponses[m.id]&&Object.keys(scoringResponses[m.id].responses||{}).length).map(m=>scoringResponses[m.id].version_id));
+  const usedV=new Set(members.filter(m=>hasAnswers(scoringResponses[m.id])).map(m=>scoringResponses[m.id].version_id));
   const bad=(currentVersions||[]).filter(v=>usedV.has(v.id)&&missingKeys(v).length);
   if(bad.length){ showToast(`정답이 빈 객관식이 있는 버전이 있어요: ${bad.map(v=>v.name||'버전').join(', ')} — 정답을 넣고 «문항 저장» 뒤에 다시 해 주세요`,'err'); return; }
   savingAll=true; setEditLock(true);
   const sc=document.getElementById('score-class'); if(sc) sc.disabled=true;
-  let count=0, fail=0;
+  let count=0, fail=0; const left=[];
   try{
     for(const m of members){
       if(currentTest!==test) { fail++; continue; }
-      if(scoringResponses[m.id] && Object.keys(scoringResponses[m.id].responses||{}).length){
-        recalcStudent(m.id);   // 12-12: 정답·배점을 고쳤으면 지금 기준으로 다시 채점해 저장
-        (await saveStudentScore(m.id, true)) ? count++ : fail++;
-      }
+      const r=scoringResponses[m.id];
+      if(hasAnswers(r)) (await saveStudentScore(m.id, true)) ? count++ : fail++;   // 다시 채점은 saveStudentScore 가 한다
+      else if(r && r.saved) left.push(m.name);   // 저장된 점수가 있는데 답을 모두 지운 학생 — 점수를 바꾸지 않고 알린다
     }
   } finally { savingAll=false; setEditLock(false); if(sc) sc.disabled=false; }
   if(fail) showToast(`${count}명 저장 · ${fail}명 실패 — 실패한 학생은 다시 저장해 주세요`,'err');
+  else if(left.length) showToast(`${count}명 저장 완료. 답을 모두 지운 ${left.join(', ')} 학생은 전에 저장한 점수가 그대로 남아 있어요`,'err');
   else showToast(`${count}명 전체 저장 완료 ✓`,'ok');
 }
 

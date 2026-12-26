@@ -60,7 +60,7 @@ const W='일월화수목금토',day=d=>{const x=new Date(d+'T00:00:00');return`$
 
 // ── 성적표(그리기는 r.html 이 맡는다) ──
 // BX = 성적표 안에 그릴 칸(12-26 밤, 맨 위 줄들을 없앰): hw 과제 사진 제출 = 확인 칸 바로 밑, inst 설치·bell 알림 = 맨 아래. 단추를 누르면 r.html 이 appAct 를 부른다
-let D=[],cur=null,clinic=null,ready=false,busy=false,kids=[],kid=null;const BX={hw:null,voca:null,inst:null,bell:null},put=(k,v)=>{const a=JSON.stringify(BX[k]),b=JSON.stringify(v);BX[k]=v;if(a!==b)show()};
+const draft={};let D=[],cur=null,clinic=null,ready=false,busy=false,kids=[],kid=null;const BX={hw:null,voca:null,inst:null,bell:null},put=(k,v)=>{const a=JSON.stringify(BX[k]),b=JSON.stringify(v);BX[k]=v;if(a!==b)show()};
 window.appAct=a=>({hw:hwOpen,voca:vocaOpen,inst:instGo,bell:bellOn}[a]||(()=>{}))();
 const pv=$('#pv'),show=()=>{if(ready&&cur)pv.contentWindow.postMessage({report:{...cur,app:1,clinic:cur===D[0]?clinic:null,nm:kid.nm,kid:kid.id,chat:+kid.chat||0,hw:cur===D[0]?BX.hw:null,foot:[cur===D[0]?BX.voca:null,BX.inst,BX.bell].filter(Boolean)}},location.origin)};
 addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==pv.contentWindow||!e.data)return;if(e.data.ready){ready=true;show()}if(e.data.clinic)pick();if(kid&&e.data.chat)go('chat')});
@@ -70,7 +70,7 @@ $('#seq').onchange=e=>{cur=D[e.target.selectedIndex];show()};
 const nameOf=k=>k.nm||`성적표 ${kids.indexOf(k)+1}`,mark=k=>k.reports.map(d=>d.seq).join(),seen=()=>{try{return JSON.parse(mem.get('seen'))||{}}catch(e){return{}}};
 const keyIn=t=>(/#([A-Za-z0-9]{10})(?![A-Za-z0-9])/.exec(t)||/^\s*([A-Za-z0-9]{10})\s*$/.exec(t)||[])[1];
 function use(k,keep){   // 이 아이의 성적표로 바꾼다
-  const s=keep&&cur&&cur.seq;if(kid&&kid.id!==k.id)BX.hw=BX.voca=null;kid=k;D=k.reports.slice().reverse();clinic=k.clinic;const i=Math.max(0,D.findIndex(d=>d.seq===s));cur=D[i];
+  const s=keep&&cur&&cur.seq;if(kid&&kid.id!==k.id){BX.hw=BX.voca=null;const t=$('#txt');draft[kid.id]=t.value;t.value=draft[k.id]||'';t.style.height='';last='';$('#log').innerHTML='';$('#chatmsg').textContent=''/* 쓰던 글은 그 아이 것으로 남긴다 */}kid=k;D=k.reports.slice().reverse();clinic=k.clinic;const i=Math.max(0,D.findIndex(d=>d.seq===s));cur=D[i];
   $('#seq').innerHTML=D.map(d=>`<option>${+d.seq}회차</option>`).join('');$('#seq').selectedIndex=i;
   if(APP){mem.set('kid',k.id);const o=seen();o[k.id]=mark(k);mem.set('seen',JSON.stringify(o))}bar();hw();voca();
 }
@@ -92,7 +92,7 @@ async function web(){
   if(!r.ok){page(LOGO+'<h1>볼 수 없는 링크입니다</h1><p>새 성적표가 나왔거나 닫힌 링크입니다. 가장 최근 문자의 링크를 눌러 주세요.</p>');return}
   kids=r.kids;view=r;$('#how').hidden=true;use(kids.find(k=>k.id===r.own)||kids[0]);
   // 안드로이드는 인터넷 앱과 설치한 앱이 저장 칸을 같이 쓴다. 이미 앱이 이어진 휴대폰에서 앱에 없는 아이(번호가 다르게 등록된 형제)의 링크를 열면 그 아이를 더한다.
-  view.sib=!!mem.get('linked')&&!r.mine;did=null;inst();shell();
+  view.sib=!!mem.get('linked')&&!r.mine;did=null;inst();shell();if(tab==='chat')chat();
 }
 async function instGo(){
   const h=$('#how');if(!h.hidden){h.hidden=true;return}
@@ -161,7 +161,7 @@ async function chat(msg){
   $('#log').innerHTML=r.chats.length?r.chats.map(c=>{const x=new Date(c.at),k=`${x.getMonth()+1}월 ${x.getDate()}일`,me=c.s==='parent',h=k!==d?`<p class="d">${d=k}</p>`:'';return`${h}<p class="m${me?' me':''}">${esc(c.m)}</p><p class="t${me?' r':''}">${x.toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})}</p>`}).join(''):'<p class="e">성적이나 클리닉에 대해<br>편하게 물어보세요.</p>';
   $('#log').scrollTop=1e9;return true;
 }
-$('#send').onsubmit=async e=>{e.preventDefault();const t=$('#txt'),b=$('#send button'),v=t.value.trim();if(!v||b.disabled)return;b.disabled=true;if(await chat(v)){t.value='';t.style.height=''}b.disabled=false};
+$('#send').onsubmit=async e=>{e.preventDefault();const t=$('#txt'),b=$('#send button'),v=t.value.trim(),k=kid;if(!v||b.disabled)return;b.disabled=true;if(await chat(v)){if(kid.id!==k.id){if((draft[k.id]||'').trim()===v)draft[k.id]=''}else if(t.value.trim()===v){t.value='';t.style.height=''}}b.disabled=false};   // 보내는 사이에 고쳐 쓴 글과 다른 아이에게 쓰는 글은 지우지 않는다
 $('#txt').oninput=e=>{const t=e.target;t.style.height='48px';t.style.height=Math.min(140,t.scrollHeight+2)+'px'};
 setInterval(()=>{if(tab==='chat'&&!document.hidden)chat()},8000);
 
@@ -211,6 +211,6 @@ function pick(msg){
 
 const oops=()=>{if($('#app').hidden){page(LOGO+'<h1>불러오지 못했습니다</h1><p>인터넷 연결을 확인하고 다시 열어 주세요.</p><button id="re">다시 불러오기</button>');$('#re').onclick=()=>start()}};
 const start=()=>(APP?app():web()).catch(oops);
-if(APP)document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#app').hidden&&$('#pick').hidden&&$('#hwbox').hidden&&!$('#vqbox'))start()});else addEventListener('hashchange',start);
+if(APP)document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#app').hidden&&$('#pick').hidden&&$('#hwbox').hidden&&!$('#vqbox'))start()});else addEventListener('hashchange',()=>{$('#app').hidden=true;start()});   // 다른 링크로 옮겼으면 앞 성적표를 남기지 않는다
 start();
 </script></body></html>

@@ -285,12 +285,18 @@ function onIncoming(m){
 }
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden && currentConv) markRead(currentConv); });
 
+// 12-27: 이름이 같은 학생이 있으면 보호자 번호 끝 4자리를 붙인다
+function whoOf(id){
+  const m=memberMap[id]; if(!m) return '알 수 없음';
+  const p=String(m.phone||'').replace(/\D/g,'').slice(-4);
+  return p && Object.entries(memberMap).some(([k,x])=>k!==String(id)&&x.name===m.name) ? `${m.name} (${p})` : m.name;
+}
 function renderConvList(){
   const el=document.getElementById('conv-list');
   if(!conversations.length){el.innerHTML='<div class="conv-empty">대화가 없습니다</div>';return}
 
   el.innerHTML=conversations.map(c=>{
-    const name=memberMap[c.member_id]?.name||'알 수 없음';
+    const name=whoOf(c.member_id);
     const preview=c.last.message.slice(0,30);
     const t=new Date(c.last.created_at);
     const time=`${t.getMonth()+1}/${t.getDate()} ${t.getHours()}:${String(t.getMinutes()).padStart(2,'0')}`;
@@ -328,7 +334,7 @@ function renderChatArea(conv){
   if(prevIn&&prevIn.dataset.conv) drafts[prevIn.dataset.conv]=prevIn.value;   // 12-13: 다른 대화로 가도 쓰던 글은 그 대화에 남긴다
   const keep=drafts[convKey]||'';
   const hadFocus=prevIn&&document.activeElement===prevIn;
-  const name=memberMap[conv.member_id]?.name||'알 수 없음';
+  const name=whoOf(conv.member_id);
   const msgs=[...conv.chats].reverse();
 
   document.getElementById('chat-area').innerHTML=`

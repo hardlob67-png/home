@@ -391,7 +391,7 @@ async function loadClassStudents(){
   classStudents = data.map(cm=>cm.members).filter(Boolean);
   classStudentsFor = classId;
   document.getElementById('c-student').innerHTML = '<option value="">학생 선택</option>' +
-    classStudents.map(m=>`<option value="${m.id}" data-name="${esc(m.name)}" data-phone="${esc(m.phone)}">${esc(m.name)}</option>`).join('');
+    classStudents.map(m=>`<option value="${m.id}" data-name="${esc(m.name)}" data-phone="${esc(m.phone)}">${esc(m.name)}${classStudents.some(x=>x.id!==m.id&&x.name===m.name)?` (${esc(String(m.phone||'').replace(/\D/g,'').slice(-4))})`:''}</option>`).join('');   // 12-27: 같은 이름이 있으면 보호자 번호 끝 4자리
 }
 
 async function addClinic(){

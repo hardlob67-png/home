@@ -1324,7 +1324,8 @@ document.addEventListener('keydown', function(e){
     })();
   }
   // Tab: 다음 셀로 이동
-  if(e.key==='Tab' && lastClickedCell){
+  // 12-27: 점수 칸 안에서만. 문자나 공지를 쓰다가 Tab 을 누르면 점수 칸으로 튀던 문제
+  if(e.key==='Tab' && lastClickedCell && currentSession && e.target.classList && e.target.classList.contains('cell-input')){
     e.preventDefault();
     const cols = currentSession.columns;
     let {row,col} = lastClickedCell;
@@ -1877,10 +1878,19 @@ function renderSingleSelect(){
   document.getElementById('sms-single-phone').textContent='';
   document.getElementById('sms-single-msg').value='';
   document.getElementById('sms-single-status').textContent='';
+  singleTo=''; singleDraft={};
 }
 
+// 12-27: 학생을 바꾸면 쓰던 글은 그 학생 것으로 남기고 새 학생 칸을 연다(앞 학생에게 쓰던 글이 다른 학생에게 가던 문제). 학생을 고르기 전에 쓴 글은 그대로 이어 간다
+let singleTo='', singleDraft={};
 function onSingleSelect(){
   const sel = document.getElementById('sms-single-to');
+  const box = document.getElementById('sms-single-msg');
+  if(sel.value!==singleTo){
+    if(singleTo){ singleDraft[singleTo]=box.value; box.value=singleDraft[sel.value]||''; }
+    else if(singleDraft[sel.value]&&!box.value.trim()) box.value=singleDraft[sel.value];
+    singleTo=sel.value; document.getElementById('sms-single-status').textContent='';
+  }
   const opt = sel.selectedOptions[0];
   if(opt && opt.value){
     const m = smsMemberList.find(x=>x.id===opt.value);
