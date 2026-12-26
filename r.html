@@ -18,6 +18,8 @@ dl{text-align:right}dl div{display:flex;gap:14px;justify-content:flex-end;align-
 .note .by{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:22px;font-size:19px;font-weight:700}.note .by::before{content:"";width:34px;border-top:2px solid var(--ink)}
 .note{border-bottom:1px solid var(--line)}.trend{padding-top:34px}.trend svg{display:block;width:100%;height:auto;margin-top:8px;overflow:visible}.trend p{font-size:15px;color:var(--muted);margin-top:4px}
 footer{background:var(--ink);color:#fff}
+.clinic{padding-top:26px;padding-bottom:26px;border-bottom:1px solid var(--line)}.clinic h2{font-size:17px;font-weight:500;color:var(--muted)}.clinic b{display:block;margin-top:4px;font-size:26px;line-height:1.35;letter-spacing:-.02em}.clinic p{margin-top:8px}.clinic a{color:inherit;font-weight:700;text-underline-offset:4px;display:inline-block;padding:8px 0 8px 6px}
+.clinic.need{background:#FBEAE4}.clinic.need h2{font-size:22px;font-weight:700;color:#A93213}.clinic button{width:100%;min-height:54px;margin-top:16px;border:0;border-radius:6px;background:var(--ink);color:#fff;font:inherit;font-size:18px;font-weight:700;cursor:pointer}
 
 #r .num.long b{font-size:82px}#r .none{font-size:22px;font-weight:700;line-height:1.4}.msg{padding:90px 24px;text-align:center;font-size:18px}.msg b{display:block;font-size:22px;margin-bottom:8px}</style></head>
 <body class="a"><main id="r"><p class="msg" role="status">성적표를 불러오는 중입니다.</p></main><script>
@@ -33,13 +35,21 @@ function trend(all,A){
   const dot=H.some(a=>a.avg!==null),cap=[all.length>n?`최근 ${n}번의 점수입니다.`:'',dot?`점선은 ${esc(A)}입니다.`:''].filter(Boolean).join(' ');
   return `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="점수 변화. ${H.map(a=>`${esc(a.s)}회 ${a.me}점${a.avg===null?'':`, ${esc(A)} ${a.avg}점`}`).join('. ')}"><path d="${path('avg')}" fill="none" stroke="#8A94A6" stroke-width="2.5" stroke-dasharray="1 6" stroke-linecap="round"/><path d="${path('me')}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>${H.map((a,i)=>`<circle cx="${x(i)}" cy="${y(a.me)}" r="${i===n-1?7:5}" fill="var(--${i===n-1?'mark':'ink'})"/><text class="v" x="${x(i)}" y="${ty(a,i)}" text-anchor="middle" font-size="${i===n-1?18:16}" font-weight="${i===n-1?700:500}" fill="var(--ink)" stroke="#fff" stroke-width="4" paint-order="stroke">${a.me}</text><text x="${x(i)}" y="${h-6}" text-anchor="middle" font-size="16" fill="var(--muted)">${esc(a.s)}회</text>`).join('')}</svg>${cap?`<p>${cap}</p>`:''}`;
 }
+// 클리닉 칸(12-26): 잡힌 날은 날짜와 시간, 대상인데 안 잡았으면 고르기 단추(누르면 부모 창 /app/ 이 시간표를 연다)
+const W7='일월화수목금토',tm=t=>{const m=/^(\d\d):(\d\d)/.exec(t||'');return m?`${+m[1]<12?'오전':'오후'} ${(+m[1]+11)%12+1}시${+m[2]?` ${+m[2]}분`:''}`:t||''};
+function clinic(c){
+  if(!c)return'';if(c.state==='need')return'<section class="clinic need"><h2>클리닉 필수 대상입니다</h2><p>편한 등원 시간을 골라 주세요. 1~2시간쯤 걸립니다.</p><button data-clinic>클리닉 시간 고르기</button></section>';
+  const x=new Date(c.d+'T00:00:00');return`<section class="clinic"><h2>클리닉</h2><b>${x.getMonth()+1}월 ${x.getDate()}일 ${W7[x.getDay()]}요일 ${esc(tm(c.t))}</b><p>${esc(c.place)}${/^https:\/\//.test(c.map||'')?` <a href="${esc(c.map)}" target="_blank" rel="noopener noreferrer">약도 보기</a>`:''}</p></section>`;
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-clinic]')&&parent!==window)parent.postMessage({clinic:1},location.origin)});
 function draw(R){
   const H=(R.hist||[]).map(h=>({s:h.s,d:h.d,me:num(h.me),avg:num(h.avg)})).filter(h=>h.me!==null),cur=R.score===undefined?H.at(-1)?.me??null:num(R.score),avg=R.score===undefined?H.at(-1)?.avg??null:num(R.avg),A=R.avg_label||'반 평균',P=H.filter(h=>+h.s<+R.seq).at(-1);
   if(!R.name&&!R.app){say('성적표를 표시할 수 없습니다','선생님께 알려 주세요.');return}
-  if(R.app)scrollTo(0,0);   // 앱(/app/)에서는 이름과 반을 싣지 않는다
+  if(R.app&&draw.seq!==R.seq)scrollTo(0,0);draw.seq=R.seq;   // 앱(/app/)에서는 이름과 반을 싣지 않는다
   $('#r').innerHTML=(R.app?`<header>${R.date?`<p>${esc(R.date)}</p>`:''}<h1>${esc(R.seq)}회차</h1></header>`:`<header><p>${esc(R.cls)} ${esc(R.seq)}회차${R.date?`, ${esc(R.date)}`:''}</p><h1>${esc(R.name)}</h1></header>`)+`
  <section class="hero">${cur===null?'<p class="none">이번 회차는<br>시험 점수가 없습니다</p>':`<div class="num${String(cur).length>2?' long':''}"><b>${cur}</b><span>점</span></div>`}<dl>${avg===null?'':`<div><dt>${esc(A)}</dt><dd>${avg}</dd></div>`}${P?`<div><dt>${+P.s===+R.seq-1?'지난 회차':esc(P.s)+'회차'}</dt><dd>${P.me}</dd></div>`:''}</dl></section>
  ${(R.checks||[]).length?`<section><ul class="checks">${R.checks.map(c=>`<li class="${c[2]?'':'bad'}"><span>${esc(c[0])}</span><b>${esc(c[1])}</b></li>`).join('')}</ul></section>`:''}
+ ${clinic(R.clinic)}
  ${R.note?`<section class="note${R.note.length>110?' more':''}"><h2>${R.app?'':esc(R.name)+' '}학생과 학부모님께</h2><svg viewBox="0 0 34 26" aria-hidden="true"><path d="M0 26V13L7 0h7l-5 12h5v14zM19 26V13L26 0h7l-5 12h5v14z"/></svg><blockquote>${esc(R.note)}</blockquote><p class="by">이현우 드림</p></section>`:''}
  ${H.length>1?`<section class="trend"><h2>점수 변화</h2>${trend(H,A)}</section>`:''}
  <footer>이현우 영어</footer>`;
