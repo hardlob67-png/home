@@ -31,7 +31,7 @@ iframe{flex:1;width:100%;border:0;min-height:0}
 #log .d{align-self:center;margin:12px 0 6px;font-size:15px;color:var(--muted)}#log .m{max-width:82%;padding:9px 13px;border-radius:10px;background:#fff;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}#log .me{align-self:flex-end;background:var(--ink);color:#fff}#log .t{align-self:flex-start;font-size:14px;color:var(--muted);margin-bottom:8px}#log .t.r{align-self:flex-end}
 #log .e{margin:auto;text-align:center;color:var(--muted)}#send{display:flex;gap:8px;align-items:flex-end;padding:10px 16px;background:#fff;border-top:1px solid var(--line)}
 #send textarea{flex:1;min-width:0;height:48px;max-height:140px;padding:11px 12px;border:1px solid var(--muted);border-radius:6px;font-size:16px;line-height:1.5;resize:none}#chatmsg{padding:0 16px 8px;background:#fff;color:#A93213;font-size:15px}
-#pick a{color:inherit;font-weight:700;text-underline-offset:4px;display:inline-block;padding:8px 0 8px 6px}.times small{display:block;font-size:13px}
+#hwbox{position:absolute;inset:0;height:100%;background:#fff;z-index:3}#pick a{color:inherit;font-weight:700;text-underline-offset:4px;display:inline-block;padding:8px 0 8px 6px}.times small{display:block;font-size:13px}
 #pick{position:absolute;inset:0;display:flex;flex-direction:column;background:#fff;z-index:2}#pick .in{flex:1;overflow-y:auto;padding:28px 24px}#pick p{color:var(--muted);margin-top:6px}
 #pick h3{font-size:17px;margin:26px 0 10px}.days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .days button,.times button{padding:6px 0;border:1px solid var(--muted);background:#fff;color:var(--ink);font-weight:500;line-height:1.35}.times button{font-size:16px;letter-spacing:-.03em}.days small{display:block;font-size:14px}.days button[aria-pressed=true],.times button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
@@ -41,9 +41,11 @@ iframe{flex:1;width:100%;border:0;min-height:0}
  <div id="bar" hidden><button id="back" hidden>성적표로</button><b id="ttl">영어 성적표</b><div id="kid" role="group" aria-label="아이 고르기" hidden></div><select id="seq" aria-label="회차 고르기"></select></div>
  <div class="strip" id="inst" hidden><span id="instmsg">홈 화면에 두면 다음부터 바로 열립니다.</span><button id="put">설치</button></div><div id="how" hidden></div>
  <div class="strip" id="bell" hidden><span id="bellmsg" role="status">새 성적표와 선생님 답장을 알려 드립니다.</span><button id="on">알림 켜기</button></div>
+ <div class="strip" id="hw" hidden><span id="hwmsg" role="status"></span><button id="hwgo">과제 사진 제출</button></div>
  <iframe id="pv" title="성적표"></iframe>
  <section id="chat" aria-label="선생님과 채팅" hidden><div id="log"></div><p id="chatmsg" role="status"></p><form id="send"><textarea id="txt" maxlength="1000" rows="1" aria-label="보낼 글" placeholder="선생님께 보낼 글"></textarea><button>보내기</button></form></section>
  <div id="pick" role="dialog" aria-label="고르기" hidden></div>
+ <iframe id="hwbox" title="과제 사진 제출" allow="camera; screen-wake-lock" hidden></iframe>
 </div>
 <script>
 // 성적표 앱(12-26). 문자 링크(/app/#열쇠 10자)를 인터넷 앱에서 열면 성적표가 바로 보이고, 위의 설치 줄로 홈 화면에 둘 수 있다.
@@ -71,7 +73,7 @@ const keyIn=t=>(/#([A-Za-z0-9]{10})(?![A-Za-z0-9])/.exec(t)||/^\s*([A-Za-z0-9]{1
 function use(k,keep){   // 이 아이의 성적표로 바꾼다
   const s=keep&&cur&&cur.seq;kid=k;D=k.reports.slice().reverse();clinic=k.clinic;const i=Math.max(0,D.findIndex(d=>d.seq===s));cur=D[i];
   $('#seq').innerHTML=D.map(d=>`<option>${+d.seq}회차</option>`).join('');$('#seq').selectedIndex=i;
-  if(APP){mem.set('kid',k.id);const o=seen();o[k.id]=mark(k);mem.set('seen',JSON.stringify(o))}bar();
+  if(APP){mem.set('kid',k.id);const o=seen();o[k.id]=mark(k);mem.set('seen',JSON.stringify(o))}bar();hw();
 }
 function bar(){
   const c=tab==='chat',many=kids.length>1,o=seen();$('#back').hidden=!c;$('#seq').hidden=c||!APP;$('#ttl').hidden=many;$('#ttl').textContent=c?'선생님과 채팅':'영어 성적표';$('#bar').hidden=!APP&&!many;
@@ -149,7 +151,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 
 // ── 채팅 ──
 let tab='report',last='';
-function go(t){tab=t;const c=t==='chat';pv.hidden=c;$('#chat').hidden=!c;bar();if(c){last='';$('#log').innerHTML='';chat()}else show()}
+function go(t){tab=t;const c=t==='chat';pv.hidden=c;$('#chat').hidden=!c;bar();if(c){last='';$('#log').innerHTML='';chat()}else show();hw()}
 $('#back').onclick=()=>go('report');
 async function chat(msg){
   const k=kid,r=await rpc('report_app_chat',{p_device:mem.get('device'),p_app:k.id,p_message:msg||null}).catch(()=>null),m=$('#chatmsg');if(k.id!==kid.id)return!!(r&&r.ok);if(r&&r.ok)kid.chat=0;   // 그 사이 다른 아이로 바꿨으면 그리지 않는다
@@ -161,6 +163,17 @@ async function chat(msg){
 $('#send').onsubmit=async e=>{e.preventDefault();const t=$('#txt'),b=$('#send button'),v=t.value.trim();if(!v||b.disabled)return;b.disabled=true;if(await chat(v)){t.value='';t.style.height=''}b.disabled=false};
 $('#txt').oninput=e=>{const t=e.target;t.style.height='48px';t.style.height=Math.min(140,t.scrollHeight+2)+'px'};
 setInterval(()=>{if(tab==='chat'&&!document.hidden)chat()},8000);
+
+// ── 과제 사진 제출(12-26 시험판). 선생님이 과제를 낸 학생에게만 줄이 보인다. 찍는 화면 = hw.html, DB = report_app_5.sql ──
+let hwWho=null;
+const hwCall=(k,act,x)=>rpc('hw_go',{p_act:act,...(APP?{p_device:mem.get('device'),p_app:k.id}:{p_key:hash(),p_app:k.id}),...x});
+window.hwRpc=(act,x)=>hwCall(hwWho,act,x);
+async function hw(){
+  const k=kid;$('#hw').hidden=true;if(!k||tab!=='report')return;const r=await hwCall(k,'state').catch(()=>null);if(k!==kid||tab!=='report'||!r||!r.ok||r.state==='none')return;
+  const d=r.state==='done';$('#hwmsg').textContent=d?`과제 ${r.n}쪽을 모두 냈습니다.`:r.left?`본책 ${r.book}권 과제를 사진으로 내 주세요.`:'오늘은 더 낼 수 없습니다. 내일 다시 해 주세요.';$('#hwgo').hidden=d||!r.left;$('#hw').hidden=false;
+}
+$('#hwgo').onclick=()=>{hwWho=kid;$('#hwbox').src='/app/hw.html';$('#hwbox').hidden=false};
+window.hwClose=()=>{$('#hwbox').hidden=true;$('#hwbox').src='about:blank';hw()};
 
 // ── 클리닉 시간 고르기 ──
 function pick(msg){
@@ -183,6 +196,6 @@ function pick(msg){
 
 const oops=()=>{if($('#app').hidden){page(LOGO+'<h1>불러오지 못했습니다</h1><p>인터넷 연결을 확인하고 다시 열어 주세요.</p><button id="re">다시 불러오기</button>');$('#re').onclick=()=>start()}};
 const start=()=>(APP?app():web()).catch(oops);
-if(APP)document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#app').hidden&&$('#pick').hidden)start()});else addEventListener('hashchange',start);
+if(APP)document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#app').hidden&&$('#pick').hidden&&$('#hwbox').hidden)start()});else addEventListener('hashchange',start);
 start();
 </script></body></html>
