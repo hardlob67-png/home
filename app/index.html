@@ -171,7 +171,7 @@ const hwCall=(k,act,x)=>rpc('hw_go',{p_act:act,...(APP?{p_device:mem.get('device
 window.hwRpc=(act,x)=>hwCall(hwWho,act,x);
 async function hw(){
   const k=kid;if(!k)return;const r=await hwCall(k,'state').catch(()=>null);if(k!==kid)return;
-  put('hw',!r||!r.ok||r.state==='none'?null:r.state==='done'?{h:`과제 ${r.n}쪽을 모두 냈습니다`,p:'선생님이 확인합니다.'}:r.left?{h:'과제를 사진으로 내 주세요',p:`본책 ${r.book}권에서 ${r.n}쪽을 찍습니다.`,b:'과제 사진 제출',act:'hw',need:1}:{h:'과제를 사진으로 내 주세요',p:'오늘은 더 낼 수 없습니다. 내일 다시 해 주세요.',need:1});
+  put('hw',!r||!r.ok||r.state==='none'?null:r.state==='done'?{h:`과제 ${r.n}쪽을 모두 냈습니다`,p:'선생님이 확인합니다.'}:r.left?{h:'과제를 사진으로 내 주세요',p:`본책 ${r.book%10}권에서 ${r.n}쪽을 찍습니다.`,b:'과제 사진 제출',act:'hw',need:1}:{h:'과제를 사진으로 내 주세요',p:'오늘은 더 낼 수 없습니다. 내일 다시 해 주세요.',need:1});
 }
 function hwOpen(){hwWho=kid;$('#hwbox').src='/app/hw.html';$('#hwbox').hidden=false}
 window.hwClose=()=>{$('#hwbox').hidden=true;$('#hwbox').src='about:blank';hw()};
