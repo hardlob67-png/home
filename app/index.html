@@ -187,7 +187,7 @@ async function voca(){
 }
 function vocaOpen(){if($('#vqbox'))return;vqWho=kid;const f=document.createElement('iframe');f.id='vqbox';f.title='단어 연습';f.src='/app/voca.html';history.pushState({voca:1},'');$('#app').append(f)}
 window.vocaClose=()=>{if(history.state&&history.state.voca)history.back();else vocaShut()};
-function vocaShut(){const f=$('#vqbox');if(!f)return;f.remove();setTimeout(voca,400)}
+function vocaShut(){const f=$('#vqbox');if(!f)return;try{f.contentWindow.vocaFlush()}catch(e){}f.remove();setTimeout(voca,600)}
 addEventListener('popstate',e=>{if(!(e.state&&e.state.voca))vocaShut()});
 
 // ── 클리닉 시간 고르기 ──
