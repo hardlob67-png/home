@@ -30,7 +30,7 @@ iframe{flex:1;width:100%;border:0;min-height:0}
 #log .d{align-self:center;margin:12px 0 6px;font-size:15px;color:var(--muted)}#log .m{max-width:82%;padding:9px 13px;border-radius:10px;background:#fff;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}#log .me{align-self:flex-end;background:var(--ink);color:#fff}#log .t{align-self:flex-start;font-size:14px;color:var(--muted);margin-bottom:8px}#log .t.r{align-self:flex-end}
 #log .e{margin:auto;text-align:center;color:var(--muted)}#send{display:flex;gap:8px;align-items:flex-end;padding:10px 16px;background:#fff;border-top:1px solid var(--line)}
 #send textarea{flex:1;min-width:0;height:48px;max-height:140px;padding:11px 12px;border:1px solid var(--muted);border-radius:6px;font-size:16px;line-height:1.5;resize:none}#chatmsg{padding:0 16px 8px;background:#fff;color:#A93213;font-size:15px}
-#hwbox{position:absolute;inset:0;height:100%;background:#fff;z-index:3}#pick a{color:inherit;font-weight:700;text-underline-offset:4px;display:inline-block;padding:8px 0 8px 6px}.times small{display:block;font-size:13px}
+#hwbox,#vqbox{position:absolute;inset:0;height:100%;background:#fff;z-index:3}#pick a{color:inherit;font-weight:700;text-underline-offset:4px;display:inline-block;padding:8px 0 8px 6px}.times small{display:block;font-size:13px}
 #pick{position:absolute;inset:0;display:flex;flex-direction:column;background:#fff;z-index:2}#pick .in{flex:1;overflow-y:auto;padding:28px 24px}#pick p{color:var(--muted);margin-top:6px}
 #pick h3{font-size:17px;margin:26px 0 10px}.days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .days button,.times button{padding:6px 0;border:1px solid var(--muted);background:#fff;color:var(--ink);font-weight:500;line-height:1.35}.times button{font-size:16px;letter-spacing:-.03em}.days small{display:block;font-size:14px}.days button[aria-pressed=true],.times button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
@@ -53,16 +53,16 @@ const VK='BI3xc2KcAKD7YQzBWXDqF4gZcxo17eBGgBvlRqbnzhMR-0YZWaQ5neJbufQdmCzkD452Bt
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),b64=a=>btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
 const mem={get:k=>{try{return localStorage.getItem('rapp_'+k)}catch(e){return null}},set:(k,v)=>{try{v===null?localStorage.removeItem('rapp_'+k):localStorage.setItem('rapp_'+k,v)}catch(e){}}};
 const APP=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,okKey=k=>/^[A-Za-z0-9]{10}$/.test(k||''),hash=()=>{const k=location.hash.slice(1);return okKey(k)?k:null};
-const rpc=async(f,b)=>{const r=await fetch(U+f,{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'},body:JSON.stringify(b),cache:'no-store'});if(!r.ok)throw 0;return r.json()};
+const rpc=async(f,b,keep)=>{const r=await fetch(U+f,{method:'POST',keepalive:!!keep,headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'},body:JSON.stringify(b),cache:'no-store'});if(!r.ok)throw 0;return r.json()};
 const LOGO='<img src="/app/icon-192.png" alt="">',SHARE='<svg viewBox="0 0 20 22" aria-hidden="true"><path d="M10 14V2M6 5.5 10 1.500l4 4M6 9H3v11.500h14V9h-3"/></svg>';
 const page=h=>{$('#app').hidden=true;$('#page').hidden=false;$('#page').innerHTML=h},shell=()=>{$('#page').hidden=true;$('#app').hidden=false;if(!pv.src)pv.src='/r.html#preview';show()};
 const W='일월화수목금토',day=d=>{const x=new Date(d+'T00:00:00');return`${x.getMonth()+1}월 ${x.getDate()}일 ${W[x.getDay()]}요일`},tm=t=>{const m=/^(\d\d):(\d\d)/.exec(t);return m?`${+m[1]<12?'오전':'오후'} ${(+m[1]+11)%12+1}시${+m[2]?` ${+m[2]}분`:''}`:t};
 
 // ── 성적표(그리기는 r.html 이 맡는다) ──
 // BX = 성적표 안에 그릴 칸(12-26 밤, 맨 위 줄들을 없앰): hw 과제 사진 제출 = 확인 칸 바로 밑, inst 설치·bell 알림 = 맨 아래. 단추를 누르면 r.html 이 appAct 를 부른다
-let D=[],cur=null,clinic=null,ready=false,busy=false,kids=[],kid=null;const BX={hw:null,inst:null,bell:null},put=(k,v)=>{const a=JSON.stringify(BX[k]),b=JSON.stringify(v);BX[k]=v;if(a!==b)show()};
-window.appAct=a=>({hw:hwOpen,inst:instGo,bell:bellOn}[a]||(()=>{}))();
-const pv=$('#pv'),show=()=>{if(ready&&cur)pv.contentWindow.postMessage({report:{...cur,app:1,clinic:cur===D[0]?clinic:null,nm:kid.nm,kid:kid.id,chat:+kid.chat||0,hw:cur===D[0]?BX.hw:null,foot:[BX.inst,BX.bell].filter(Boolean)}},location.origin)};
+let D=[],cur=null,clinic=null,ready=false,busy=false,kids=[],kid=null;const BX={hw:null,voca:null,inst:null,bell:null},put=(k,v)=>{const a=JSON.stringify(BX[k]),b=JSON.stringify(v);BX[k]=v;if(a!==b)show()};
+window.appAct=a=>({hw:hwOpen,voca:vocaOpen,inst:instGo,bell:bellOn}[a]||(()=>{}))();
+const pv=$('#pv'),show=()=>{if(ready&&cur)pv.contentWindow.postMessage({report:{...cur,app:1,clinic:cur===D[0]?clinic:null,nm:kid.nm,kid:kid.id,chat:+kid.chat||0,hw:cur===D[0]?BX.hw:null,foot:[cur===D[0]?BX.voca:null,BX.inst,BX.bell].filter(Boolean)}},location.origin)};
 addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==pv.contentWindow||!e.data)return;if(e.data.ready){ready=true;show()}if(e.data.clinic)pick();if(kid&&e.data.chat)go('chat')});
 $('#seq').onchange=e=>{cur=D[e.target.selectedIndex];show()};
 
@@ -70,9 +70,9 @@ $('#seq').onchange=e=>{cur=D[e.target.selectedIndex];show()};
 const nameOf=k=>k.nm||`성적표 ${kids.indexOf(k)+1}`,mark=k=>k.reports.map(d=>d.seq).join(),seen=()=>{try{return JSON.parse(mem.get('seen'))||{}}catch(e){return{}}};
 const keyIn=t=>(/#([A-Za-z0-9]{10})(?![A-Za-z0-9])/.exec(t)||/^\s*([A-Za-z0-9]{10})\s*$/.exec(t)||[])[1];
 function use(k,keep){   // 이 아이의 성적표로 바꾼다
-  const s=keep&&cur&&cur.seq;if(kid&&kid.id!==k.id)BX.hw=null;kid=k;D=k.reports.slice().reverse();clinic=k.clinic;const i=Math.max(0,D.findIndex(d=>d.seq===s));cur=D[i];
+  const s=keep&&cur&&cur.seq;if(kid&&kid.id!==k.id)BX.hw=BX.voca=null;kid=k;D=k.reports.slice().reverse();clinic=k.clinic;const i=Math.max(0,D.findIndex(d=>d.seq===s));cur=D[i];
   $('#seq').innerHTML=D.map(d=>`<option>${+d.seq}회차</option>`).join('');$('#seq').selectedIndex=i;
-  if(APP){mem.set('kid',k.id);const o=seen();o[k.id]=mark(k);mem.set('seen',JSON.stringify(o))}bar();hw();
+  if(APP){mem.set('kid',k.id);const o=seen();o[k.id]=mark(k);mem.set('seen',JSON.stringify(o))}bar();hw();voca();
 }
 function bar(){
   const c=tab==='chat',many=kids.length>1,o=seen();$('#back').hidden=!c;$('#seq').hidden=c||!APP;$('#ttl').hidden=many;$('#ttl').textContent=c?'선생님과 채팅':'영어 성적표';$('#bar').hidden=!APP&&!many&&!c;
@@ -148,7 +148,7 @@ async function bellOn(){   // 누른 자리에서 바로 물어야 허락 창이
     put('bell',{h:'알림을 켰습니다',p:'새 성적표와 선생님 답장을 알려 드립니다.'});
   }catch(e){put('bell',{...BELL,p:'알림을 켜지 못했습니다. 다시 눌러 주세요.'})}
 }
-if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const m=e.data||{};if(!APP)return;if(m.open){$('#pick').hidden=true;app(null,m.open==='chat'?'chat':'report').catch(oops)}else if(m.came&&$('#pick').hidden)start()});
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const m=e.data||{};if(!APP)return;if(m.open){$('#pick').hidden=true;vocaShut();app(null,m.open==='chat'?'chat':'report').catch(oops)}else if(m.came&&$('#pick').hidden)start()});
 
 // ── 채팅 ──
 let tab='report',last='';
@@ -176,6 +176,20 @@ async function hw(){
 function hwOpen(){hwWho=kid;$('#hwbox').src='/app/hw.html';$('#hwbox').hidden=false}
 window.hwClose=()=>{$('#hwbox').hidden=true;$('#hwbox').src='about:blank';hw()};
 
+// ── 단어 연습(12-26). 선생님이 다음 시험 범위를 넣은 학생에게만 맨 아래에 보인다. 화면 = voca.html, DB = report_app_7.sql, 범위 넣기 = voca_range.py ──
+// 휴대폰의 뒤로 단추로도 성적표에 돌아오도록, 열 때 자취를 하나 남기고 그 자취로 돌아오면 닫는다. 창은 열 때마다 새로 만들고 닫으면 없앤다
+let vqWho=null;const vqCall=(k,act,x)=>rpc('vq_go',{p_act:act,...(APP?{p_device:mem.get('device'),p_app:k.id}:{p_key:hash(),p_app:k.id}),...x},act==='save');
+window.vocaRpc=(act,x)=>vqCall(vqWho,act,x);
+async function voca(){
+  const k=kid;if(!k)return;const r=await vqCall(k,'state').catch(()=>null);if(k!==kid)return;if(!r)return;
+  const d=r.days||[],run=d.every((n,i)=>!i||n===d[i-1]+1);
+  put('voca',!r.ok||r.state!=='open'||!d.length?null:{h:`다음 시간 단어 시험: DAY ${d.length>1&&run?`${d[0]}~${d[d.length-1]}`:d.join(', ')}`,p:+r.got?`${r.total}단어 가운데 ${r.got}단어를 맞혔습니다.`:`시험 볼 ${r.total}단어를 휴대폰으로 연습할 수 있습니다.`,b:'단어 연습하기',act:'voca'});
+}
+function vocaOpen(){if($('#vqbox'))return;vqWho=kid;const f=document.createElement('iframe');f.id='vqbox';f.title='단어 연습';f.src='/app/voca.html';history.pushState({voca:1},'');$('#app').append(f)}
+window.vocaClose=()=>{if(history.state&&history.state.voca)history.back();else vocaShut()};
+function vocaShut(){const f=$('#vqbox');if(!f)return;f.remove();setTimeout(voca,400)}
+addEventListener('popstate',e=>{if(!(e.state&&e.state.voca))vocaShut()});
+
 // ── 클리닉 시간 고르기 ──
 function pick(msg){
   const P=$('#pick'),S=clinic&&clinic.slots;if(!S)return;let d=null,t=null;const mv=clinic.state==='set',verb=mv?'바꾸기':'신청하기',who=kid&&kids.length>1?esc(nameOf(kid))+' ':'';
@@ -197,6 +211,6 @@ function pick(msg){
 
 const oops=()=>{if($('#app').hidden){page(LOGO+'<h1>불러오지 못했습니다</h1><p>인터넷 연결을 확인하고 다시 열어 주세요.</p><button id="re">다시 불러오기</button>');$('#re').onclick=()=>start()}};
 const start=()=>(APP?app():web()).catch(oops);
-if(APP)document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#app').hidden&&$('#pick').hidden&&$('#hwbox').hidden)start()});else addEventListener('hashchange',start);
+if(APP)document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#app').hidden&&$('#pick').hidden&&$('#hwbox').hidden&&!$('#vqbox'))start()});else addEventListener('hashchange',start);
 start();
 </script></body></html>
