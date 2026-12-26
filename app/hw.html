@@ -11,9 +11,10 @@ button{font:inherit;min-height:52px;padding:0 20px;border:0;border-radius:6px;ba
 #cam{position:fixed;inset:0;display:flex;flex-direction:column;background:#000;color:#fff}#top{padding:calc(10px + env(safe-area-inset-top)) 18px 10px}#top div{display:flex;justify-content:space-between;align-items:baseline}#pg{font-size:30px;font-weight:700;line-height:1.3}#pg small{font-size:17px;font-weight:500}#sec{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}#sub{font-size:16px}
 #track{height:6px;margin-top:8px;background:#444}#fill{flex:none;width:100%;height:6px;background:#fff;transform-origin:left}#cam.hurry #fill{background:#F08A5D}#cam.hurry #sec{color:#F08A5D}
 #mid{flex:1;position:relative;min-height:0}video,#still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#mid.ok::after{content:'';position:absolute;inset:0;border:6px solid #25d366}
-#msg{padding:12px 18px calc(16px + env(safe-area-inset-bottom));min-height:78px;font-size:18px;font-weight:500;text-align:center}</style></head>
+#msg{padding:12px 18px calc(16px + env(safe-area-inset-bottom));min-height:78px;font-size:18px;font-weight:500;text-align:center}
+#hand{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 18px calc(18px + env(safe-area-inset-bottom))}#hand button{background:#fff;color:var(--ink);font-size:19px;min-height:60px}#hand #snap{grid-column:1/-1}#hand #redo{background:#333;color:#fff}.hand #msg{min-height:0;padding-bottom:12px}</style></head>
 <body><main id="say"><p role="status">불러오는 중입니다.</p></main>
-<section id="cam" aria-label="과제 찍기" hidden><div id="top"><div><b id="pg"></b><b id="sec"></b></div><div id="sub"></div><div id="track"><div id="fill"></div></div></div><div id="mid"><video id="v" playsinline muted autoplay></video><canvas id="still" hidden></canvas></div><p id="msg" role="status"></p></section>
+<section id="cam" aria-label="과제 찍기" hidden><div id="top"><div><b id="pg"></b><b id="sec"></b></div><div id="sub"></div><div id="track"><div id="fill"></div></div></div><div id="mid"><video id="v" playsinline muted autoplay></video><canvas id="still" hidden></canvas></div><p id="msg" role="status"></p><div id="hand" hidden><button id="snap">찍기</button><button id="redo" hidden>다시 찍기</button><button id="ok" hidden>보내기</button></div></section>
 <script>
 // 과제 사진 제출(12-26 시험판). /app/ 화면 안에 띄운다. 한 쪽씩 30초, 하루 3번, 쪽은 시작할 때마다 바뀐다. 규칙은 서버(report_app_5.sql 의 hw_go)가 지킨다.
 // 본책 쪽 아래 표시(_재료/예비고1 5회 교재/page_mark.py)를 읽어 맞는 쪽이고 번호 칸을 썼으면 저절로 찍는다.
@@ -27,7 +28,7 @@ function home(r){
   if(r.state==='done'){say(`<h1>과제 ${r.n}쪽을 모두 냈습니다</h1><p>선생님이 확인합니다.</p>`);return}
   const miss=(r.missed||[]).join('쪽, '),left=`오늘 ${r.left}번 할 수 있습니다.`;
   if(r.tried){say(`<h1>${r.got}쪽을 냈고 ${r.n-r.got}쪽이 남았습니다</h1>${miss?`<p>${miss}쪽은 시간이 지났습니다.</p>`:''}<p>다시 하면 새로 정해진 ${r.n}쪽을 처음부터 찍습니다. ${r.left?left:'오늘은 더 할 수 없습니다. 내일 다시 해 주세요.'}</p>${r.left?`<p>제출 번호</p>${no(r.code)}`:''}`,r.left?btn('st','다시 하기'):'');return}
-  say(`<h1>본책 ${r.book}권 과제를<br>사진으로 냅니다</h1>${no(r.code)}<ol><li><span>본책 ${r.book}권과 볼펜을 준비합니다. 위 번호가 제출 번호입니다.</span></li><li><span>시작하면 찍을 쪽을 하나씩 알려 줍니다. 모두 ${r.n}쪽입니다.</span></li><li><span>그 쪽을 펴고 맨 아래 네 칸에 제출 번호를 쓴 뒤, 한 쪽이 다 보이게 비추면 저절로 찍힙니다.</span></li><li><span>한 쪽에 ${r.secs}초입니다. ${left}</span></li></ol>`,r.left?btn('st','시작하기'):'');
+  say(`<h1>본책 ${r.book}권 과제를<br>사진으로 냅니다</h1>${no(r.code)}<ol><li><span>본책 ${r.book}권과 볼펜을 준비합니다. 위 번호가 제출 번호입니다.</span></li><li><span>시작하면 찍을 쪽을 하나씩 알려 줍니다. 모두 ${r.n}쪽입니다.</span></li><li><span>${r.fid===0?'그 쪽을 펴고 맨 아래 빈 곳에 제출 번호를 크게 쓴 뒤, 한 쪽이 다 보이게 찍어서 보냅니다.':'그 쪽을 펴고 맨 아래 네 칸에 제출 번호를 쓴 뒤, 한 쪽이 다 보이게 비추면 저절로 찍힙니다.'}</span></li><li><span>한 쪽에 ${r.secs}초입니다. ${left}</span></li></ol>`,r.left?btn('st','시작하기'):'');
 }
 async function begin(){
   const b=$('st');b.disabled=true;
@@ -40,16 +41,22 @@ async function begin(){
 function stop(){mode='';if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;if(wl)wl.release().catch(()=>{});wl=null}
 function next(r){
   if(!r.ok||r.state!=='page'){home(r);return}
-  S=r;end=performance.now()+r.secs*1000;$('still').hidden=true;$('mid').className='';$('pg').innerHTML=`${r.page}쪽 <small>본책 ${r.book}권 · ${r.i}/${r.n}</small>`;$('sub').textContent=`맨 아래 네 칸에 ${r.code} 를 쓰고 비춰 주세요.`;msg('');seen=0;pre=null;mode='look';
+  S=r;end=performance.now()+r.secs*1000;$('still').hidden=true;$('mid').className='';$('pg').innerHTML=`${r.page}쪽 <small>본책 ${r.book}권 · ${r.i}/${r.n}</small>`;$('sub').textContent=r.fid===0?`맨 아래 빈 곳에 ${r.code} 를 크게 쓰고 찍어 주세요.`:`맨 아래 네 칸에 ${r.code} 를 쓰고 비춰 주세요.`;msg('');seen=0;pre=null;mode='look';hand(0);
 }
+// 표시가 없는 책(fid 0, 윈터스쿨 1권)은 직접 찍고, 보고 나서 보낸다. 쪽이 맞는지는 PC 가 책과 견줘 확인한다
+function hand(k){$('cam').classList.toggle('hand',S.fid===0);$('hand').hidden=S.fid!==0||k===2;$('snap').hidden=k!==0;$('redo').hidden=$('ok').hidden=k!==1}
+$('snap').onclick=()=>{if(mode!=='look'||!v.videoWidth)return;grab();mode='hold';hand(1);msg('글씨가 또렷하고 한 쪽이 다 보이나요?')};
+$('redo').onclick=()=>{if(mode!=='hold')return;$('still').hidden=true;mode='look';hand(0);msg('')};
+$('ok').onclick=()=>{if(mode==='hold')shoot(true)};
 const msg=t=>{if($('msg').textContent!==t)$('msg').textContent=t};
 async function send(act,img){   // 같은 요청이 두 번 가도 서버는 한 번만 센다
-  mode='send';const y=S;for(let i=0;;i++){try{const r=await go(act,{p_try:y.try,p_page:y.page,p_img:img||null});if(r.ok===false&&r.why==='img'){mode='look';$('still').hidden=true;$('mid').className='';msg('사진이 잘못됐습니다. 다시 비춰 주세요.');return}next(r);return}
+  mode='send';const y=S;for(let i=0;;i++){try{const r=await go(act,{p_try:y.try,p_page:y.page,p_img:img||null});if(r.ok===false&&r.why==='img'){mode='look';$('still').hidden=true;$('mid').className='';hand(0);msg('사진이 잘못됐습니다. 다시 찍어 주세요.');return}next(r);return}
     catch(e){if(i>7){say('<h1>연결이 끊겼습니다</h1><p>인터넷 연결을 확인하고 다시 열어 주세요.</p>');return}msg('연결이 끊겼습니다. 다시 보내는 중입니다.');await new Promise(f=>setTimeout(f,1500))}}
 }
-setInterval(()=>{if(mode!=='look')return;const l=Math.max(0,end-performance.now());$('sec').textContent=Math.ceil(l/1000)+'초';$('fill').style.transform=`scaleX(${l/S.secs/1000})`;$('cam').classList.toggle('hurry',l<8000);if(l<=0){msg('시간이 지나 다음으로 넘어갑니다.');send('miss')}},100);
-async function shoot(){
-  mode='send';const f=Math.min(1,2000/Math.max(v.videoWidth,v.videoHeight)),c=$('still');c.width=Math.round(v.videoWidth*f);c.height=Math.round(v.videoHeight*f);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(v,0,0,c.width,c.height);c.hidden=false;$('mid').className='ok';msg('찍었습니다. 보내는 중입니다.');if(navigator.vibrate)navigator.vibrate(30);
+setInterval(()=>{if(mode!=='look'&&mode!=='hold')return;const l=Math.max(0,end-performance.now());$('sec').textContent=Math.ceil(l/1000)+'초';$('fill').style.transform=`scaleX(${l/S.secs/1000})`;$('cam').classList.toggle('hurry',l<8000);if(l<=0){if(mode==='hold'){shoot(true);return}hand(2);msg('시간이 지나 다음으로 넘어갑니다.');send('miss')}},100);
+function grab(){const f=Math.min(1,2000/Math.max(v.videoWidth,v.videoHeight)),c=$('still');c.width=Math.round(v.videoWidth*f);c.height=Math.round(v.videoHeight*f);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(v,0,0,c.width,c.height);c.hidden=false;if(navigator.vibrate)navigator.vibrate(30)}
+async function shoot(held){
+  mode='send';const c=$('still');if(!held)grab();hand(2);$('mid').className='ok';msg('찍었습니다. 보내는 중입니다.');
   const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.78)),u=await new Promise(r=>{const z=new FileReader();z.onload=()=>r(z.result);z.readAsDataURL(b)});await send('shot',u.slice(u.indexOf(',')+1));
 }
 // ── 표시 읽기: C:/print/phone/page.html 의 syn·readCode·findCode·crisp 와 같은 코드 ──
@@ -78,13 +85,13 @@ function crisp(c,mm){const n=Math.max(24,Math.min(260,Math.round(mm*18)));if(fc.
  const pc=(h,t)=>{let c=0,i=0;while(i<255&&(c+=h[i])<t)i++;return i},lo=pc(H,g.length*.05),hi=pc(H,g.length*.95);let m=0;for(let y=1;y<n-1;y++)for(let x=1;x<n-1;x++){const i=y*n+x;D[Math.abs(g[i+1]-g[i-1])]++;D[Math.abs(g[i+n]-g[i-n])]++;m+=2}return pc(D,m*.97)/Math.max(20,hi-lo)}
 let seen=0,pre=null;
 function tick(){
- if(mode!=='look'||!v.videoWidth)return;const f=Math.min(1,1000/Math.min(v.videoWidth,v.videoHeight)),W=Math.round(v.videoWidth*f),H=Math.round(v.videoHeight*f);if(qc.width!==W||qc.height!==H){qc.width=W;qc.height=H}qx.drawImage(v,0,0,W,H);
+ if(mode!=='look'||!v.videoWidth||S.fid===0)return;const f=Math.min(1,1000/Math.min(v.videoWidth,v.videoHeight)),W=Math.round(v.videoWidth*f),H=Math.round(v.videoHeight*f);if(qc.width!==W||qc.height!==H){qc.width=W;qc.height=H}qx.drawImage(v,0,0,W,H);
  const q=findCode(W,H),bad=t=>{seen=0;pre=null;msg(t)};if(!q){seen=0;pre=null;if(end-performance.now()<S.secs*1000-4000)msg(`${S.page}쪽 전체가 화면에 들어오게 위에서 비춰 주세요.`);return}
  const[fid,pg]=q.id.split('.').map(Number);if(fid!==S.fid){bad(`본책 ${S.book}권이 아닙니다.`);return}if(pg!==S.page){bad(`여기는 ${pg}쪽입니다. ${S.page}쪽을 펴 주세요.`);return}
  // 표시(10mm)에서 1mm 가 가로·세로로 몇 화소인지 재서 쪽 전체와 번호 칸 자리를 짚는다. 표시 가운데 = 왼쪽에서 90.5mm, 위에서 287.5mm
  const[a,b,c,e]=q.c,ux=[0,1].map(i=>(b[i]-a[i]+c[i]-e[i])/20),uy=[0,1].map(i=>(e[i]-a[i]+c[i]-b[i])/20),o=[0,1].map(i=>(a[i]+b[i]+c[i]+e[i])/4),at=(x,y)=>[0,1].map(i=>o[i]+ux[i]*(x-90.5)+uy[i]*(y-287.5)),sx=Math.hypot(...ux),sy=Math.hypot(...uy);
  if(sx*210<.5*W){bad('조금 더 가까이 대 주세요.');return}if(sx/sy>1.35||sy/sx>1.35){bad('위에서 똑바로 비춰 주세요.');return}
- if([[14,14],[196,14],[196,292],[14,292]].some(p=>{const[x,y]=at(...p);return x<-.07*W||x>1.07*W||y<-.07*H||y>1.07*H})){bad('한 쪽이 다 보이게 조금 멀리 들어 주세요.');return}
+ if([[14,14],[196,14],[196,292],[14,292]].some(p=>{const[x,y]=at(...p);return x<-.02*W||x>1.02*W||y<-.03*H||y>1.03*H})){bad('한 쪽이 다 보이게 조금 멀리 들어 주세요.');return}
  // 번호 칸 네 개에 쓴 것이 있나
  let ink=0;for(let k=0;k<4;k++){const L=[];for(let y=286.7;y<291.6;y+=.35)for(let x=100+k*6.4;x<104.3+k*6.4;x+=.35){const[X,Y]=at(x,y).map(Math.round);if(X<0||Y<0||X>=W||Y>=H)continue;L.push([X,Y])}if(!L.length)continue;const xs=L.map(p=>p[0]),ys=L.map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys),w=Math.max(...xs)-x0+1,h=Math.max(...ys)-y0+1,d=qx.getImageData(x0,y0,w,h).data,g=L.map(([X,Y])=>{const i=((Y-y0)*w+X-x0)*4;return(d[i]+d[i+1]*2+d[i+2])/4}).sort((p,q)=>p-q),hi=g[Math.floor(g.length*.85)];if(g.filter(z=>z<hi*.78).length>g.length*.025)ink++}
  if(ink<3){bad(`맨 아래 네 칸에 ${S.code} 를 써 주세요.`);return}
