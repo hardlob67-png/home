@@ -1,0 +1,119 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>숙제 찍기</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
+:root{--ink:#0D132B;--muted:#5A6474;--line:#D5D9E0;--mark:#C4552B;--ok:#1E7A46}
+html,body{height:100%}body{font-family:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:17px;line-height:1.55;color:var(--ink);background:#fff;word-break:keep-all;-webkit-text-size-adjust:100%}
+button{font:inherit;min-height:52px;padding:0 16px;border:0;border-radius:6px;background:var(--ink);color:#fff;font-weight:700;cursor:pointer;touch-action:manipulation}button:disabled{opacity:.45}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+#home{max-width:720px;margin:0 auto;padding:22px 18px calc(28px + env(safe-area-inset-bottom))}h1{font-size:24px;line-height:1.35;letter-spacing:-.02em}
+#need{margin-top:6px}#need b{white-space:nowrap}#bar{position:sticky;top:0;z-index:1;background:#fff;display:flex;justify-content:space-between;gap:12px;padding:12px 0;margin-top:10px;border-bottom:1px solid var(--line);font-weight:700}#up{color:var(--muted);font-weight:500}#up.bad{color:var(--mark);font-weight:700}
+#kids{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;margin-top:14px}#kids button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:66px;padding:8px 14px;background:#fff;color:var(--ink);border:1.5px solid var(--ink);font-size:19px;line-height:1.3;text-align:left}#kids small{font-size:15px;font-weight:500;color:var(--muted)}
+#kids .done{border-color:var(--ok);background:#EAF5EE}#kids .done small{color:var(--ok);font-weight:700}#kids .part small{color:var(--mark);font-weight:700}#kids .none{border-color:var(--line);background:#F4F5F7}
+#cam{position:fixed;inset:0;display:flex;flex-direction:column;background:#000;color:#fff}#top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left))}#nm{font-size:26px;font-weight:700;line-height:1.3}#sp{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}#sp span{border:1.5px solid #fff;border-radius:4px;padding:1px 9px;font-weight:700;white-space:nowrap}#sp .y{background:#25d366;border-color:#25d366;color:#06210F}
+#mid{flex:1;position:relative;min-height:0}video,#still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#mid.ok::after{content:'';position:absolute;inset:0;border:7px solid #25d366}
+#msg{padding:9px 16px;min-height:46px;font-size:18px;font-weight:500;text-align:center}#act{display:flex;gap:8px;padding:0 max(14px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}#act button{flex:1;background:#333;padding:0 6px;font-size:16px}#act .w{background:#fff;color:var(--ink);font-size:18px}
+#pick{position:fixed;inset:0;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.72)}#pick div{width:100%;max-width:380px;display:grid;gap:10px;padding:20px;background:#fff;color:var(--ink);border-radius:8px}#pick .g{background:#fff;color:var(--ink);border:1px solid var(--ink)}
+@media(orientation:landscape) and (max-height:520px){#cam{display:grid;grid-template:auto 1fr auto/minmax(0,1fr) 210px}#mid{grid-row:1/4;grid-column:1}#top{grid-column:2;flex-direction:column;align-items:flex-start}#sp{justify-content:flex-start}#msg{grid-column:2;text-align:left}#act{grid-column:2;flex-direction:column;padding-left:16px}#act button{flex:none;min-height:46px}}</style></head>
+<body><main id="home"><h1 id="h">불러오는 중입니다.</h1><p id="need"></p><div id="bar" hidden><span id="cnt"></span><span id="up" role="status"></span></div><div id="kids"></div></main>
+<section id="cam" aria-label="숙제 찍기" hidden><div id="top"><b id="nm"></b><div id="sp"></div></div><div id="mid"><video id="v" playsinline muted autoplay></video><canvas id="still" hidden></canvas></div><p id="msg" role="status"></p><div id="act"><button id="back">명단</button><button id="none">안 가져옴</button><button id="snap">직접 찍기</button></div></section>
+<div id="pick" role="dialog" aria-label="쪽 고르기" hidden><div><b>어느 쪽인가요?</b><span id="pl" style="display:grid;gap:8px"></span><button class="g" id="pno">다시 찍기</button></div></div>
+<script>
+// 조교 숙제 촬영(12-27). 이름을 고르고 책을 펼친 채로 두 쪽씩 찍는다. 규칙은 서버(hw_ta.sql)가 지킨다. 이 화면으로는 올리기만 되고 올린 사진은 다시 못 본다.
+// 찍은 사진은 먼저 휴대폰에 담아 두고 뒤에서 보낸다. 인터넷이 끊겨도 계속 찍을 수 있고, 다시 이어지거나 다시 열면 마저 보낸다.
+const U='https://cheuclwcrxuofiomhtuz.supabase.co',K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
+const $=i=>document.getElementById(i),v=$('v'),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),KEY=location.hash.slice(1);
+const rpc=async(f,b)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),45000);try{const r=await fetch(`${U}/rest/v1/rpc/${f}`,{method:'POST',signal:c.signal,headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'},body:JSON.stringify({p_key:KEY,...b})});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}};
+let R=null,kid=null,mode='',stream=null,wl=null,Q=[],sending=false,bad='',shut=false;   // mode: ''(명단) · look(찾는 중) · hold(찍은 것 보는 중)
+const span=p=>`${p}-${p+1}쪽`,uuid=()=>'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(+c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>+c/4).toString(16));
+// ── 휴대폰 안 보관함 ──
+let db=null;const open=()=>new Promise(r=>{try{const q=indexedDB.open('hw_ta',1);q.onupgradeneeded=()=>q.result.createObjectStore('q',{keyPath:'id'});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
+const st=(m,f)=>new Promise((r,j)=>{if(!db)return r(null);const t=db.transaction('q',m),q=f(t.objectStore('q'));t.oncomplete=()=>r(q.result);t.onerror=t.onabort=()=>j(t.error)});
+async function push(p,img){const x={id:uuid(),r:R.id,n:kid.n,p,img,at:Date.now()};Q=Q.filter(q=>!(q.n===x.n&&q.p===p&&q!==busyShot));Q.push(x);kid.got=[...new Set([...kid.got,p])];kid.absent=false;
+  try{await st('readwrite',s=>s.put(x))}catch(e){}   // 보관함이 꽉 차도 화면에 있는 동안은 보낸다
+  up();flush()}
+let busyShot=null;
+async function flush(){if(sending||shut)return;sending=true;
+  while(Q.length){const x=busyShot=Q[0];let r=null;try{r=await rpc('hw_ta_shot',{p_n:x.n,p_page:x.p,p_shot:x.id,p_img:x.img})}catch(e){}
+    if(!r){bad='인터넷이 끊겼습니다. 이어지면 저절로 보냅니다.';busyShot=null;break}
+    bad='';if(r.why==='closed'){shut=true;busyShot=null;break}
+    Q=Q.filter(q=>q!==x);st('readwrite',s=>s.delete(x.id)).catch(()=>{});busyShot=null;
+    if(!r.ok){const k=R.kids.find(k=>k.n===x.n);if(k&&!Q.some(q=>q.n===x.n&&q.p===x.p)){k.got=k.got.filter(p=>p!==x.p);alertLine(`${k.name} ${span(x.p)}은 다시 찍어 주세요.`)}}up()}
+  sending=false;up();if(bad)setTimeout(flush,4000)}
+addEventListener('online',flush);addEventListener('beforeunload',e=>{if(Q.length&&!shut)e.preventDefault()});
+let note='';const alertLine=t=>{note=t;setTimeout(()=>{if(note===t){note='';up()}},9000);up()};
+// ── 명단 ──
+function up(){if(!R)return;const u=$('up'),t=shut?'촬영이 끝난 링크입니다. 선생님께 새 링크를 받아 주세요.':note||bad||(Q.length?`보내는 중 ${Q.length}장`:'모두 보냈습니다.');u.textContent=t;u.className=shut||note||bad?'bad':'';
+  if(mode===''){const N=R.pages.length;$('cnt').textContent=`${R.kids.filter(k=>k.absent||k.got.length>=N).length}/${R.kids.length}명`;
+    $('kids').innerHTML=R.kids.map(k=>{const g=k.got.length,c=k.absent?'none':g>=N?'done':g?'part':'',s=k.absent?'안 가져옴':g>=N?'다 찍음':g?`${N-g}번 남음`:'';return`<button data-n="${+k.n}" class="${c}">${esc(k.name)}${s?`<small>${s}</small>`:''}</button>`}).join('')}
+  else{$('nm').textContent=kid.name;$('sp').innerHTML=R.pages.map(p=>`<span class="${kid.got.includes(p)?'y':''}">${span(p)}</span>`).join('')}}
+$('kids').onclick=async e=>{const b=e.target.closest('button');if(!b||shut)return;kid=R.kids.find(k=>k.n===+b.dataset.n);again=kid.got.length>=R.pages.length;if(!stream&&!await start())return;mode='look';seen=0;pre=null;lastP=null;$('home').hidden=true;$('cam').hidden=false;$('still').hidden=true;$('mid').className='';msg('');up()};
+let again=false;
+function list(){mode='';$('cam').hidden=true;$('home').hidden=false;$('pick').hidden=true;up();clearTimeout(offT);offT=setTimeout(()=>{if(mode==='')camOff()},90000)}   // 다음 학생을 바로 고르면 카메라를 다시 켜지 않는다
+let offT=0;const camOff=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;if(wl)wl.release().catch(()=>{});wl=null};
+async function start(){clearTimeout(offT);try{stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}}});stream.getVideoTracks()[0].onended=()=>{stream=null;if(mode)list()};v.srcObject=stream;$('cam').hidden=false;await v.play()}
+  catch(e){camOff();$('cam').hidden=true;alertLine(/KAKAOTALK|NAVER\(inapp|Instagram|FBA[NV]/i.test(navigator.userAgent)?'이 화면에서는 카메라가 안 켜집니다. 사파리나 크롬으로 열어 주세요.':'카메라 사용을 허용한 뒤 다시 눌러 주세요.');return false}
+  try{wl=await navigator.wakeLock.request('screen')}catch(e){}return true}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(mode)list();camOff()}else flush()});
+$('back').onclick=list;
+$('none').onclick=async()=>{if(kid.got.length){msg('이미 찍은 쪽이 있습니다.');return}const k=kid,b=$('none');b.disabled=true;try{const r=await rpc('hw_ta_absent',{p_n:k.n,p_on:!k.absent});if(r.ok){k.absent=!k.absent;list()}else{shut=true;list()}}catch(e){msg('인터넷이 끊겼습니다. 다시 눌러 주세요.')}b.disabled=false};
+// ── 찍기 ──
+const msg=t=>{if($('msg').textContent!==t)$('msg').textContent=t};
+function grab(){const f=Math.min(1,3000/Math.max(v.videoWidth,v.videoHeight)),c=$('still');c.width=Math.round(v.videoWidth*f);c.height=Math.round(v.videoHeight*f);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(v,0,0,c.width,c.height);c.hidden=false;if(navigator.vibrate)navigator.vibrate(30)}
+async function jpg(){for(const q of[.8,.65,.5]){const b=await new Promise(r=>$('still').toBlob(r,'image/jpeg',q));if(b.size<3400000||q===.5){const u=await new Promise(r=>{const z=new FileReader();z.onload=()=>r(z.result);z.readAsDataURL(b)});return u.slice(u.indexOf(',')+1)}}}
+async function shoot(p,held){mode='hold';if(!held)grab();$('mid').className='ok';msg(`${span(p)}을 찍었습니다.`);const k=kid;await push(p,await jpg());
+  if(kid!==k||mode!=='hold')return;if(R.pages.every(q=>k.got.includes(q))){msg(`${k.name} 학생은 다 찍었습니다.`);setTimeout(()=>{if(mode==='hold'&&kid===k)list()},700);return}
+  setTimeout(()=>{if(mode!=='hold'||kid!==k)return;$('still').hidden=true;$('mid').className='';lastP=p;seen=0;pre=null;mode='look'},600)}
+let lastP=null;
+$('snap').onclick=()=>{if(mode!=='look'||!v.videoWidth)return;grab();mode='hold';$('pl').innerHTML=R.pages.map(p=>`<button data-p="${+p}">${span(p)}${kid.got.includes(p)?' (다시)':''}</button>`).join('');$('pick').hidden=false};
+$('pl').onclick=e=>{const p=+e.target.dataset.p;if(p){$('pick').hidden=true;shoot(p,true)}};$('pno').onclick=()=>{$('pick').hidden=true;$('still').hidden=true;mode='look'};
+// ── 표시 읽기: app/hw.html 의 코드에서 여러 개를 찾게 바꾼 것 ──
+const qc=document.createElement('canvas'),qx=qc.getContext('2d',{willReadFrequently:true});
+//<code>
+const PB=[...434487..toString(2)].map(Number),MB=[...'101100111000110101001110010110100011'].map(Number),FIX=new Map(),qs=document.createElement('canvas'),qy=qs.getContext('2d',{willReadFrequently:true});let hits=0,seen0=0;
+function syn(b){b=b.slice();for(let i=0;i<18;i++)if(b[i])for(let k=0;k<19;k++)b[i+k]^=PB[k];let v=0;for(let i=18;i<36;i++)v=v*2+b[i];return v}
+(()=>{const z=()=>Array(36).fill(0);FIX.set(0,[]);for(let i=0;i<36;i++){const e=z();e[i]=1;FIX.set(syn(e),[i])}for(let i=0;i<36;i++)for(let k=i+1;k<36;k++){const e=z();e[i]=e[k]=1;const s=syn(e);if(!FIX.has(s))FIX.set(s,[i,k])}})();
+function readCode(q){ // q = qc 화소로 네 귀퉁이 → {id:'시험.번호', turn}
+ const x0=Math.max(0,Math.floor(Math.min(...q.map(p=>p[0]))-16)),y0=Math.max(0,Math.floor(Math.min(...q.map(p=>p[1]))-16)),w=Math.min(qc.width,Math.ceil(Math.max(...q.map(p=>p[0]))+16))-x0,h=Math.min(qc.height,Math.ceil(Math.max(...q.map(p=>p[1]))+16))-y0;if(w<20||h<20)return null;const d=qx.getImageData(x0,y0,w,h).data;
+ const [a,b,c,e]=q,dx1=b[0]-c[0],dx2=e[0]-c[0],sx=a[0]-b[0]+c[0]-e[0],dy1=b[1]-c[1],dy2=e[1]-c[1],sy=a[1]-b[1]+c[1]-e[1],D=dx1*dy2-dx2*dy1,G=(sx*dy2-dx2*sy)/D,K=(dx1*sy-sx*dy1)/D,A=b[0]-a[0]+G*b[0],B=e[0]-a[0]+K*e[0],E=b[1]-a[1]+G*b[1],F=e[1]-a[1]+K*e[1];
+ const at=(u,v)=>{let s=0;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const U=(u+i*.22)/8,V=(v+j*.22)/8,z=G*U+K*V+1,X=Math.min(w-1,Math.max(0,Math.round((A*U+B*V+a[0])/z-x0))),Y=Math.min(h-1,Math.max(0,Math.round((E*U+F*V+a[1])/z-y0))),k=(Y*w+X)*4;s+=(d[k]+d[k+1]*2+d[k+2])/4}return s/9};
+ const ring=[],out=[];for(let i=0;i<8;i++){ring.push(at(i+.5,.5),at(i+.5,7.5));out.push(at(i+.5,-.5),at(i+.5,8.5),at(-.5,i+.5),at(8.5,i+.5));if(i&&i<7)ring.push(at(.5,i+.5),at(7.5,i+.5))}
+ const md=l=>l.slice().sort((x,y)=>x-y)[l.length>>1],lo=md(ring),hi=md(out),t=(lo+hi)/2;if(hi-lo<25||ring.filter(x=>x>t).length>5)return null;let m=[];for(let r=0;r<6;r++)m.push([0,1,2,3,4,5].map(k=>at(k+1.5,r+1.5)<t?1:0));
+ for(let k=0;k<4;k++){const f=m.flat().map((x,i)=>x^MB[i]),s=FIX.get(syn(f));if(s){s.forEach(i=>f[i]^=1);const n=(p,l)=>parseInt(f.slice(p,p+l).join(''),2);return{id:n(0,10)+(n(10,8)?'.'+n(10,8):''),turn:k}}m=[5,4,3,2,1,0].map(c=>m.map(r=>r[c]))}return null}
+function findCodes(W,H){const w=W>H?1440:Math.round(1440*W/H),h=Math.round(H*w/W),out=[];if(qs.width!==w||qs.height!==h){qs.width=w;qs.height=h}qy.imageSmoothingQuality='high';qy.drawImage(qc,0,0,w,h);const d=qy.getImageData(0,0,w,h).data,N=w*h,g=new Uint8Array(N),I=new Uint32Array((w+1)*(h+1));
+ for(let y=0,i=0;y<h;y++){let s=0;for(let x=0;x<w;x++,i++){s+=g[i]=(d[i*4]+d[i*4+1]*2+d[i*4+2])>>2;I[(y+1)*(w+1)+x+1]=I[y*(w+1)+x+1]+s}}
+ const R=32,m=new Uint8Array(N);for(let y=0,i=0;y<h;y++){const a=Math.max(0,y-R),b=Math.min(h,y+R+1);for(let x=0;x<w;x++,i++){const c=Math.max(0,x-R),e=Math.min(w,x+R+1);if(g[i]*(b-a)*(e-c)<.84*(I[b*(w+1)+e]-I[a*(w+1)+e]-I[b*(w+1)+c]+I[a*(w+1)+c]))m[i]=1}}
+ const st=new Int32Array(N),C=[];for(let i=0;i<N;i++){if(!m[i])continue;let sp=0,n=0,x0=w,x1=0,y0=h,y1=0,A=1e9,B=-1e9,D=-1e9,E=1e9,pa,pb,pd,pe;st[sp++]=i;m[i]=0;while(sp){const j=st[--sp],x=j%w,y=(j/w)|0,s=x+y,t=x-y;n++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(s<A){A=s;pa=[x,y]}if(s>B){B=s;pb=[x+1,y+1]}if(t>D){D=t;pd=[x+1,y]}if(t<E){E=t;pe=[x,y+1]}
+   for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const X=x+u,Y=y+v,k=Y*w+X;if(X>=0&&X<w&&Y>=0&&Y<h&&m[k]){m[k]=0;st[sp++]=k}}}
+  const bw=x1-x0+1,bh=y1-y0+1;if(Math.min(bw,bh)>13&&Math.max(bw,bh)<86&&bw/bh>.66&&bw/bh<1.5&&n>.33*bw*bh)C.push([n,[pa,pd,pb,pe]])}
+ C.sort((a,b)=>b[0]-a[0]);for(const[,q]of C.slice(0,20)){const p=q.map(z=>[z[0]*W/w,z[1]*H/h]),r=readCode(p);if(r&&!out.some(o=>o.id===r.id))out.push({id:r.id,c:[0,1,2,3].map(i=>p[(i+r.turn)%4])})}return out}
+//</code>
+const fc=document.createElement('canvas'),fx=fc.getContext('2d',{willReadFrequently:true});
+function crisp(c,mm){const n=Math.max(24,Math.min(260,Math.round(mm*18)));if(fc.width!==n){fc.width=n;fc.height=n}fx.drawImage(v,Math.round(c[0]-n/2),Math.round(c[1]-n/2),n,n,0,0,n,n);const d=fx.getImageData(0,0,n,n).data,g=new Uint8Array(n*n),H=new Uint32Array(256),D=new Uint32Array(256);for(let i=0;i<g.length;i++)H[g[i]=(d[i*4]+d[i*4+1]*2+d[i*4+2])>>2]++;
+ const pc=(h,t)=>{let c=0,i=0;while(i<255&&(c+=h[i])<t)i++;return i},lo=pc(H,g.length*.05),hi=pc(H,g.length*.95);let m=0;for(let y=1;y<n-1;y++)for(let x=1;x<n-1;x++){const i=y*n+x;D[Math.abs(g[i+1]-g[i-1])]++;D[Math.abs(g[i+n]-g[i-n])]++;m+=2}return pc(D,m*.97)/Math.max(20,hi-lo)}
+let seen=0,pre=null;
+function tick(){
+ if(mode!=='look'||!v.videoWidth)return;if(R.fid===0){msg('두 쪽이 다 보이게 하고 직접 찍기를 눌러 주세요.');return}
+ const f=Math.min(1,2400/Math.max(v.videoWidth,v.videoHeight)),W=Math.round(v.videoWidth*f),H=Math.round(v.videoHeight*f);if(qc.width!==W||qc.height!==H){qc.width=W;qc.height=H}qx.drawImage(v,0,0,W,H);
+ const L=findCodes(W,H).map(q=>{const[a,b]=q.id.split('.').map(Number);return{fid:a,pg:b,c:q.c}}),no=t=>{seen=0;pre=null;msg(t)},want=R.pages.filter(p=>!kid.got.includes(p)).map(span).join(', ');
+ if(!L.length){no(want?`${want}을 펼쳐서 두 쪽이 다 보이게 비춰 주세요.`:'다시 찍을 쪽을 비춰 주세요.');return}
+ const M=L.filter(q=>q.fid===R.fid).sort((a,b)=>a.pg-b.pg);if(!M.length){no('다른 책입니다.');return}
+ const p=R.pages.find(p=>M.some(q=>q.pg===p||q.pg===p+1));if(p===undefined){no(`여기는 ${M[0].pg}쪽입니다. ${want}을 펴 주세요.`);return}
+ if(p===lastP||(kid.got.includes(p)&&!again)){no(want?`${span(p)}은 찍었습니다. 다음은 ${want}입니다.`:'다 찍었습니다.');return}
+ const A=M.find(q=>q.pg===p),B=M.find(q=>q.pg===p+1);if(!A||!B){no('두 쪽이 다 보이게 조금 멀리 들어 주세요.');return}
+ // 표시(10mm)로 쪽마다 1mm 가 몇 화소인지 재서 바깥 모서리가 화면 안에 있는지 본다. 표시 가운데 = 왼쪽에서 90.5mm, 위에서 287.5mm
+ const G=[A,B].map(q=>{const[a,b,c,e]=q.c,ux=[0,1].map(i=>(b[i]-a[i]+c[i]-e[i])/20),uy=[0,1].map(i=>(e[i]-a[i]+c[i]-b[i])/20),o=[0,1].map(i=>(a[i]+b[i]+c[i]+e[i])/4);return{o,ux,uy,s:(Math.hypot(...ux)+Math.hypot(...uy))/2}});
+ if(G.some(g=>g.s*420<.68*Math.max(W,H))){no(H>W&&Math.abs(G[1].o[0]-G[0].o[0])>Math.abs(G[1].o[1]-G[0].o[1])?'휴대폰을 옆으로 눕혀 주세요.':'조금 더 가까이 대 주세요.');return}
+ // 가운데가 접혀 있어 한쪽만으로는 어긋나므로, 두 표시를 잇는 줄(210mm)을 가로 자로 쓴다
+ const h=[0,1].map(i=>(G[1].o[i]-G[0].o[i])/210),u=[-h[1],h[0]],m=(G[0].s+G[1].s)/2/Math.hypot(...h),at=(x,y)=>[0,1].map(i=>G[0].o[i]+h[i]*(x-90.5)+u[i]*m*(y-287.5));
+ if([[12,16],[408,16],[408,292],[12,292]].some(z=>{const[x,y]=at(...z);return x<-.02*W||x>1.02*W||y<-.02*H||y>1.02*H})){no('두 쪽이 다 보이게 조금 멀리 들어 주세요.');return}
+ const o=[0,1].map(i=>(G[0].o[i]+G[1].o[i])/2),mv=pre?Math.hypot(o[0]-pre[0],o[1]-pre[1]):99;pre=o;if(mv>Math.max(W,H)*.012){seen=0;msg('잠깐 멈춰 주세요.');return}if(!seen)seen=performance.now();
+ if(G.some(g=>crisp([g.o[0]/f,g.o[1]/f],g.s/f)<.4)&&performance.now()-seen<900)return;shoot(p);
+}
+(function run(){const t=performance.now();try{tick()}catch(e){console.error(e)}setTimeout(run,Math.max(12,70-(performance.now()-t)))})();
+async function load(){let r=null;try{r=KEY?await rpc('hw_ta_open',{}):{ok:false}}catch(e){$('h').textContent='연결되지 않았습니다.';$('need').innerHTML='<button id="re">다시 불러오기</button>';$('re').onclick=()=>load();return}
+  if(!r.ok){$('h').textContent='닫힌 링크입니다.';$('need').textContent='선생님께 새 링크를 받아 주세요.';st('readwrite',s=>s.clear()).catch(()=>{});return}
+  R=r;if(!db)db=await open();const old=((await st('readonly',s=>s.getAll()).catch(()=>null))||[]);Q=old.filter(x=>x.r===R.id).sort((a,b)=>a.at-b.at);old.filter(x=>x.r!==R.id&&Date.now()-x.at>864e5).forEach(x=>st('readwrite',s=>s.delete(x.id)).catch(()=>{}));
+  Q.forEach(x=>{const k=R.kids.find(k=>k.n===x.n);if(k&&!k.got.includes(x.p))k.got.push(x.p)});
+  $('h').textContent=R.title;$('need').innerHTML=`이름을 누르고 책을 펼친 채로 <b>${R.pages.map(span).join('</b>, <b>')}</b>을 찍습니다. ${R.fid?'휴대폰을 옆으로 눕히고 위에서 비추면 저절로 찍힙니다.':''}`;$('bar').hidden=false;up();flush()}
+addEventListener('hashchange',()=>location.reload());load();
+</script></body></html>
