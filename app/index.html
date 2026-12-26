@@ -94,14 +94,24 @@ async function web(){
   // 안드로이드는 인터넷 앱과 설치한 앱이 저장 칸을 같이 쓴다. 이미 앱이 이어진 휴대폰에서 앱에 없는 아이(번호가 다르게 등록된 형제)의 링크를 열면 그 아이를 더한다.
   view.sib=!!mem.get('linked')&&!r.mine;did=null;inst();shell();if(tab==='chat')chat();
 }
+// 앱에 처음 이을 때 문자를 받은 번호의 뒤 4자리를 묻는다(12-27, report_app_9.sql). 넘겨받은 링크로는 이을 수 없다
+function pin(need,ok,skip){
+  page(LOGO+'<h1>번호를 확인합니다</h1><p>이 문자를 받은 휴대폰 번호의 뒤 4자리를 넣어 주세요. 처음 한 번만 묻습니다.</p><input id="pin" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="휴대폰 번호 뒤 4자리"><p id="pinmsg" role="alert"></p><button id="go">확인</button>'+(skip?'<button id="no" class="plain">나중에 하기</button>':''));
+  $('#pinmsg').textContent=need==='wrong'?'번호가 맞지 않습니다. 다섯 번 틀리면 이 링크로는 이을 수 없습니다.':'';
+  const f=$('#pin'),b=$('#go');b.onclick=()=>{if(!/^\d{4}$/.test(f.value)){$('#pinmsg').textContent='숫자 4자리를 넣어 주세요.';return}b.disabled=true;ok(f.value).catch(()=>{b.disabled=false;$('#pinmsg').textContent='확인하지 못했습니다. 다시 눌러 주세요.'})};
+  f.onkeydown=e=>{if(e.key==='Enter')b.click()};if(skip)$('#no').onclick=skip;f.focus();
+}
+const LOCK='번호를 다섯 번 틀려 이 링크로는 이을 수 없습니다. 선생님께 새 링크를 받아 주세요.';
+async function sib(p){   // 이미 이어진 휴대폰에 다른 아이를 더한다
+  const r=await rpc('report_app_open',{p_device:mem.get('device'),p_key:hash(),p_pin:p||null}),back=()=>{shell();inst()};
+  if(!r.ok&&!r.need){mem.set('linked',null);await web().catch(oops);return}   // 앱 연결이 끊긴 휴대폰이면 처음 설치로
+  if(r.need==='pin'||r.need==='wrong'){pin(r.need,sib,back);return}
+  did=r.need?{h:'추가할 수 없습니다',p:LOCK}:r.added?{h:'추가했습니다',p:'홈 화면의 영어 성적표 아이콘으로 여세요.'}:{h:'더 추가할 수 없습니다',p:'선생님께 문의해 주세요.'};back();if(r.added&&ask){const a=ask;ask=null;a.prompt()}
+}
 async function instGo(){
   const h=$('#how');if(!h.hidden){h.hidden=true;return}
   if(view.sib){
-    const w=BX.inst;put('inst',{...w,off:1});const r=await rpc('report_app_open',{p_device:mem.get('device'),p_key:hash()}).catch(()=>null);
-    if(!r){put('inst',{...w,p:'추가하지 못했습니다. 다시 눌러 주세요.'});return}
-    if(!r.ok){mem.set('linked',null);await web().catch(oops);return}   // 앱 연결이 끊긴 휴대폰이면 처음 설치로
-    did=r.added?{h:'추가했습니다',p:'홈 화면의 영어 성적표 아이콘으로 여세요.'}:{h:'더 추가할 수 없습니다',p:'선생님께 문의해 주세요.'};inst();if(r.added&&ask){const a=ask;ask=null;a.prompt()}
-    return;
+    const w=BX.inst;put('inst',{...w,off:1});await sib().catch(()=>put('inst',{...w,p:'추가하지 못했습니다. 다시 눌러 주세요.'}));return;
   }
   mem.set('key',hash());   // 안드로이드는 아이콘이 이 열쇠를 이어받는다
   if(ask){const a=ask;ask=null;await a.prompt();return}
@@ -116,12 +126,14 @@ function link(msg){   // 아이폰이 열쇠를 넘겨주지 않았을 때 쓰�
   page(LOGO+'<h1>성적표를 이어 주세요</h1><p>'+msg+'</p><input id="url" aria-label="문자로 받은 링크" placeholder="문자로 받은 링크 붙여 넣기" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="go">잇기</button>');
   $('#go').onclick=()=>{const v=$('#url').value,k=keyIn(v);if(k)app(k).catch(oops);else link('링크가 맞지 않습니다. 문자에 있는 링크를 길게 눌러 복사한 뒤 붙여 넣어 주세요.')};
 }
-async function app(typed,want){   // typed = 붙여 넣은 열쇠, want = 알림을 눌러 열었을 때 'chat' 또는 'report'
+async function app(typed,want,code){   // typed = 붙여 넣은 열쇠, want = 알림을 눌러 열었을 때 'chat' 또는 'report'
+  if(!typed&&!$('#page').hidden&&$('#pin'))return;   // 번호를 넣는 중이면 그대로 둔다
   while(busy&&typed)await new Promise(f=>setTimeout(f,100));if(busy)return;busy=true;
   try{
-    const dk=devKey(),was=mem.get('linked'),k=typed||mem.get('key')||(was?null:hash());let r=await rpc('report_app_open',{p_device:dk,p_key:k});
-    if(!r.ok&&!k&&hash())r=await rpc('report_app_open',{p_device:dk,p_key:hash()});
-    mem.set('key',null);
+    const dk=devKey(),was=mem.get('linked'),q=(k,c)=>rpc('report_app_open',{p_device:dk,p_key:k,p_pin:c||null});let k=typed||mem.get('key')||(was?null:hash()),r=await q(k,code);
+    if(!r.ok&&!k&&hash())r=await q(k=hash());
+    if(r.need==='pin'||r.need==='wrong'){mem.set('key',k);pin(r.need,c=>app(k,want,c),r.ok&&(()=>{mem.set('key',null);$('#page').innerHTML='';app(null,want).catch(oops)}));return r}
+    mem.set('key',null);if(r.need&&!r.ok){link(LOCK);return r}
     if(!r.ok){mem.set('linked',null);link(was?'이 휴대폰의 연결이 끊겼습니다. 가장 최근 문자의 링크를 복사해 붙여 넣어 주세요.':'문자로 받은 링크를 길게 눌러 복사한 뒤 아래에 붙여 넣어 주세요.');return}
     mem.set('linked','1');
     const was1=kid&&mark(kid),o=seen();kids=r.kids.filter(k=>k.reports.length);

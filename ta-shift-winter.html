@@ -41,10 +41,12 @@
 <body>
 <main>
   <h1>조교 근무 신청</h1>
-  <p class="sub">1월 2일(토) 개강, 매주 같은 요일에 나오는 고정 근무입니다. 이름을 쓰고 원하는 타임의 '신청'을 누르세요. 타임마다 1명, 먼저 신청한 순서로 마감됩니다. 여러 타임 신청 가능.</p>
+  <p class="sub">1월 2일(토) 개강, 매주 같은 요일에 나오는 고정 근무입니다. 이름과 선생님께 받은 신청 번호를 쓰고 원하는 타임의 '신청'을 누르세요. 타임마다 1명, 먼저 신청한 순서로 마감됩니다. 여러 타임 신청 가능.</p>
 
   <label class="name" for="nm">이름</label>
   <input id="nm" maxlength="20" autocomplete="name" placeholder="예: 홍길동">
+  <label class="name" for="cd" style="margin-top:14px">신청 번호</label>
+  <input id="cd" maxlength="9" inputmode="numeric" autocomplete="off" placeholder="선생님께 받은 8자리 숫자">
 
   <div class="slots" id="slots"><div class="names">불러오는 중…</div></div>
   <div class="msg" id="msg" role="status" aria-live="polite"></div>
@@ -64,6 +66,11 @@ const nm = $('nm');
 // 12-12: 저장소를 못 쓰는 브라우저(인앱·사생활 보호)에서도 신청은 되게
 try{ nm.value = localStorage.getItem('ta_shift_name') || ''; }catch(_){}
 nm.addEventListener('input', () => { try{ localStorage.setItem('ta_shift_name', normName(nm.value)); }catch(_){} render(); });
+
+// 12-27: 신청 번호를 아는 조교만 신청한다. 선생님이 보낸 주소(#번호)로 열면 저절로 채워진다
+const cd = $('cd');
+try{ cd.value = localStorage.getItem('ta_shift_code') || ''; }catch(_){}
+if(/^#\d{8}$/.test(location.hash)) cd.value = location.hash.slice(1);
 
 let slots = [];
 let busy = false;
@@ -126,17 +133,21 @@ $('slots').addEventListener('click', async ev => {
   if(!b || busy) return;
   const name = normName(nm.value);
   if(!name){ say('이름을 먼저 써 주세요.', 'err'); nm.focus(); return; }
+  const code8 = cd.value.replace(/\D/g,'');
+  if(code8.length !== 8){ say('신청 번호 8자리를 써 주세요. 선생님께 받은 번호입니다.', 'err'); cd.focus(); return; }
   const slot = slots.find(s => s.code === b.dataset.slot);
   busy = true; render(); say('신청 중…');
   try{
     const code = b.dataset.slot;
-    const res = String(await rpc('ta_shift_apply', {p_slot:code, p_name:name}));
+    const res = String(await rpc('ta_shift_apply', {p_slot:code, p_name:name, p_code:code8}));
     const label = slot ? slot.label : '';
+    if(res !== 'bad_code') try{ localStorage.setItem('ta_shift_code', code8); }catch(_){}
     if(res.startsWith('ok:')){ addTicket(name, code, res.slice(3)); say(`${label} 신청 완료!`, 'ok'); }
     else if(res === 'ok')   say(`${label} 신청 완료!`, 'ok');
     else if(res === 'full') say(`${label}은(는) 방금 마감됐어요.`, 'err');
     else if(res === 'closed') say(`${label}은(는) 이미 시작한 근무라 신청할 수 없어요.`, 'err');
     else if(res === 'dup')  say(myCodes().includes(code) ? `이미 ${label}에 신청돼 있어요.` : `${label}에 «${name}» 이름이 이미 있어요. 다른 사람이면 이름 뒤에 구분을 붙여(예: ${name}B) 다시 신청해 주세요.`, 'err');
+    else if(res === 'bad_code') say('신청 번호가 맞지 않아요. 선생님께 받은 번호를 다시 확인해 주세요.', 'err');
     else if(res === 'bad_name') say('이름은 1~20자로 써 주세요.', 'err');
     else say('신청하지 못했어요. 새로고침 뒤 다시 해 주세요.', 'err');
   }catch(e){
