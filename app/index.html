@@ -62,7 +62,9 @@ const W='일월화수목금토',day=d=>{const x=new Date(d+'T00:00:00');return`$
 // BX = 성적표 안에 그릴 칸(12-26 밤, 맨 위 줄들을 없앰): hw 과제 사진 제출 = 확인 칸 바로 밑, inst 설치·bell 알림 = 맨 아래. 단추를 누르면 r.html 이 appAct 를 부른다
 const draft={};let D=[],cur=null,clinic=null,ready=false,busy=false,kids=[],kid=null;const BX={hw:null,voca:null,inst:null,bell:null},put=(k,v)=>{const a=JSON.stringify(BX[k]),b=JSON.stringify(v);BX[k]=v;if(a!==b)show()};
 window.appAct=a=>({hw:hwOpen,voca:vocaOpen,inst:instGo,bell:bellOn}[a]||(()=>{}))();
-const pv=$('#pv'),show=()=>{if(ready&&cur)pv.contentWindow.postMessage({report:{...cur,app:1,clinic:cur===D[0]?clinic:null,nm:kid.nm,kid:kid.id,chat:+kid.chat||0,hw:cur===D[0]?BX.hw:null,foot:[cur===D[0]?BX.voca:null,BX.inst,BX.bell].filter(Boolean)}},location.origin)};
+// 과제 검사는 수업 때 현장에서 한다. 사진 제출 칸은 최근 성적표의 과제가 미완료인 학생에게만(12-28 선생님)
+const late=()=>cur===D[0]&&(cur.checks||[]).some(c=>c[0]==='과제'&&!c[2]);
+const pv=$('#pv'),show=()=>{if(ready&&cur)pv.contentWindow.postMessage({report:{...cur,app:1,clinic:cur===D[0]?clinic:null,nm:kid.nm,kid:kid.id,chat:+kid.chat||0,hw:late()?BX.hw:null,foot:[cur===D[0]?BX.voca:null,BX.inst,BX.bell].filter(Boolean)}},location.origin)};
 addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==pv.contentWindow||!e.data)return;if(e.data.ready){ready=true;show()}if(e.data.clinic)pick();if(kid&&e.data.chat)go('chat')});
 $('#seq').onchange=e=>{cur=D[e.target.selectedIndex];show()};
 
@@ -183,7 +185,7 @@ const hwCall=(k,act,x)=>rpc('hw_go',{p_act:act,...(APP?{p_device:mem.get('device
 window.hwRpc=(act,x)=>hwCall(hwWho,act,x);
 async function hw(){
   const k=kid;if(!k)return;const r=await hwCall(k,'state').catch(()=>null);if(k!==kid)return;
-  put('hw',!r||!r.ok||r.state==='none'?null:r.state==='done'?{h:`과제 ${r.n}쪽을 모두 냈습니다`,p:'선생님이 확인합니다.'}:r.left?{h:'과제를 사진으로 내 주세요',p:`본책 ${r.book%10}권에서 ${r.n}쪽을 찍습니다.`,b:'과제 사진 제출',act:'hw',need:1}:{h:'과제를 사진으로 내 주세요',p:'오늘은 더 낼 수 없습니다. 내일 다시 해 주세요.',need:1});
+  put('hw',!r||!r.ok||r.state==='none'?null:r.state==='done'?{h:`과제 ${r.n}쪽을 모두 냈습니다`,p:'선생님이 확인합니다.'}:r.left?{h:'미완료 과제를 사진으로 내 주세요',p:`과제를 마저 한 뒤 본책 ${r.book%10}권에서 ${r.n}쪽을 찍습니다.`,b:'과제 사진 제출',act:'hw',need:1}:{h:'미완료 과제를 사진으로 내 주세요',p:'오늘은 더 낼 수 없습니다. 내일 다시 해 주세요.',need:1});
 }
 function hwOpen(){hwWho=kid;$('#hwbox').src='/app/hw.html';$('#hwbox').hidden=false}
 window.hwClose=()=>{$('#hwbox').hidden=true;$('#hwbox').src='about:blank';hw()};
