@@ -24,6 +24,20 @@ footer{background:var(--ink);color:#fff}
 header.talk{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 24px}header.talk h1{font-size:20px;line-height:1.4;letter-spacing:-.02em}header.talk p{font-size:16px;line-height:1.4}header.talk+.hero{padding-top:26px}header button{position:relative;flex:none;min-height:50px;padding:0 16px;border:0;border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:17px;font-weight:700;letter-spacing:-.02em;cursor:pointer}
 .todo{margin-top:0;padding-top:22px;padding-bottom:22px;border-bottom:1px solid var(--line)}.todo.need{background:#FBEAE4}.todo.need h2{color:#A93213}.todo p,.foot p{margin-top:4px}.todo button,.foot button{width:100%;min-height:54px;margin-top:14px;border:0;border-radius:6px;background:var(--ink);color:#fff;font:inherit;font-size:18px;font-weight:700;cursor:pointer}
 .foot{padding-top:30px}.foot h2{font-size:18px}.foot p{font-size:16px;color:var(--muted)}.foot button{min-height:50px;border:1px solid var(--ink);background:#fff;color:var(--ink);font-size:17px}.foot+footer{margin-top:30px}header i{position:absolute;top:-10px;right:-8px;min-width:28px;padding:0 8px;border-radius:14px;background:var(--mark);font-style:normal;font-size:16px;line-height:28px;color:#fff}
+.sn{padding-top:22px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.ty{margin-top:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 10px}.ty button{display:grid;grid-template-columns:62px minmax(0,1fr);align-items:center;gap:7px;width:100%;height:100%;padding:10px 4px 10px 8px;border:1.5px solid #AEB8C6;border-radius:12px;background:#fff;box-shadow:0 3px 0 #C9D1DC;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}.ty button:active{transform:translateY(3px);box-shadow:none}.ty button[aria-expanded=true]{border-color:var(--ink);background:#EEF1F5;box-shadow:none}
+.ty .rg{display:block;width:62px;height:62px}.ty circle{fill:none;stroke-width:15}.ty text{text-anchor:middle;font-size:34px;font-weight:700;fill:var(--ink);font-variant-numeric:tabular-nums}.ty tspan{font-size:25px;font-weight:500;fill:var(--muted)}.ty b{display:block;font-size:17px;line-height:1.3;white-space:nowrap;letter-spacing:-.03em}.ty small{display:block;font-size:14px;line-height:1.35;color:var(--muted)}.ty small.w{color:#A93213;font-weight:700}
+.ty .go{display:inline-flex;align-items:center;gap:4px;margin-top:5px;padding:0 7px;letter-spacing:-.03em;border-radius:6px;background:var(--ink);color:#fff;font-size:14px;font-weight:700;line-height:26px}.ty .go{white-space:nowrap}.ty .go::before{content:"문항 보기"}.ty button[aria-expanded=true] .go::before{content:"닫기"}.ty .dn{width:11px;height:8px;fill:none;stroke:currentColor;stroke-width:2.6}.ty button[aria-expanded=true] .dn{transform:rotate(180deg)}
+@media(max-width:385px){.ty{gap:10px 8px}.ty button{grid-template-columns:52px minmax(0,1fr);gap:6px;padding-left:6px}.ty .rg{width:52px;height:52px}.ty b{font-size:16px}.ty .go{padding:0 6px;font-size:13px}}
+@media(max-width:350px){.ty button{grid-template-columns:44px minmax(0,1fr)}.ty .rg{width:44px;height:44px}.ty b{font-size:15px}.ty .go::before{content:"보기"}}
+.ty .dt{grid-column:1/-1;border-radius:10px;background:#EEF1F5;padding:2px 14px}.dt div{padding:10px 0}.dt div+div{border-top:1px solid #D3D9E1}.dt h3{display:flex;justify-content:space-between;gap:10px;font-size:16px;line-height:1.5;font-weight:700}.dt h3 span{font-weight:500;color:var(--muted);font-size:14px;line-height:24px;white-space:nowrap}.dt h3 em{font-style:normal;color:#A93213;margin-left:6px}.dt p{font-size:16px;line-height:1.5}.dt p.wk{margin-top:3px;font-weight:700}.dt .wk span{margin-right:7px;color:#A93213}
+.an{margin-top:8px}.an li{position:relative;padding:3px 0 3px 14px;font-size:17px;line-height:1.55}.an li::before{content:"";position:absolute;left:1px;top:14px;width:5px;height:5px;border-radius:50%;background:var(--mark)}
+/* 촘촘하게(12-28): 모든 반 공통 */
+.hero{padding-top:20px;padding-bottom:16px}.num b{font-size:84px}#r .num.long b{font-size:66px}.num span{font-size:20px;margin-left:6px}.checks li{padding:10px 4px}.checks b{font-size:18px;line-height:1.4}.checks span{font-size:14px;line-height:1.4}
+.todo,.clinic{padding-top:14px;padding-bottom:14px}.todo:has(button),.clinic.need{display:grid;grid-template-columns:1fr auto;column-gap:14px;align-items:center}.todo:has(button) button,.clinic.need button{grid-column:2;grid-row:1/3;width:auto;min-height:48px;margin:0;padding:0 15px;font-size:16px}.todo h2,.clinic.need h2{font-size:18px;line-height:1.4}.todo p,.clinic p{margin-top:1px;font-size:15px;line-height:1.45}
+.clinic:not(.need){display:grid;grid-template-columns:1fr auto;column-gap:14px;align-items:center}.clinic:not(.need) h2{font-size:15px}.clinic:not(.need) b{margin:0;font-size:17px;white-space:nowrap}.clinic:not(.need) .two{grid-column:2;grid-row:1/3;margin:0}.clinic .two>*{min-height:44px;padding:0 14px;line-height:42px;font-size:15px;white-space:nowrap}.clinic.map>*{grid-column:1/-1}.clinic.map .two{grid-column:1/-1;grid-row:auto;margin-top:10px}
+@media(max-width:350px){.clinic:not(.need) b{white-space:normal}}
+.note{padding-top:22px;padding-bottom:20px}.note h2{font-size:16px}.note svg{width:24px;height:18px;margin:10px 0 8px}.note blockquote{font-size:19px;line-height:1.6}.note.more blockquote{font-size:17px;line-height:1.65}.note .by{margin-top:10px;font-size:17px}.trend{padding-top:22px}.trend svg{margin-top:2px}footer{margin-top:26px;padding:18px 24px 22px}.foot{padding-top:18px}
 :focus-visible{outline:3px solid var(--mark);outline-offset:2px}
 
 #r .num.long b{font-size:82px}#r .none{font-size:22px;font-weight:700;line-height:1.4}.msg{padding:90px 24px;text-align:center;font-size:18px}.msg b{display:block;font-size:22px;margin-bottom:8px}</style></head>
@@ -43,8 +57,8 @@ function trend(all,A){
 // 클리닉 칸(12-26): 잡힌 날은 날짜와 시간, 대상인데 안 잡았으면 고르기 단추(누르면 부모 창 /app/ 이 시간표를 연다)
 const W7='일월화수목금토',tm=t=>{const m=/^(\d\d):(\d\d)/.exec(t||'');return m?`${+m[1]<12?'오전':'오후'} ${(+m[1]+11)%12+1}시${+m[2]?` ${+m[2]}분`:''}`:t||''};
 function clinic(c){
-  if(!c)return'';if(c.state==='need')return'<section class="clinic need"><h2>클리닉 필수 대상입니다</h2><p>편한 등원 시간을 골라 주세요. 1~2시간 정도 소요됩니다.</p><button data-clinic>클리닉 시간 고르기</button></section>';
-  const x=new Date(c.d+'T00:00:00');return`<section class="clinic"><h2>클리닉</h2><b>${x.getMonth()+1}월 ${x.getDate()}일 ${W7[x.getDay()]}요일 ${esc(tm(c.t))}</b>${c.place?`<p>${esc(c.place)}</p>`:''}<div class="two">${/^https:\/\//.test(c.map||'')?`<a href="${esc(c.map)}" target="_blank" rel="noopener noreferrer">약도 보기</a>`:''}${c.change?'<button data-clinic>시간 바꾸기</button>':''}</div></section>`;
+  if(!c)return'';if(c.state==='need')return'<section class="clinic need"><h2>클리닉 필수 대상입니다</h2><p>편한 등원 시간을 골라 주세요. 1~2시간 정도 소요됩니다.</p><button data-clinic>시간 고르기</button></section>';
+  const x=new Date(c.d+'T00:00:00');return`<section class="clinic${c.map?' map':''}"><h2>클리닉</h2><b>${x.getMonth()+1}월 ${x.getDate()}일 (${W7[x.getDay()]}) ${esc(tm(c.t))}</b>${c.place?`<p>${esc(c.place)}</p>`:''}<div class="two">${/^https:\/\//.test(c.map||'')?`<a href="${esc(c.map)}" target="_blank" rel="noopener noreferrer">약도 보기</a>`:''}${c.change?'<button data-clinic>시간 바꾸기</button>':''}</div></section>`;
 }
 // 과제 사진 제출(확인 칸 바로 밑)과 맨 아래 설치·알림 칸. 글과 단추는 부모 창 /app/ 이 정하고, 누른 그 자리에서 부모 창 함수를 바로 부른다(알림·설치 창은 누른 순간에만 뜬다)
 const box=(b,c)=>b?`<section class="${c}"><h2>${esc(b.h)}</h2>${b.p?`<p role="status">${esc(b.p)}</p>`:''}${b.b?`<button data-act="${esc(b.act)}"${b.off?' disabled':''}>${esc(b.b)}</button>`:''}</section>`:'';
@@ -60,8 +74,34 @@ function draw(R){
  ${(R.checks||[]).length?`<section><ul class="checks">${R.checks.map(c=>`<li class="${c[2]?'':'bad'}"><span>${esc(c[0])}</span><b>${esc(c[1])}</b></li>`).join('')}</ul></section>`:''}
  ${box(R.hw,`todo${R.hw&&R.hw.need?' need':''}`)}
  ${clinic(R.clinic)}
+ ${suneung(R)}
  ${R.note?`<section class="note${R.note.length>110?' more':''}"><h2>${R.app?(R.nm?esc(R.nm)+' ':''):esc(R.name)+' '}학생과 학부모님께</h2><svg viewBox="0 0 34 26" aria-hidden="true"><path d="M0 26V13L7 0h7l-5 12h5v14zM19 26V13L26 0h7l-5 12h5v14z"/></svg><blockquote>${esc(R.note)}</blockquote><p class="by">이현우 드림</p></section>`:''}
  ${H.length>1?`<section class="trend"><h2>점수 변화</h2>${trend(H,A)}</section>`:''}${(R.foot||[]).map(b=>box(b,'foot')).join('')}<footer>이현우 영어</footer>`;
+}
+
+// 수능형 칸(12-28): R.sn = {groups:[{name,got,all,nos,wrong}], wrong:[{no,type,rate,floor}], cum:[{name,got,all}], rounds, more}. 분석 문장은 숫자에서 바로 만든다
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ty]');if(!b)return;const on=b.getAttribute('aria-expanded')!=='true';document.querySelectorAll('[data-ty]').forEach(x=>{const y=x===b&&on;x.setAttribute('aria-expanded',y);document.getElementById('ty'+x.dataset.ty).hidden=!y})});
+const has=w=>{const c=w.charCodeAt(w.length-1)-44032;return c>=0&&c%28>0},iga=w=>w+(has(w)?'이':'가');
+function suneung(R){
+  const S=R.sn;if(!S)return'';const W=S.wrong,rt=w=>w.rate??w.floor??null,low=W.filter(w=>rt(w)!==null&&rt(w)<50),L=S.groups.filter(g=>g.all>g.got).sort((a,b)=>(b.all-b.got)-(a.all-a.got)||a.got/a.all-b.got/b.all),full=S.groups.filter(g=>g.got===g.all),A=[];
+  if(!W.length)A.push('<b>모든 유형을 다 맞혔습니다.</b>');
+  else{
+    const top=L.filter(g=>g.all-g.got===L[0].all-L[0].got&&g.all-g.got>1).slice(0,2);
+    A.push(top.length?`${top.map((g,i)=>`<b>${esc(g.name)}</b>(${g.all}문항 중 ${g.all-g.got}문항)${i<top.length-1?(has(g.name)?'과 ':'와 '):''}`).join('')}에서 가장 많이 틀렸습니다.`:'틀린 문항이 한 유형에 몰려 있지 않습니다.');
+    if(low.length)A.push(`전국에서 절반 넘게 맞힌 문항 가운데 <b>${low.length}문항(${low.map(w=>w.no+'번').join(', ')})</b>을 틀렸습니다. 이 문항부터 고치면 ${low.reduce((a,w)=>a+w.points,0)}점이 오릅니다.`);
+    else if(W.every(w=>(w.rate??0)>=50))A.push('틀린 문항은 모두 전국에서 절반 넘게 틀린 어려운 문항입니다.');
+    if(S.more)A.push(`오답 노트에 소재나 푸는 방법이 비슷한 문제를 <b>${S.more}문제</b> 더 넣었습니다.`);
+  }
+  const cu=S.cum&&S.rounds>1?S.cum.map(g=>Math.round(100*g.got/g.all)):null,mn=cu?Math.min(...cu):0;
+  // 원 하나 = 유형 하나, 한 칸 = 한 문항(맞은 칸 남색, 틀린 칸 주황). 색만으로 읽지 않게 가운데 개수와 아래 번호를 함께 적는다
+  const ring=g=>{const r=48,c=2*Math.PI*r,u=c/g.all,gap=g.all>1?3:0;return `<svg class="rg" viewBox="0 0 116 116" role="img" aria-label="${esc(g.name)} ${g.all}문항 가운데 ${g.got}문항 맞음">${Array.from({length:g.all},(_,i)=>`<circle cx="58" cy="58" r="${r}" stroke="var(${i<g.got?'--ink':'--mark'})" stroke-dasharray="${(u-gap).toFixed(2)} ${(c-u+gap).toFixed(2)}" stroke-dashoffset="${(-i*u-gap/2).toFixed(2)}" transform="rotate(-90 58 58)"/>`).join('')}<text x="58" y="69">${g.got}<tspan>/${g.all}</tspan></text></svg>`};
+  // 누르면 그 줄 바로 아래에 문항별 설명이 열린다
+  const rate=q=>q.rate!=null?`전국 오답률 ${Math.round(q.rate)}%`:q.floor?`전국 오답률 ${Math.round(q.floor)}% 미만`:'';
+  const btn=(g,i)=>`<li><button data-ty="${i}" aria-expanded="false" aria-controls="ty${i}">${ring(g)}<span><b>${esc(g.name)}</b>${cu?`<small class="${cu[i]===mn?'w':''}">누적 ${cu[i]}%</small>`:''}<span class="go"><svg class="dn" viewBox="0 0 14 9" aria-hidden="true"><path d="M1.5 1.5 7 7l5.5-5.5"/></svg></span></span></button></li>`;
+  const det=(g,i)=>`<li class="dt" id="ty${i}" hidden>${g.items.map(q=>`<div><h3><b>${q.no}번 ${esc(q.type)}${q.ok?'':`<em>${q.part?esc(q.part):'틀림'}</em>`}</b><span>${rate(q)}</span></h3>${q.about?`<p>${esc(q.about)}</p>`:''}${q.ok||!q.weak?'':`<p class="wk"><span>약한 점</span>${esc(q.weak)}</p>`}</div>`).join('')}</li>`;
+  const G=S.groups,rows=[];for(let i=0;i<G.length;i+=2)rows.push(btn(G[i],i)+(G[i+1]?btn(G[i+1],i+1):'')+det(G[i],i)+(G[i+1]?det(G[i+1],i+1):''));
+  return `<section class="sn"><h2>유형별 결과</h2><ul class="ty">${rows.join('')}</ul></section>
+  <section class="sn"><h2>이번 시험 분석</h2><ul class="an">${A.map(a=>`<li>${a}</li>`).join('')}</ul></section>`;
 }
 let turn=0;
 async function go(){
