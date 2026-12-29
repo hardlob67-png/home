@@ -55,6 +55,7 @@ button:disabled{opacity:.5;cursor:default}
 .event{position:absolute;border:1px solid color-mix(in srgb,var(--ink) 35%,transparent);border-left:4px solid var(--ink);background:var(--bg);color:#1b1f24;text-align:left;padding:4px;border-radius:7px;overflow:hidden;font-size:13px;line-height:18px;font-weight:500;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
 .event:hover{border-color:var(--ink);z-index:1}
 .event>*{flex:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.event u{position:absolute;right:0;width:5px;background:#e2554a;opacity:.55}
 .event b{color:var(--ink);font-size:14px}
 .event small{font-size:12px;line-height:16px;white-space:normal}
 .event .badges{margin-bottom:1px;white-space:normal;line-height:20px}
@@ -153,10 +154,15 @@ const store = {
 let items=[], rev=null, me=store.get('tt.me',''), hours={from:9,to:22}, offline=false, pick={teachers:[],targets:[]}
 let draft=null, dragging=false, dragged=false
 
-// 서버(tt_clash)와 같은 규칙: 네 분까지 함께 들어가되 같은 선생님, 같은 학교 같은 학년은 겹칠 수 없다
+// 서버(tt_clash)와 같은 규칙: 네 분까지 함께 들어가되 같은 선생님은 겹칠 수 없고, 같은 학교 같은 학년은 두 분까지
 function clash(x, list=items){
-  const rest=list.filter(y=>y.id!==x.id&&over(x,y)), same=rest.find(y=>y.teacher===x.teacher), grade=rest.find(y=>y.targets.some(t=>x.targets.includes(t)))
-  return same?{ok:false,why:'same',item:same}:grade?{ok:false,why:'grade',item:grade}:null
+  const rest=list.filter(y=>y.id!==x.id&&over(x,y)), same=rest.find(y=>y.teacher===x.teacher)
+  if(same)return {ok:false,why:'same',item:same}
+  for(const g of x.targets){
+    const its=rest.filter(y=>y.targets.includes(g)), full=its.find(y=>{ const t=Math.max(x.a,y.a); return its.filter(v=>v.a<=t&&v.b>t).length>=2 })
+    if(full)return {ok:false,why:'grade',target:g,item:full}
+  }
+  return null
 }
 
 /* ── 저장하는 곳 ── */
@@ -239,7 +245,7 @@ async function load(){
 function shut(text){ $('app').hidden=true; $('closed').textContent=text; $('closed').hidden=false; clearInterval(timer) }
 function why(r){
   if(r.why==='same')return `${r.item.teacher} 선생님은 그 시간에 ${r.item.targets.join('·')} 수업이 있습니다 (${DAYS[r.item.day]} ${time(r.item.a)}–${time(r.item.b)}).`
-  if(r.why==='grade')return `그 시간에 ${r.item.teacher} 선생님의 ${label(r.item)} 수업이 있습니다. 같은 학년은 한 시간에 한 분만 넣을 수 있습니다.`
+  if(r.why==='grade')return `${DAYS[r.item.day]}요일 그 시간에는 ${r.target} 수업이 이미 두 분 있습니다. 같은 학년은 한 시간에 두 분까지 넣을 수 있습니다.`
   if(r.why==='changed')return r.gone?'그사이 다른 분이 이 수업을 지웠습니다.':`그사이 ${r.by} 선생님이 이 수업을 고쳤습니다. 닫고 다시 열어 주세요.`
   if(r.why==='key')return '주소가 맞지 않습니다. 시간표 주소를 다시 받아 열어 주세요.'
   return '저장하지 못했습니다. 적은 내용을 다시 확인해 주세요.'
@@ -277,7 +283,10 @@ function card(x,[from,to,n]){
   x.targets.forEach(t=>badges.append(el('span','badge '+t.slice(0,2),t)))
   e.append(badges,el('b','',x.teacher),el('small','',time(x.a)+'–'+time(x.b)))
   if(x.memo)e.append(el('small','',x.memo))
-  e.title=`${x.teacher} ${x.targets.join('·')} ${DAYS[x.day]} ${time(x.a)}–${time(x.b)}${x.memo?' '+x.memo:''}`
+  // 같은 학교 같은 학년이 다른 선생님과 겹치는 동안만 오른쪽 가장자리에 옅은 붉은 띠
+  const hot=items.filter(y=>y.id!==x.id&&over(x,y)&&y.targets.some(t=>x.targets.includes(t)))
+  for(const y of hot){ const a=Math.max(x.a,y.a), b=Math.min(x.b,y.b), u=el('u'); u.style.top=(a-x.a)*100/(x.b-x.a)+'%'; u.style.height=(b-a)*100/(x.b-x.a)+'%'; e.append(u) }
+  e.title=`${x.teacher} ${x.targets.join('·')} ${DAYS[x.day]} ${time(x.a)}–${time(x.b)}${x.memo?' '+x.memo:''}${hot.map(y=>`\n${y.targets.filter(t=>x.targets.includes(t)).join('·')} 겹침: ${y.teacher} ${time(y.a)}–${time(y.b)}`).join('')}`
   e.onclick=()=>{ if(!dragged)edit(x) }
   return e
 }
@@ -424,7 +433,6 @@ $('remove').onclick=async()=>{
   finally{ $('remove').disabled=false }
 }
 $('cancel').onclick=()=>$('editor').close()
-$('editor').onclose=()=>draft=null
 let toastTimer
 function toast(text,undo,ms,name='되돌리기'){
   const [t,b]=$('toast').children; t.textContent=text; b.textContent=name; b.hidden=!undo; b.onclick=undo||null
