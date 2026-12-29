@@ -36,18 +36,23 @@ button:disabled{opacity:.5;cursor:default}
 #guide.on{color:var(--ink);font-weight:700}
 #clear{border-color:transparent;background:none;text-decoration:underline;text-underline-offset:3px}
 .sheet{background:#fff;border-radius:14px;border:1px solid #dfe2e8;overflow:auto;flex:1;min-height:0;container-type:size}
-#grid{display:grid;grid-template-columns:58px repeat(7,minmax(128px,1fr));--hour:max(44px,calc((100cqh - 44px)/var(--hours)));font-variant-numeric:tabular-nums}
-.head{position:sticky;top:0;z-index:3;text-align:center;background:#fff;padding:12px 0;font-weight:700;border-bottom:1px solid #d5d9e0}
+#grid{display:grid;grid-template-columns:58px var(--cols);--hour:max(44px,calc((100cqh - 44px)/var(--hours)));font-variant-numeric:tabular-nums}
+/* 시간선이 번지지 않게 한 시간 높이를 짝수 픽셀로 맞춘다 */
+@supports (height:round(down,1px,1px)){#grid{--hour:max(44px,round(down,calc((100cqh - 44px)/var(--hours)),2px))}}
+.head{position:sticky;top:0;z-index:3;text-align:center;background:#fff;padding:12px 0;font-weight:700;border-bottom:1px solid #a9b1bd}
 .head:first-child{left:0;z-index:4}
 .head.now{box-shadow:inset 0 -3px #1b1f24}
 .sat{color:#2c5fc4}.sun{color:#c23a50}
 .axis,.day{position:relative;height:calc(var(--hours)*var(--hour))}
-.axis{position:sticky;left:0;z-index:2;background:#fff;text-align:center;color:#5d6673;font-size:12px}
+.axis{position:sticky;left:0;z-index:2;background:#fff;text-align:center;color:#3a424d;font-size:13px;font-weight:600}
 .axis span{position:absolute;left:0;width:100%;transform:translateY(-50%)}
 .axis span:first-child{transform:translateY(3px)}
 .axis span:last-child{transform:translateY(calc(-100% - 3px))}
-.day{border-left:1px solid #dfe2e8;cursor:crosshair;user-select:none;background-image:linear-gradient(to bottom,transparent calc(50% - 1px),#f0f1f4 50%,transparent calc(50% + 1px),transparent calc(100% - 1px),#dde0e6 100%);background-size:100% var(--hour)}
-.event{position:absolute;border:1px solid color-mix(in srgb,var(--ink) 35%,transparent);border-left:4px solid var(--ink);background:var(--bg);color:#1b1f24;text-align:left;padding:4px 6px;border-radius:7px;overflow:hidden;font-size:13px;line-height:18px;font-weight:500;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
+.day{border-left:1px solid #7f8997;cursor:crosshair;user-select:none}
+.day i{position:absolute;left:0;right:0;border-top:1px solid #7f8997;pointer-events:none}
+.day i.half{border-color:#cdd3db}
+
+.event{position:absolute;border:1px solid color-mix(in srgb,var(--ink) 35%,transparent);border-left:4px solid var(--ink);background:var(--bg);color:#1b1f24;text-align:left;padding:4px;border-radius:7px;overflow:hidden;font-size:13px;line-height:18px;font-weight:500;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
 .event:hover{border-color:var(--ink);z-index:1}
 .event>*{flex:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .event b{color:var(--ink);font-size:14px}
@@ -60,6 +65,8 @@ button:disabled{opacity:.5;cursor:default}
 .short{padding:1px 4px;flex-direction:row}
 .short .badges{margin:0}
 .short small{display:none}
+.event{container-type:inline-size}
+@container (max-width:74px){.event b{font-size:12px;letter-spacing:-.06em}.event small{font-size:11px;line-height:14px;letter-spacing:-.06em}.badge{font-size:11px;padding:0 2px;border-width:1px;margin-right:1px;letter-spacing:-.06em}}
 .dim{opacity:.16;filter:grayscale(1)}
 .preview{pointer-events:none;left:2px;right:2px;background:var(--bg,#e8eaee);border:1px dashed var(--ink,#5d6673);font-weight:700;z-index:2;opacity:.9}
 dialog{border:0;border-radius:16px;width:min(440px,94vw);padding:22px;color:inherit;box-shadow:0 20px 80px #0003}
@@ -74,12 +81,11 @@ dialog::backdrop{background:#1b1f2466}
 .two{display:flex;gap:10px}
 .two label{flex:1;min-width:0}
 .field input{display:block;width:100%;margin-top:7px;font-weight:400;font-size:16px;padding:9px 10px}
-#note,#error{margin:14px 0 0;line-height:1.5}
-#note{color:#7a4b00}
+#error{margin:14px 0 0;line-height:1.5}
 #error{color:#b4231b;font-weight:600}
 #last button{border:0;padding:0;background:none;text-decoration:underline;text-underline-offset:3px}
 #last{margin:14px 0 0;color:#5d6673;font-size:13px}
-#note:empty,#error:empty,#last:empty,[hidden]{display:none!important}
+#error:empty,#last:empty,[hidden]{display:none!important}
 footer{margin-top:20px}
 #remove{color:#b4231b;border-color:transparent;padding-left:0}
 #who .line{margin-top:16px;display:grid;grid-template-columns:1fr 1fr}
@@ -88,7 +94,7 @@ footer{margin-top:20px}
 #toast button{background:none;border:0;padding:0;color:#ffd978;white-space:nowrap}
 #closed{max-width:420px;margin:18vh auto;padding:0 24px;font-size:16px;line-height:1.6}
 @media(max-width:760px){
-  main{padding:8px}#guide:not(.on,.bad){display:none}#grid{--hour:56px;grid-template-columns:44px repeat(7,172px)}
+  main{padding:8px}#guide:not(.on,.bad){display:none}#grid{--hour:56px;grid-template-columns:44px var(--phone)}
   .event{padding:4px}.event small{font-size:11px;letter-spacing:-.04em}.bar{flex-wrap:nowrap;overflow-x:auto;max-width:100%}.bar button{flex:none}
 }
 @page{size:A4 landscape;margin:8mm}
@@ -96,7 +102,7 @@ footer{margin-top:20px}
   body{background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{padding:0;display:block;height:auto}
   .top,dialog,#toast,.dim{display:none!important}
   .sheet{container-type:normal;overflow:visible;border-radius:0}
-  #grid{grid-template-columns:44px repeat(7,1fr);--hour:calc(160mm/var(--hours))}
+  #grid{grid-template-columns:44px var(--paper);--hour:calc(160mm/var(--hours))}
   .event{font-size:10px;line-height:12px;padding:2px 3px}.event b{font-size:11px}.event small{font-size:9px;line-height:11px}
   .event .badges{line-height:14px}.badge{font-size:9px;line-height:11px;padding:0 3px}.head{padding:5px 0;position:static}.axis{position:relative}
 }
@@ -117,7 +123,7 @@ footer{margin-top:20px}
   <div class="field"><span id="dayLabel"></span><div class="line" id="days"></div></div>
   <div class="field two"><label>시작<input id="start" type="time" step="300" required></label><label>끝<input id="end" type="time" step="300" required></label></div>
   <div class="field"><label>반 이름이나 강의실 (없어도 됨)<input id="memo" maxlength="40" autocomplete="off"></label></div>
-  <p id="note"></p><p id="error" role="alert"></p><p id="last"></p>
+  <p id="error" role="alert"></p><p id="last"></p>
   <footer><button id="remove" type="button">지우기</button><button id="cancel" type="button" class="space">취소</button><button id="ok" class="primary">저장</button></footer>
 </form></dialog>
 <div id="toast" role="status" hidden><span></span><button></button></div>
@@ -147,13 +153,10 @@ const store = {
 let items=[], rev=null, me=store.get('tt.me',''), hours={from:9,to:22}, offline=false, pick={teachers:[],targets:[]}
 let draft=null, dragging=false, dragged=false
 
-// 서버(tt_clash)와 같은 규칙: 같은 선생님은 겹칠 수 없고, 한 시간에는 두 분까지
+// 서버(tt_clash)와 같은 규칙: 네 분까지 함께 들어가되 같은 선생님, 같은 학교 같은 학년은 겹칠 수 없다
 function clash(x, list=items){
-  const rest=list.filter(y=>y.id!==x.id&&over(x,y))
-  const same=rest.find(y=>y.teacher===x.teacher)
-  if(same)return {ok:false,why:'same',item:same}
-  if([x.a,...rest.map(y=>y.a).filter(a=>a>x.a)].some(t=>rest.filter(y=>y.a<=t&&y.b>t).length>=2))return {ok:false,why:'crowd',day:x.day}
-  return null
+  const rest=list.filter(y=>y.id!==x.id&&over(x,y)), same=rest.find(y=>y.teacher===x.teacher), grade=rest.find(y=>y.targets.some(t=>x.targets.includes(t)))
+  return same?{ok:false,why:'same',item:same}:grade?{ok:false,why:'grade',item:grade}:null
 }
 
 /* ── 저장하는 곳 ── */
@@ -199,7 +202,7 @@ const practice={
     const d=this.db(), live=d.items.filter(y=>!y.gone), at=new Date().toISOString()
     const same=live.find(y=>y.teacher===x.teacher&&y.targets.join()===x.target&&y.day===x.day&&y.a===x.a&&y.b===x.b)
     if(same)return {ok:true,same:true,id:same.id,ver:same.ver,was:[]}
-    const c=clash(x,live.filter(y=>y.teacher!==x.teacher)); if(c)return c
+    const c=clash({...x,targets:[x.target]},live.filter(y=>y.teacher!==x.teacher)); if(c)return c
     const was=live.filter(y=>y.teacher===x.teacher&&over(x,y)); was.forEach(y=>Object.assign(y,{ver:y.ver+1,gone:true,by:me,at}))
     const row={id:crypto.randomUUID(),ver:1,teacher:x.teacher,targets:[x.target],day:x.day,a:x.a,b:x.b,memo:'',by:me,at}
     d.items.push(row); this.put_(d); return {ok:true,id:row.id,ver:1,was}
@@ -227,7 +230,7 @@ async function load(){
     if(!r.ok)return shut('주소가 맞지 않습니다. 시간표 주소를 다시 받아 열어 주세요.')
     store.set('tt.key',key)
     if(offline){ offline=false; guide() }
-    if(r.items&&r.rev!==rev){ rev=r.rev; items=r.items; if(!dragging)render(); if(draft)hint() }
+    if(r.items&&r.rev!==rev){ rev=r.rev; items=r.items; if(!dragging)render() }
   }catch{
     if(my!==loadSeq)return
     offline=true; guide()
@@ -236,7 +239,7 @@ async function load(){
 function shut(text){ $('app').hidden=true; $('closed').textContent=text; $('closed').hidden=false; clearInterval(timer) }
 function why(r){
   if(r.why==='same')return `${r.item.teacher} 선생님은 그 시간에 ${r.item.targets.join('·')} 수업이 있습니다 (${DAYS[r.item.day]} ${time(r.item.a)}–${time(r.item.b)}).`
-  if(r.why==='crowd')return `${DAYS[r.day]}요일 그 시간에는 이미 두 분이 수업하십니다. 한 시간에 두 분까지 넣을 수 있습니다.`
+  if(r.why==='grade')return `그 시간에 ${r.item.teacher} 선생님의 ${label(r.item)} 수업이 있습니다. 같은 학년은 한 시간에 한 분만 넣을 수 있습니다.`
   if(r.why==='changed')return r.gone?'그사이 다른 분이 이 수업을 지웠습니다.':`그사이 ${r.by} 선생님이 이 수업을 고쳤습니다. 닫고 다시 열어 주세요.`
   if(r.why==='key')return '주소가 맞지 않습니다. 시간표 주소를 다시 받아 열어 주세요.'
   return '저장하지 못했습니다. 적은 내용을 다시 확인해 주세요.'
@@ -248,26 +251,27 @@ const ready=()=>pick.teachers.length===1&&pick.targets.length===1
 const many=()=>pick.teachers.length>1?'넣을 때는 선생님을 한 분만 골라 주세요.':pick.targets.length>1?'넣을 때는 학년을 하나만 골라 주세요.':''
 const shown=x=>(!pick.teachers.length||pick.teachers.includes(x.teacher))&&(!pick.targets.length||x.targets.some(t=>pick.targets.includes(t)))
 function place(e,a,b){ const h=100/((hours.to-hours.from)*60); e.style.top=(a-hours.from*60)*h+'%'; e.style.height=`calc(${(b-a)*h}% - 2px)` }
-// 겹치는 수업끼리 묶어 칸을 나눈다. 왼쪽부터 선생님 순서(강정화 → 이현우)
+// 겹치는 수업끼리 묶어 선생님 순서대로(강정화 → 이현우) 칸을 나누고, 옆 칸이 비어 있으면 그만큼 넓힌다. 값 = [왼쪽 칸, 오른쪽 끝, 칸 수]
 function lanes(list){
   const out=new Map(); let group=[], end=-1
   const close=()=>{
-    const ends=[], at=group.map(x=>{ let i=ends.findIndex(e=>e<=x.a); if(i<0)i=ends.length; ends[i]=x.b; return i })
-    let wrong=0
-    group.forEach((x,i)=>group.forEach((y,j)=>{ if(over(x,y)&&at[i]<at[j])wrong+=Math.sign(NAMES.indexOf(x.teacher)-NAMES.indexOf(y.teacher)) }))
-    group.forEach((x,i)=>out.set(x,[wrong>0?ends.length-1-at[i]:at[i],ends.length]))
+    const who=NAMES.filter(n=>group.some(x=>x.teacher===n)), at=new Map(group.map(x=>[x,[who.indexOf(x.teacher),who.indexOf(x.teacher)+1]]))
+    const free=(x,i)=>i>=0&&i<who.length&&!group.some(y=>y!==x&&over(x,y)&&at.get(y)[0]<=i&&i<at.get(y)[1])
+    for(const [x,v] of at)while(free(x,v[1]))v[1]++
+    for(const [x,v] of at)while(free(x,v[0]-1))v[0]--
+    for(const [x,v] of at)out.set(x,[...v,who.length])
   }
-  for(const x of [...list].sort((p,q)=>p.a-q.a||NAMES.indexOf(p.teacher)-NAMES.indexOf(q.teacher))){
+  for(const x of [...list].sort((p,q)=>p.a-q.a)){
     if(x.a>=end&&group.length){ close(); group=[] }
     end=group.length?Math.max(end,x.b):x.b; group.push(x)
   }
   if(group.length)close()
   return out
 }
-function card(x,[lane,n]){
+function card(x,[from,to,n]){
   const e=el('button','event'+(x.b-x.a<45?' short':'')+(shown(x)?'':' dim')), c=TEACHERS[x.teacher]
   e.style.setProperty('--ink',c.ink); e.style.setProperty('--bg',c.tone[x.targets[0].slice(-1)-1])
-  e.style.left=`calc(${lane*100/n}% + 2px)`; e.style.width=`calc(${100/n}% - 4px)`
+  e.style.left=`calc(${from*100/n}% + 2px)`; e.style.width=`calc(${(to-from)*100/n}% - 4px)`
   place(e,x.a,x.b)
   const badges=el('span','badges')
   x.targets.forEach(t=>badges.append(el('span','badge '+t.slice(0,2),t)))
@@ -286,13 +290,20 @@ function render(){
   const axis=el('div','axis')
   for(let h=hours.from;h<=hours.to;h++){ const s=el('span','',time(h*60)); s.style.top=(h-hours.from)*100/(hours.to-hours.from)+'%'; axis.append(s) }
   grid.append(axis)
+  const wide=[]   // 요일마다 나뉜 칸 수. 많이 겹치는 요일은 넓게
   DAYS.forEach((_,i)=>{
     const col=el('div','day'), list=items.filter(x=>x.day===i)
     col.onpointerdown=e=>begin(e,col,i)
     col.onclick=e=>{ if(e.target===col&&col.dataset.touch){ const m=at(col,e), a=Math.min(m-m%30,hours.to*60-60); edit({...picked(),day:i,a,b:a+60}) } }
-    lanes(list).forEach((lane,x)=>col.append(card(x,lane)))
+    for(let h=hours.from;h<=hours.to;h+=.5){ const line=el('i',h%1?'half':''); line.style.top=(h-hours.from)*100/(hours.to-hours.from)+'%'; col.append(line) }
+    const split=lanes(list); wide.push(Math.max(1,...[...split.values()].map(v=>v[2])))
+    split.forEach((v,x)=>col.append(card(x,v)))
     grid.append(col)
   })
+  const fr=n=>Math.max(1,n*.45)+'fr'
+  grid.style.setProperty('--cols',wide.map(n=>`minmax(${n<3?112:n*54}px,${fr(n)})`).join(' '))
+  grid.style.setProperty('--phone',wide.map(n=>Math.max(172,n*62)+'px').join(' '))
+  grid.style.setProperty('--paper',wide.map(fr).join(' '))
   bar()
 }
 function bar(){
@@ -355,8 +366,7 @@ async function quick(x){
   if(!r.ok){ toast(why(r),null,6000); return load() }
   await load()
   if(r.same)return toast('이미 똑같은 수업이 있습니다.')
-  const also=sameGrade({...x,targets:[x.target],days:[x.day],id:r.id})
-  toast(`${x.teacher} ${label(x)} 넣었습니다.${r.was.length?` 겹치던 ${r.was.map(label).join(', ')} 수업은 지웠습니다.`:''}${also?' '+also:''}`,async()=>{
+  toast(`${x.teacher} ${label(x)} 넣었습니다.${r.was.length?` 겹치던 ${r.was.map(label).join(', ')} 수업은 지웠습니다.`:''}`,async()=>{
     try{ const u=await api.unput(r.id,r.ver,r.was.map(y=>y.id)); toast(u.ok?'되돌렸습니다.':why(u)) }catch{ toast('연결이 끊겨 되돌리지 못했습니다.') }
     load()
   },r.was.length?30000:12000)
@@ -381,16 +391,9 @@ function buttons(){
   $('targets').replaceChildren(...SCHOOLS.map(s=>{ const row=el('div','school',s); [1,2,3].forEach(g=>{ const t=s+g, b=make(el('button','',g+'학년'),t,draft.targets.includes(t),()=>draft.targets=TARGETS.filter(y=>flip(draft.targets,t).includes(y))); b.setAttribute('aria-label',t); row.append(b) }); return row }))
   $('days').replaceChildren(...DAYS.map((d,i)=>make(el('button','',d),d,draft.days.includes(i),()=>draft.days=draft.id?[i]:flip(draft.days,i).sort())))
   if(focus)$('form').querySelector(`[data-v="${focus}"]`)?.focus()
-  hint()
 }
 function read(){ const a=$('start').value,b=$('end').value; return {...draft,memo:$('memo').value.trim(),a:a?minutes(a):null,b:b?minutes(b)||1440:null} }
-// 저장은 되지만 알고 있어야 할 것: 같은 학년이 같은 시간에 다른 선생님 수업에도 있음
-function sameGrade(x){
-  const hit=x.a==null||x.b==null?[]:x.days.flatMap(day=>items.filter(y=>y.id!==x.id&&y.teacher!==x.teacher&&over({...x,day},y)&&y.targets.some(t=>x.targets.includes(t))))
-  return hit.map(y=>`${y.targets.filter(t=>x.targets.includes(t)).join('·')} 학생은 ${DAYS[y.day]} ${time(y.a)}–${time(y.b)}에 ${y.teacher} 선생님 수업이 있습니다.`).join(' ')
-}
-function hint(){ const t=sameGrade(read()); $('note').textContent=t&&t+' 다른 반이면 그대로 저장하셔도 됩니다.' }
-$('form').oninput=()=>{ $('error').textContent=''; hint() }
+$('form').oninput=()=>{ $('error').textContent='' }
 $('form').onsubmit=async e=>{
   e.preventDefault()
   const x=read(), fail=t=>$('error').textContent=t
@@ -447,7 +450,7 @@ else{
   load().then(()=>{ const now=$('grid').querySelector('.now'); if(!now||innerWidth>760)return
     // 휴대폰은 오늘 요일의 첫 수업부터 보이게
     const first=Math.min(...items.filter(x=>x.day===(new Date().getDay()+6)%7).map(x=>x.a))
-    $('sheet').scrollTo((new Date().getDay()+6)%7*172,isFinite(first)?(first/60-hours.from-.5)*56:0) })
+    $('sheet').scrollTo(now.offsetLeft-$('grid').children[1].offsetLeft,isFinite(first)?(first/60-hours.from-.5)*56:0) })
 }
 </script>
 </body>
