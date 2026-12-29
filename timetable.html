@@ -57,7 +57,8 @@ button:disabled{opacity:.5;cursor:default}
 .event{position:absolute;border:1px solid color-mix(in srgb,var(--ink) 35%,transparent);border-left:4px solid var(--ink);background:var(--bg);color:#1b1f24;text-align:left;padding:4px;border-radius:7px;overflow:hidden;font-size:13px;line-height:18px;font-weight:500;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
 .event:hover{border-color:var(--ink);z-index:1}
 .event>*{flex:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.event u{position:absolute;right:0;width:5px;background:#e2554a;opacity:.55}
+.event u{position:absolute;right:0;width:5px;background:#f0a04b}
+.event u.same{background:#d3271c}
 .event b{color:var(--ink);font-size:14px}
 .event small{font-size:12px;line-height:16px;white-space:normal}
 .event .badges{margin-bottom:1px;white-space:normal;line-height:20px}
@@ -295,10 +296,11 @@ function card(x,[from,to,n]){
   const name=el('span','name'); name.append(el('b','',x.teacher)); if(x.place)name.append(el('span','place '+x.place,x.place))
   e.append(badges,name,el('small','',time(x.a)+'–'+time(x.b)))
   if(x.memo)e.append(el('small','',x.memo))
-  // 같은 학교 같은 학년이 다른 선생님과 겹치는 동안만 오른쪽 가장자리에 옅은 붉은 띠
-  const hot=items.filter(y=>y.id!==x.id&&over(x,y)&&y.targets.some(t=>x.targets.includes(t)))
-  for(const y of hot){ const a=Math.max(x.a,y.a), b=Math.min(x.b,y.b), u=el('u'); u.style.top=(a-x.a)*100/(x.b-x.a)+'%'; u.style.height=(b-a)*100/(x.b-x.a)+'%'; e.append(u) }
-  e.title=`${x.teacher} ${x.place?x.place+' ':''}${x.targets.join('·')} ${DAYS[x.day]} ${time(x.a)}–${time(x.b)}${x.memo?' '+x.memo:''}${hot.map(y=>`\n${y.targets.filter(t=>x.targets.includes(t)).join('·')} 겹침: ${y.teacher} ${time(y.a)}–${time(y.b)}`).join('')}`
+  // 같은 학교 같은 학년이 다른 선생님과 겹치는 동안만 오른쪽 가장자리에 띠. 학원까지 같으면 빨강, 다르거나 표시가 없으면 주황
+  const same=y=>!!x.place&&x.place===y.place
+  const hot=items.filter(y=>y.id!==x.id&&over(x,y)&&y.targets.some(t=>x.targets.includes(t))).sort((p,q)=>same(p)-same(q))
+  for(const y of hot){ const a=Math.max(x.a,y.a), b=Math.min(x.b,y.b), u=el('u',same(y)?'same':''); u.style.top=(a-x.a)*100/(x.b-x.a)+'%'; u.style.height=(b-a)*100/(x.b-x.a)+'%'; e.append(u) }
+  e.title=`${x.teacher} ${x.place?x.place+' ':''}${x.targets.join('·')} ${DAYS[x.day]} ${time(x.a)}–${time(x.b)}${x.memo?' '+x.memo:''}${hot.map(y=>`\n${y.targets.filter(t=>x.targets.includes(t)).join('·')} ${same(y)?x.place+'끼리 ':''}겹침: ${y.teacher} ${time(y.a)}–${time(y.b)}`).join('')}`
   e.onclick=()=>{ if(!dragged)edit(x) }
   return e
 }
