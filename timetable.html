@@ -59,6 +59,8 @@ button:disabled{opacity:.5;cursor:default}
 .event>*{flex:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .event u{position:absolute;right:0;width:5px;background:#f0a04b}
 .event u.same{background:#d3271c}
+.tie{position:absolute;z-index:1;border:2px solid #ee9434;border-radius:7px;pointer-events:none}
+.tie.same{border-color:#d3271c}
 .event b{color:var(--ink);font-size:14px}
 .event small{font-size:12px;line-height:16px;white-space:normal}
 .event .badges{margin-bottom:1px;white-space:normal;line-height:20px}
@@ -321,6 +323,16 @@ function render(){
     for(let h=hours.from;h<=hours.to;h+=.5){ const line=el('i',h%1?'half':''); line.style.top=(h-hours.from)*100/(hours.to-hours.from)+'%'; col.append(line) }
     const split=lanes(list); wide.push(Math.max(1,...[...split.values()].map(v=>v[2])))
     split.forEach((v,x)=>col.append(card(x,v)))
+    // 같은 학년이 겹치는 시간만큼 두 수업을 선 상자로 묶는다. 사이에 다른 수업이 끼어 있으면 하나씩 따로 두른다
+    list.forEach((x,k)=>list.slice(k+1).forEach(y=>{
+      if(!over(x,y)||!y.targets.some(t=>x.targets.includes(t)))return
+      const [p,q]=[split.get(x),split.get(y)].sort((v,w)=>v[0]-w[0]), n=p[2]
+      for(const [from,to] of p[1]===q[0]?[[p[0],q[1]]]:[p,q]){
+        const box=el('div','tie'+(x.place&&x.place===y.place?' same':'')+(shown(x)&&shown(y)?'':' dim'))
+        box.style.left=`calc(${from*100/n}% + 1px)`; box.style.width=`calc(${(to-from)*100/n}% - 2px)`
+        place(box,Math.max(x.a,y.a),Math.min(x.b,y.b)); col.append(box)
+      }
+    }))
     grid.append(col)
   })
   const fr=n=>Math.max(1,n*.45)+'fr'
