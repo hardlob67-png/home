@@ -36,10 +36,12 @@ button:disabled{opacity:.5;cursor:default}
 #guide.on{color:var(--ink);font-weight:700}
 #clear{border-color:transparent;background:none;text-decoration:underline;text-underline-offset:3px}
 .sheet{background:#fff;border-radius:14px;border:1px solid #dfe2e8;overflow:auto;flex:1;min-height:0;container-type:size}
-#grid{display:grid;grid-template-columns:58px var(--cols);--hour:max(44px,calc((100cqh - 44px)/var(--hours)));font-variant-numeric:tabular-nums}
+#grid{display:grid;width:max-content;min-width:100%;grid-template-columns:58px var(--cols);--hour:max(44px,calc((100cqh - 44px)/var(--hours)));font-variant-numeric:tabular-nums}
 /* 시간선이 번지지 않게 한 시간 높이를 짝수 픽셀로 맞춘다 */
 @supports (height:round(down,1px,1px)){#grid{--hour:max(44px,round(down,calc((100cqh - 44px)/var(--hours)),2px))}}
 .head{position:sticky;top:0;z-index:3;text-align:center;background:#fff;padding:12px 0;font-weight:700;border-bottom:1px solid #a9b1bd}
+/* 요일 선은 시간선보다 굵고 진하게, 요일 이름까지 이어진다 */
+.head:not(:first-child),.day{border-left:2px solid #39424f}
 .head:first-child{left:0;z-index:4}
 .head.now{box-shadow:inset 0 -3px #1b1f24}
 .sat{color:#2c5fc4}.sun{color:#c23a50}
@@ -48,7 +50,7 @@ button:disabled{opacity:.5;cursor:default}
 .axis span{position:absolute;left:0;width:100%;transform:translateY(-50%)}
 .axis span:first-child{transform:translateY(3px)}
 .axis span:last-child{transform:translateY(calc(-100% - 3px))}
-.day{border-left:1px solid #7f8997;cursor:crosshair;user-select:none}
+.day{cursor:crosshair;user-select:none}
 .day i{position:absolute;left:0;right:0;border-top:1px solid #7f8997;pointer-events:none}
 .day i.half{border-color:#cdd3db}
 
@@ -63,11 +65,16 @@ button:disabled{opacity:.5;cursor:default}
 .휘문{background:var(--ink);color:#fff}
 .단대{background:#fff;color:var(--ink)}
 .은광{background:#fff;color:var(--ink);border-style:dashed;border-radius:9px}
+.name{display:flex;flex-wrap:wrap;align-items:center;gap:0 5px}
+/* 시대 = 채움, 새움 = 테두리. 선생님 색과 섞이지 않게 회색만 쓴다 */
+.place{border:1px solid #4a5361;border-radius:4px;padding:0 4px;font-size:11px;line-height:14px;font-weight:700}
+.시대{background:#4a5361;color:#fff}
+.새움{background:#fff;color:#39424f}
 .short{padding:1px 4px;flex-direction:row}
 .short .badges{margin:0}
 .short small{display:none}
 .event{container-type:inline-size}
-@container (max-width:74px){.event b{font-size:12px;letter-spacing:-.06em}.event small{font-size:11px;line-height:14px;letter-spacing:-.06em}.badge{font-size:11px;padding:0 2px;border-width:1px;margin-right:1px;letter-spacing:-.06em}}
+@container (max-width:74px){.event b{font-size:12px;letter-spacing:-.06em}.event small{font-size:11px;line-height:14px;letter-spacing:-.06em}.badge{font-size:11px;padding:0 2px;border-width:1px;margin-right:1px;letter-spacing:-.06em}.name{gap:0 3px}.place{padding:0 2px;font-size:10px;line-height:13px;letter-spacing:-.06em}}
 .dim{opacity:.16;filter:grayscale(1)}
 .preview{pointer-events:none;left:2px;right:2px;background:var(--bg,#e8eaee);border:1px dashed var(--ink,#5d6673);font-weight:700;z-index:2;opacity:.9}
 dialog{border:0;border-radius:16px;width:min(440px,94vw);padding:22px;color:inherit;box-shadow:0 20px 80px #0003}
@@ -94,6 +101,7 @@ footer{margin-top:20px}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1b1f24;color:#fff;border-radius:10px;padding:11px 16px;display:flex;gap:14px;align-items:center;z-index:9;max-width:92vw}
 #toast button{background:none;border:0;padding:0;color:#ffd978;white-space:nowrap}
 #closed{max-width:420px;margin:18vh auto;padding:0 24px;font-size:16px;line-height:1.6}
+@media(max-width:1150px){.bar{gap:4px}.bar .gap{width:6px}.bar button{padding:7px 8px}}
 @media(max-width:760px){
   main{padding:8px}#guide:not(.on,.bad){display:none}#grid{--hour:56px;grid-template-columns:44px var(--phone)}
   .event{padding:4px}.event small{font-size:11px;letter-spacing:-.04em}.bar{flex-wrap:nowrap;overflow-x:auto;max-width:100%}.bar button{flex:none}
@@ -103,9 +111,9 @@ footer{margin-top:20px}
   body{background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{padding:0;display:block;height:auto}
   .top,dialog,#toast,.dim{display:none!important}
   .sheet{container-type:normal;overflow:visible;border-radius:0}
-  #grid{grid-template-columns:44px var(--paper);--hour:calc(160mm/var(--hours))}
+  #grid{width:auto;grid-template-columns:44px var(--paper);--hour:calc(160mm/var(--hours))}
   .event{font-size:10px;line-height:12px;padding:2px 3px}.event b{font-size:11px}.event small{font-size:9px;line-height:11px}
-  .event .badges{line-height:14px}.badge{font-size:9px;line-height:11px;padding:0 3px}.head{padding:5px 0;position:static}.axis{position:relative}
+  .event .badges{line-height:14px}.place{font-size:8px;line-height:10px;padding:0 2px}.badge{font-size:9px;line-height:11px;padding:0 3px}.head{padding:5px 0;position:static}.axis{position:relative}
 }
 </style>
 </head>
@@ -120,6 +128,7 @@ footer{margin-top:20px}
 <dialog id="editor"><form id="form" novalidate>
   <h2 id="heading"></h2>
   <div class="field"><span>선생님</span><div class="line" id="teachers"></div></div>
+  <div class="field"><span>시대 수업인지 새움 수업인지</span><div class="line" id="places"></div></div>
   <div class="field"><span>학교와 학년 (함께 듣는 반이면 여러 개)</span><div id="targets"></div></div>
   <div class="field"><span id="dayLabel"></span><div class="line" id="days"></div></div>
   <div class="field two"><label>시작<input id="start" type="time" step="300" required></label><label>끝<input id="end" type="time" step="300" required></label></div>
@@ -142,6 +151,7 @@ const TEACHERS = {
 }
 const NAMES = Object.keys(TEACHERS)
 const SCHOOLS = ['휘문','단대','은광'], TARGETS = SCHOOLS.flatMap(s => [1,2,3].map(g => s+g))
+const PLACES = ['시대','새움']
 const time = m => String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
 const minutes = s => Number(s.slice(0,2))*60+Number(s.slice(3))
 const over = (x,y) => x.day===y.day && x.a<y.b && x.b>y.a
@@ -151,7 +161,7 @@ const store = {
   set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)) }catch{} },
 }
 
-let items=[], rev=null, me=store.get('tt.me',''), hours={from:9,to:22}, offline=false, pick={teachers:[],targets:[]}
+let items=[], rev=null, me=store.get('tt.me',''), hours={from:9,to:22}, offline=false, pick={teachers:[],place:'',targets:[]}
 let draft=null, dragging=false, dragged=false
 
 // 서버(tt_clash)와 같은 규칙: 네 분까지 함께 들어가되 같은 선생님은 겹칠 수 없고, 같은 학교 같은 학년은 두 분까지
@@ -177,15 +187,15 @@ async function rpc(fn,body){
 }
 const server={
   list:()=>rpc('tt_list',{p_rev:rev}),
-  save:x=>rpc('tt_save',{p_id:x.id||null,p_ver:x.ver||null,p_by:me,p_teacher:x.teacher,p_targets:x.targets,p_days:x.days,p_a:x.a,p_b:x.b,p_memo:x.memo}),
-  put:x=>rpc('tt_put',{p_by:me,p_teacher:x.teacher,p_target:x.target,p_day:x.day,p_a:x.a,p_b:x.b}),
+  save:x=>rpc('tt_save',{p_id:x.id||null,p_ver:x.ver||null,p_by:me,p_teacher:x.teacher,p_targets:x.targets,p_days:x.days,p_a:x.a,p_b:x.b,p_memo:x.memo,p_place:x.place}),
+  put:x=>rpc('tt_put',{p_by:me,p_teacher:x.teacher,p_target:x.target,p_day:x.day,p_a:x.a,p_b:x.b,p_place:x.place}),
   unput:(id,ver,was)=>rpc('tt_unput',{p_by:me,p_id:id,p_ver:ver,p_was:was}),
   gone:(id,ver,gone)=>rpc('tt_gone',{p_id:id,p_ver:ver,p_by:me,p_gone:gone}),
 }
 const practice={
   db(){
     const d=store.get('tt.practice',null); if(d)return d
-    const row=(teacher,targets,day,a,b,memo='')=>({id:crypto.randomUUID(),ver:1,teacher,targets,day,a:a*60,b:b*60,memo,by:teacher,at:new Date().toISOString()})
+    const row=(teacher,targets,day,a,b,memo='')=>({id:crypto.randomUUID(),ver:1,teacher,targets,day,a:a*60,b:b*60,memo,place:day===5?'':PLACES[day%2],by:teacher,at:new Date().toISOString()})
     return {rev:1,items:[row('강정화',['휘문1'],0,17,19),row('이현우',['단대1'],0,18,21,'월요일반'),row('김현정',['단대2'],1,17,20),row('이현우',['휘문1'],1,18,21),row('신지호',['휘문3'],2,16.5,18.5),
       row('강정화',['단대3'],2,19,22),row('김현정',['휘문2'],3,17,19),row('신지호',['단대1'],3,18,20),row('이현우',['휘문1','단대1'],4,18,21,'연합반'),row('강정화',['휘문2'],5,10,13),
       row('신지호',['단대2'],5,10,12),row('김현정',['휘문3'],5,13,16),row('이현우',['단대2'],5,14,17),row('신지호',['휘문1'],6,13,15),row('김현정',['단대1'],6,14,17)]}
@@ -198,7 +208,7 @@ const practice={
     for(const day of x.days){ const c=clash({...x,day},live); if(c)return c }
     const ids=[]
     for(const day of x.days){
-      const row={id:x.id||crypto.randomUUID(),ver:(x.ver||0)+1,teacher:x.teacher,targets:x.targets,day,a:x.a,b:x.b,memo:x.memo,by:me,at:new Date().toISOString()}
+      const row={id:x.id||crypto.randomUUID(),ver:(x.ver||0)+1,teacher:x.teacher,targets:x.targets,day,a:x.a,b:x.b,memo:x.memo,place:x.place,by:me,at:new Date().toISOString()}
       if(old)d.items[d.items.indexOf(old)]=row; else d.items.push(row)
       ids.push(row.id)
     }
@@ -207,10 +217,10 @@ const practice={
   async put(x){
     const d=this.db(), live=d.items.filter(y=>!y.gone), at=new Date().toISOString()
     const same=live.find(y=>y.teacher===x.teacher&&y.targets.join()===x.target&&y.day===x.day&&y.a===x.a&&y.b===x.b)
-    if(same)return {ok:true,same:true,id:same.id,ver:same.ver,was:[]}
+    if(same&&same.place===x.place)return {ok:true,same:true,id:same.id,ver:same.ver,was:[]}
     const c=clash({...x,targets:[x.target]},live.filter(y=>y.teacher!==x.teacher)); if(c)return c
     const was=live.filter(y=>y.teacher===x.teacher&&over(x,y)); was.forEach(y=>Object.assign(y,{ver:y.ver+1,gone:true,by:me,at}))
-    const row={id:crypto.randomUUID(),ver:1,teacher:x.teacher,targets:[x.target],day:x.day,a:x.a,b:x.b,memo:'',by:me,at}
+    const row={id:crypto.randomUUID(),ver:1,teacher:x.teacher,targets:[x.target],day:x.day,a:x.a,b:x.b,memo:same?.memo||'',place:x.place,by:me,at}
     d.items.push(row); this.put_(d); return {ok:true,id:row.id,ver:1,was}
   },
   async unput(id,ver,was){
@@ -253,9 +263,10 @@ function why(r){
 
 /* ── 그리기 ── */
 // 고른 것만 또렷하게 보인다. 이름 하나와 학년 하나가 골라져 있으면 긁는 대로 바로 들어간다. 둘 이상이면 긁히지 않는다
+// 시대·새움을 안 고르고 긁으면 창을 열어 그것만 묻는다
 const ready=()=>pick.teachers.length===1&&pick.targets.length===1
 const many=()=>pick.teachers.length>1?'넣을 때는 선생님을 한 분만 골라 주세요.':pick.targets.length>1?'넣을 때는 학년을 하나만 골라 주세요.':''
-const shown=x=>(!pick.teachers.length||pick.teachers.includes(x.teacher))&&(!pick.targets.length||x.targets.some(t=>pick.targets.includes(t)))
+const shown=x=>(!pick.teachers.length||pick.teachers.includes(x.teacher))&&(!pick.place||x.place===pick.place)&&(!pick.targets.length||x.targets.some(t=>pick.targets.includes(t)))
 function place(e,a,b){ const h=100/((hours.to-hours.from)*60); e.style.top=(a-hours.from*60)*h+'%'; e.style.height=`calc(${(b-a)*h}% - 2px)` }
 // 겹치는 수업끼리 묶어 선생님 순서대로(강정화 → 이현우) 칸을 나누고, 옆 칸이 비어 있으면 그만큼 넓힌다. 값 = [왼쪽 칸, 오른쪽 끝, 칸 수]
 function lanes(list){
@@ -281,12 +292,13 @@ function card(x,[from,to,n]){
   place(e,x.a,x.b)
   const badges=el('span','badges')
   x.targets.forEach(t=>badges.append(el('span','badge '+t.slice(0,2),t)))
-  e.append(badges,el('b','',x.teacher),el('small','',time(x.a)+'–'+time(x.b)))
+  const name=el('span','name'); name.append(el('b','',x.teacher)); if(x.place)name.append(el('span','place '+x.place,x.place))
+  e.append(badges,name,el('small','',time(x.a)+'–'+time(x.b)))
   if(x.memo)e.append(el('small','',x.memo))
   // 같은 학교 같은 학년이 다른 선생님과 겹치는 동안만 오른쪽 가장자리에 옅은 붉은 띠
   const hot=items.filter(y=>y.id!==x.id&&over(x,y)&&y.targets.some(t=>x.targets.includes(t)))
   for(const y of hot){ const a=Math.max(x.a,y.a), b=Math.min(x.b,y.b), u=el('u'); u.style.top=(a-x.a)*100/(x.b-x.a)+'%'; u.style.height=(b-a)*100/(x.b-x.a)+'%'; e.append(u) }
-  e.title=`${x.teacher} ${x.targets.join('·')} ${DAYS[x.day]} ${time(x.a)}–${time(x.b)}${x.memo?' '+x.memo:''}${hot.map(y=>`\n${y.targets.filter(t=>x.targets.includes(t)).join('·')} 겹침: ${y.teacher} ${time(y.a)}–${time(y.b)}`).join('')}`
+  e.title=`${x.teacher} ${x.place?x.place+' ':''}${x.targets.join('·')} ${DAYS[x.day]} ${time(x.a)}–${time(x.b)}${x.memo?' '+x.memo:''}${hot.map(y=>`\n${y.targets.filter(t=>x.targets.includes(t)).join('·')} 겹침: ${y.teacher} ${time(y.a)}–${time(y.b)}`).join('')}`
   e.onclick=()=>{ if(!dragged)edit(x) }
   return e
 }
@@ -321,17 +333,19 @@ function bar(){
   b.replaceChildren()
   NAMES.forEach(n=>{ const e=teacherButton(n,pick.teachers.includes(n)); e.dataset.pick=n; e.onclick=()=>flip('teachers',n,NAMES); b.append(e) })
   b.append(el('span','gap'))
+  PLACES.forEach(v=>{ const e=el('button','',v); e.dataset.pick=v; e.setAttribute('aria-pressed',pick.place===v); e.onclick=()=>{ pick.place=pick.place===v?'':v; render() }; b.append(e) })
+  b.append(el('span','gap'))
   TARGETS.forEach(t=>{ const e=el('button','',t); e.dataset.pick=t; e.setAttribute('aria-pressed',pick.targets.includes(t)); e.onclick=()=>flip('targets',t,TARGETS); b.append(e) })
-  if(pick.teachers.length||pick.targets.length){ const c=el('button','','모두 풀기'); c.id='clear'; c.onclick=clearPick; b.append(c) }
+  if(pick.teachers.length||pick.place||pick.targets.length){ const c=el('button','','모두 풀기'); c.id='clear'; c.onclick=clearPick; b.append(c) }
   guide()
   if(focus)b.querySelector(`[data-pick="${focus}"]`)?.focus()
 }
 function guide(){
-  $('guide').textContent=offline?'연결이 끊겼습니다. 다시 잇는 중입니다.':ready()?`${pick.teachers[0]} ${pick.targets.join('·')} 넣는 중: 빈칸을 ${matchMedia('(pointer:coarse)').matches?'누르세요':'위에서 아래로 긁으면 바로 들어갑니다'}`:many()||'이름과 학년을 하나씩 누르고 긁으면 바로 들어갑니다.'
+  $('guide').textContent=offline?'연결이 끊겼습니다. 다시 잇는 중입니다.':ready()&&!pick.place?'시대인지 새움인지도 눌러 주세요.':ready()?`${pick.teachers[0]} ${pick.place} ${pick.targets.join('·')} 넣는 중: 빈칸을 ${matchMedia('(pointer:coarse)').matches?'누르세요':'위에서 아래로 긁으면 바로 들어갑니다'}`:many()||'이름, 시대·새움, 학년을 누르고 긁으면 바로 들어갑니다.'
   $('guide').className=offline?'bad':ready()?'on':''
   $('guide').style.setProperty('--ink',ready()?TEACHERS[pick.teachers[0]].ink:'')
 }
-function clearPick(){ pick={teachers:[],targets:[]}; render() }
+function clearPick(){ pick={teachers:[],place:'',targets:[]}; render() }
 function teacherButton(n,on){
   const e=el('button','t'); e.type='button'; e.style.setProperty('--ink',TEACHERS[n].ink); e.setAttribute('aria-pressed',on); e.append(el('i'),n); return e
 }
@@ -347,7 +361,7 @@ function begin(e,col,day){
   if(e.button!==0||dragging||onCard&&!ready())return
   if(many())return toast(many(),null,3000)
   const hi=hours.to*60, from=Math.min(hi-15,at(col,e)), box=el('div','event preview'); let a,b,moved=false
-  const move=ev=>{ const m=at(col,ev); if(m!==from)moved=dragged=true; box.hidden=onCard&&!moved; a=Math.min(from,m); b=m===from?Math.min(hi,from+60):Math.max(from,m); place(box,a,b); box.replaceChildren(...(ready()?[el('span','',pick.targets.join('·')),el('span','',pick.teachers[0])]:[]),el('span','',time(a)+'–'+time(b))) }
+  const move=ev=>{ const m=at(col,ev); if(m!==from)moved=dragged=true; box.hidden=onCard&&!moved; a=Math.min(from,m); b=m===from?Math.min(hi,from+60):Math.max(from,m); place(box,a,b); box.replaceChildren(...(ready()?[el('span','',pick.targets.join('·')),el('span','',`${pick.teachers[0]} ${pick.place}`)]:[]),el('span','',time(a)+'–'+time(b))) }
   if(ready()){ const c=TEACHERS[pick.teachers[0]]; box.style.setProperty('--ink',c.ink); box.style.setProperty('--bg',c.tone[pick.targets[0].slice(-1)-1]) }
   col.append(box); dragging=true; move(e)
   const stop=new AbortController(), on=(t,f)=>addEventListener(t,f,{signal:stop.signal})
@@ -357,14 +371,14 @@ function begin(e,col,day){
     move(ev)
     if(onCard&&!moved)return box.remove()
     // 긁지 않고 눌렀다 떼기만 했으면 잘못 누른 것일 수 있어 창을 열어 묻는다
-    if(ready()&&moved)quick({teacher:pick.teachers[0],target:pick.targets[0],day,a,b}).finally(()=>box.remove())
+    if(ready()&&pick.place&&moved)quick({teacher:pick.teachers[0],place:pick.place,target:pick.targets[0],day,a,b}).finally(()=>box.remove())
     else{ box.remove(); edit({...picked(),day,a,b}) }
   }
   on('pointermove',move); on('pointerup',end); on('pointercancel',end)
 }
 
-const picked=()=>({...(pick.teachers.length===1&&{teacher:pick.teachers[0]}),targets:[...pick.targets]})
-const label=x=>`${(x.targets||[x.target]).join('·')} ${DAYS[x.day]} ${time(x.a)}–${time(x.b)}`
+const picked=()=>({...(pick.teachers.length===1&&{teacher:pick.teachers[0]}),place:pick.place,targets:[...pick.targets]})
+const label=x=>`${x.place?x.place+' ':''}${(x.targets||[x.target]).join('·')} ${DAYS[x.day]} ${time(x.a)}–${time(x.b)}`
 async function quick(x){
   let r
   // 연결이 끊겨도 입력이 사라지지 않게 다시 보낸다(서버는 똑같은 수업을 두 번 넣지 않는다)
@@ -383,7 +397,7 @@ async function quick(x){
 
 /* ── 넣기·고치기 ── */
 function edit(x){
-  draft={id:x.id,ver:x.ver,teacher:x.teacher||me,targets:[...(x.targets||[])],days:x.day==null?[]:[x.day]}
+  draft={id:x.id,ver:x.ver,teacher:x.teacher||me,place:x.place||'',targets:[...(x.targets||[])],days:x.day==null?[]:[x.day]}
   $('heading').textContent=x.id?'수업 고치기':'수업 추가'
   $('dayLabel').textContent=x.id?'요일':'요일 (같은 시간이면 여러 개)'
   $('start').value=x.a==null?'':time(x.a); $('end').value=x.b==null?'':time(x.b%1440); $('memo').value=x.memo||''
@@ -397,6 +411,7 @@ function buttons(){
   const make=(e,v,on,fn)=>{ e.type='button'; e.dataset.v=v; e.setAttribute('aria-pressed',on); e.onclick=()=>{ fn(); $('error').textContent=''; buttons() }; return e }
   const flip=(l,v)=>l.includes(v)?l.filter(y=>y!==v):[...l,v]
   $('teachers').replaceChildren(...NAMES.map(n=>make(teacherButton(n),n,draft.teacher===n,()=>draft.teacher=n)))
+  $('places').replaceChildren(...PLACES.map(v=>make(el('button','',v),v,draft.place===v,()=>draft.place=v)))
   $('targets').replaceChildren(...SCHOOLS.map(s=>{ const row=el('div','school',s); [1,2,3].forEach(g=>{ const t=s+g, b=make(el('button','',g+'학년'),t,draft.targets.includes(t),()=>draft.targets=TARGETS.filter(y=>flip(draft.targets,t).includes(y))); b.setAttribute('aria-label',t); row.append(b) }); return row }))
   $('days').replaceChildren(...DAYS.map((d,i)=>make(el('button','',d),d,draft.days.includes(i),()=>draft.days=draft.id?[i]:flip(draft.days,i).sort())))
   if(focus)$('form').querySelector(`[data-v="${focus}"]`)?.focus()
@@ -406,6 +421,7 @@ $('form').oninput=()=>{ $('error').textContent='' }
 $('form').onsubmit=async e=>{
   e.preventDefault()
   const x=read(), fail=t=>$('error').textContent=t
+  if(!x.place)return fail('시대 수업인지 새움 수업인지 골라 주세요.')
   if(!x.targets.length)return fail('학교와 학년을 골라 주세요.')
   if(!x.days.length)return fail('요일을 골라 주세요.')
   if(x.a==null||x.b==null)return fail('시작 시간과 끝 시간을 적어 주세요.')
