@@ -10,7 +10,7 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f5f6f8;color:#1b1f24;font:14px Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.02em}
-main{padding:10px 12px}
+main{padding:10px 12px;height:100dvh;display:flex;flex-direction:column}
 /* 하루가 한 화면에 다 들어오게 한 시간 높이를 창에 맞춘다 */
 .top,.bar,.line,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 h2{margin:0;font-size:19px}
@@ -35,8 +35,8 @@ button:disabled{opacity:.5;cursor:default}
 #guide.bad{color:#b4231b;font-weight:700}
 #guide.on{color:var(--ink);font-weight:700}
 #clear{border-color:transparent;background:none;text-decoration:underline;text-underline-offset:3px}
-.sheet{background:#fff;border-radius:14px;border:1px solid #dfe2e8;overflow:auto;max-height:calc(100dvh - 66px)}
-#grid{display:grid;grid-template-columns:58px repeat(7,minmax(148px,1fr));--hour:max(44px,calc((100dvh - 112px)/var(--hours)));font-variant-numeric:tabular-nums}
+.sheet{background:#fff;border-radius:14px;border:1px solid #dfe2e8;overflow:auto;flex:1;min-height:0;container-type:size}
+#grid{display:grid;grid-template-columns:58px repeat(7,minmax(128px,1fr));--hour:max(44px,calc((100cqh - 44px)/var(--hours)));font-variant-numeric:tabular-nums}
 .head{position:sticky;top:0;z-index:3;text-align:center;background:#fff;padding:12px 0;font-weight:700;border-bottom:1px solid #d5d9e0}
 .head:first-child{left:0;z-index:4}
 .head.now{box-shadow:inset 0 -3px #1b1f24}
@@ -51,11 +51,12 @@ button:disabled{opacity:.5;cursor:default}
 .event:hover{border-color:var(--ink);z-index:1}
 .event>*{flex:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .event b{color:var(--ink);font-size:14px}
-.event small{font-size:12px;line-height:16px}
+.event small{font-size:12px;line-height:16px;white-space:normal}
 .event .badges{margin-bottom:1px;white-space:normal;line-height:20px}
 .badge{display:inline-block;border:1.5px solid var(--ink);border-radius:5px;padding:0 5px;font-weight:700;font-size:12px;line-height:16px;margin-right:3px}
 .휘문{background:var(--ink);color:#fff}
 .단대{background:#fff;color:var(--ink)}
+.은광{background:#fff;color:var(--ink);border-style:dashed;border-radius:9px}
 .short{padding:1px 4px;flex-direction:row}
 .short .badges{margin:0}
 .short small{display:none}
@@ -87,14 +88,14 @@ footer{margin-top:20px}
 #toast button{background:none;border:0;padding:0;color:#ffd978;white-space:nowrap}
 #closed{max-width:420px;margin:18vh auto;padding:0 24px;font-size:16px;line-height:1.6}
 @media(max-width:760px){
-  main{padding:8px}.sheet{max-height:calc(100dvh - 84px)}#guide:not(.on,.bad){display:none}#grid{--hour:56px;grid-template-columns:44px repeat(7,172px)}
+  main{padding:8px}#guide:not(.on,.bad){display:none}#grid{--hour:56px;grid-template-columns:44px repeat(7,172px)}
   .event{padding:4px}.event small{font-size:11px;letter-spacing:-.04em}.bar{flex-wrap:nowrap;overflow-x:auto;max-width:100%}.bar button{flex:none}
 }
 @page{size:A4 landscape;margin:8mm}
 @media print{
-  body{background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{padding:0}
+  body{background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{padding:0;display:block;height:auto}
   .top,dialog,#toast,.dim{display:none!important}
-  .sheet{max-height:none;overflow:visible;border-radius:0}
+  .sheet{container-type:normal;overflow:visible;border-radius:0}
   #grid{grid-template-columns:44px repeat(7,1fr);--hour:calc(160mm/var(--hours))}
   .event{font-size:10px;line-height:12px;padding:2px 3px}.event b{font-size:11px}.event small{font-size:9px;line-height:11px}
   .event .badges{line-height:14px}.badge{font-size:9px;line-height:11px;padding:0 3px}.head{padding:5px 0;position:static}.axis{position:relative}
@@ -125,7 +126,7 @@ footer{margin-top:20px}
 'use strict'
 const $ = id => document.getElementById(id)
 const DAYS = [...'월화수목금토일']
-// 색은 선생님 넷뿐이다. 학년은 같은 색의 진하기(1학년이 가장 옅음), 학교는 이름표 모양(휘문 = 채움, 단대 = 테두리)
+// 색은 선생님 넷뿐이다. 학년은 같은 색의 진하기(1학년이 가장 옅음), 학교는 이름표 모양(휘문 = 채움, 단대 = 테두리, 은광 = 둥근 점선)
 const TEACHERS = {
   강정화: {ink:'#9c1a55', tone:['#fdeef4','#f9d3e2','#f4b8d0']},
   김현정: {ink:'#824300', tone:['#fff4e2','#fde0b6','#f9cb8c']},
@@ -133,7 +134,7 @@ const TEACHERS = {
   이현우: {ink:'#1a49a3', tone:['#ebf2fe','#cbdefb','#a5c5f6']},
 }
 const NAMES = Object.keys(TEACHERS)
-const SCHOOLS = ['휘문','단대'], TARGETS = SCHOOLS.flatMap(s => [1,2,3].map(g => s+g))
+const SCHOOLS = ['휘문','단대','은광'], TARGETS = SCHOOLS.flatMap(s => [1,2,3].map(g => s+g))
 const time = m => String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
 const minutes = s => Number(s.slice(0,2))*60+Number(s.slice(3))
 const over = (x,y) => x.day===y.day && x.a<y.b && x.b>y.a
@@ -168,6 +169,8 @@ async function rpc(fn,body){
 const server={
   list:()=>rpc('tt_list',{p_rev:rev}),
   save:x=>rpc('tt_save',{p_id:x.id||null,p_ver:x.ver||null,p_by:me,p_teacher:x.teacher,p_targets:x.targets,p_days:x.days,p_a:x.a,p_b:x.b,p_memo:x.memo}),
+  put:x=>rpc('tt_put',{p_by:me,p_teacher:x.teacher,p_target:x.target,p_day:x.day,p_a:x.a,p_b:x.b}),
+  unput:(id,ver,was)=>rpc('tt_unput',{p_by:me,p_id:id,p_ver:ver,p_was:was}),
   gone:(id,ver,gone)=>rpc('tt_gone',{p_id:id,p_ver:ver,p_by:me,p_gone:gone}),
 }
 const practice={
@@ -178,7 +181,7 @@ const practice={
       row('강정화',['단대3'],2,19,22),row('김현정',['휘문2'],3,17,19),row('신지호',['단대1'],3,18,20),row('이현우',['휘문1','단대1'],4,18,21,'연합반'),row('강정화',['휘문2'],5,10,13),
       row('신지호',['단대2'],5,10,12),row('김현정',['휘문3'],5,13,16),row('이현우',['단대2'],5,14,17),row('신지호',['휘문1'],6,13,15),row('김현정',['단대1'],6,14,17)]}
   },
-  put(d){ d.rev++; store.set('tt.practice',d) },
+  put_(d){ d.rev++; store.set('tt.practice',d) },
   async list(){ const d=this.db(); store.set('tt.practice',d); return {ok:true,rev:d.rev,items:d.items.filter(x=>!x.gone)} },
   async save(x){
     const d=this.db(), live=d.items.filter(y=>!y.gone), old=live.find(y=>y.id===x.id)
@@ -190,13 +193,27 @@ const practice={
       if(old)d.items[d.items.indexOf(old)]=row; else d.items.push(row)
       ids.push(row.id)
     }
-    this.put(d); return {ok:true,ids}
+    this.put_(d); return {ok:true,ids}
+  },
+  async put(x){
+    const d=this.db(), live=d.items.filter(y=>!y.gone), at=new Date().toISOString()
+    const same=live.find(y=>y.teacher===x.teacher&&y.targets.join()===x.target&&y.day===x.day&&y.a===x.a&&y.b===x.b)
+    if(same)return {ok:true,same:true,id:same.id,ver:same.ver,was:[]}
+    const c=clash(x,live.filter(y=>y.teacher!==x.teacher)); if(c)return c
+    const was=live.filter(y=>y.teacher===x.teacher&&over(x,y)); was.forEach(y=>Object.assign(y,{ver:y.ver+1,gone:true,by:me,at}))
+    const row={id:crypto.randomUUID(),ver:1,teacher:x.teacher,targets:[x.target],day:x.day,a:x.a,b:x.b,memo:'',by:me,at}
+    d.items.push(row); this.put_(d); return {ok:true,id:row.id,ver:1,was}
+  },
+  async unput(id,ver,was){
+    const r=await this.gone(id,ver,true); if(!r.ok)return r
+    for(const i of was)await this.gone(i,this.db().items.find(y=>y.id===i).ver,false)
+    return {ok:true}
   },
   async gone(id,ver,gone){
     const d=this.db(), x=d.items.find(y=>y.id===id)
     if(!x||x.ver!==ver||!!x.gone===gone)return {ok:false,why:'changed',by:x?.by,gone:!x||x.gone}
     if(!gone){ const c=clash(x,d.items.filter(y=>!y.gone)); if(c)return c }
-    Object.assign(x,{ver:ver+1,gone,by:me,at:new Date().toISOString()}); this.put(d); return {ok:true,ver:ver+1}
+    Object.assign(x,{ver:ver+1,gone,by:me,at:new Date().toISOString()}); this.put_(d); return {ok:true,ver:ver+1}
   },
 }
 const api=PRACTICE?practice:server
@@ -226,8 +243,9 @@ function why(r){
 }
 
 /* ── 그리기 ── */
-// 고른 것만 또렷하게 보인다. 이름 하나와 학년이 함께 골라져 있으면 빈칸을 긁는 대로 바로 들어간다
-const ready=()=>pick.teachers.length===1&&pick.targets.length>0
+// 고른 것만 또렷하게 보인다. 이름 하나와 학년 하나가 골라져 있으면 긁는 대로 바로 들어간다. 둘 이상이면 긁히지 않는다
+const ready=()=>pick.teachers.length===1&&pick.targets.length===1
+const many=()=>pick.teachers.length>1?'넣을 때는 선생님을 한 분만 골라 주세요.':pick.targets.length>1?'넣을 때는 학년을 하나만 골라 주세요.':''
 const shown=x=>(!pick.teachers.length||pick.teachers.includes(x.teacher))&&(!pick.targets.length||x.targets.some(t=>pick.targets.includes(t)))
 function place(e,a,b){ const h=100/((hours.to-hours.from)*60); e.style.top=(a-hours.from*60)*h+'%'; e.style.height=`calc(${(b-a)*h}% - 2px)` }
 // 겹치는 수업끼리 묶어 칸을 나눈다. 왼쪽부터 선생님 순서(강정화 → 이현우)
@@ -271,7 +289,7 @@ function render(){
   DAYS.forEach((_,i)=>{
     const col=el('div','day'), list=items.filter(x=>x.day===i)
     col.onpointerdown=e=>begin(e,col,i)
-    col.onclick=e=>{ if(e.target===col&&col.dataset.touch){ const a=Math.min(at(col,e),hours.to*60-60); edit({...picked(),day:i,a,b:a+60}) } }
+    col.onclick=e=>{ if(e.target===col&&col.dataset.touch){ const m=at(col,e), a=Math.min(m-m%30,hours.to*60-60); edit({...picked(),day:i,a,b:a+60}) } }
     lanes(list).forEach((lane,x)=>col.append(card(x,lane)))
     grid.append(col)
   })
@@ -289,7 +307,7 @@ function bar(){
   if(focus)b.querySelector(`[data-pick="${focus}"]`)?.focus()
 }
 function guide(){
-  $('guide').textContent=offline?'연결이 끊겼습니다. 다시 잇는 중입니다.':ready()?`${pick.teachers[0]} ${pick.targets.join('·')} 넣는 중: 빈칸을 ${matchMedia('(pointer:coarse)').matches?'누르세요':'위에서 아래로 긁으면 바로 들어갑니다'}`:pick.teachers.length>1&&pick.targets.length?'수업을 넣으려면 선생님을 한 분만 골라 주세요.':'누른 이름과 학년만 또렷하게 보입니다. 이름과 학년을 함께 누르고 빈칸을 긁으면 수업이 바로 들어갑니다.'
+  $('guide').textContent=offline?'연결이 끊겼습니다. 다시 잇는 중입니다.':ready()?`${pick.teachers[0]} ${pick.targets.join('·')} 넣는 중: 빈칸을 ${matchMedia('(pointer:coarse)').matches?'누르세요':'위에서 아래로 긁으면 바로 들어갑니다'}`:many()||'이름과 학년을 하나씩 누르고 긁으면 바로 들어갑니다.'
   $('guide').className=offline?'bad':ready()?'on':''
   $('guide').style.setProperty('--ink',ready()?TEACHERS[pick.teachers[0]].ink:'')
 }
@@ -299,7 +317,7 @@ function teacherButton(n,on){
 }
 
 /* ── 빈칸 끌어서 넣기(마우스) · 빈칸 누르기(휴대폰) ── */
-function at(col,e){ const r=col.getBoundingClientRect(), lo=hours.from*60, hi=hours.to*60; return Math.max(lo,Math.min(hi,lo+30*Math.round((e.clientY-r.top)/r.height*(hi-lo)/30))) }
+function at(col,e){ const r=col.getBoundingClientRect(), lo=hours.from*60, hi=hours.to*60; return Math.max(lo,Math.min(hi,lo+15*Math.round((e.clientY-r.top)/r.height*(hi-lo)/15))) }
 function begin(e,col,day){
   if(e.pointerType!=='mouse'){ col.dataset.touch=1; return }
   delete col.dataset.touch
@@ -307,7 +325,8 @@ function begin(e,col,day){
   // 넣을 준비가 됐으면 이미 수업이 있는 자리에서도 긁을 수 있다(두 번째 선생님). 긁지 않고 누르면 그 수업이 열린다
   const onCard=e.target!==col
   if(e.button!==0||dragging||onCard&&!ready())return
-  const hi=hours.to*60, from=Math.min(hi-30,at(col,e)), box=el('div','event preview'); let a,b,moved=false
+  if(many())return toast(many(),null,3000)
+  const hi=hours.to*60, from=Math.min(hi-15,at(col,e)), box=el('div','event preview'); let a,b,moved=false
   const move=ev=>{ const m=at(col,ev); if(m!==from)moved=dragged=true; box.hidden=onCard&&!moved; a=Math.min(from,m); b=m===from?Math.min(hi,from+60):Math.max(from,m); place(box,a,b); box.replaceChildren(...(ready()?[el('span','',pick.targets.join('·')),el('span','',pick.teachers[0])]:[]),el('span','',time(a)+'–'+time(b))) }
   if(ready()){ const c=TEACHERS[pick.teachers[0]]; box.style.setProperty('--ink',c.ink); box.style.setProperty('--bg',c.tone[pick.targets[0].slice(-1)-1]) }
   col.append(box); dragging=true; move(e)
@@ -318,24 +337,29 @@ function begin(e,col,day){
     move(ev)
     if(onCard&&!moved)return box.remove()
     // 긁지 않고 눌렀다 떼기만 했으면 잘못 누른 것일 수 있어 창을 열어 묻는다
-    if(ready()&&moved)quick({...picked(),days:[day],a,b,memo:''}).finally(()=>box.remove())
+    if(ready()&&moved)quick({teacher:pick.teachers[0],target:pick.targets[0],day,a,b}).finally(()=>box.remove())
     else{ box.remove(); edit({...picked(),day,a,b}) }
   }
   on('pointermove',move); on('pointerup',end); on('pointercancel',end)
 }
 
 const picked=()=>({...(pick.teachers.length===1&&{teacher:pick.teachers[0]}),targets:[...pick.targets]})
+const label=x=>`${(x.targets||[x.target]).join('·')} ${DAYS[x.day]} ${time(x.a)}–${time(x.b)}`
 async function quick(x){
-  try{
-    const r=await api.save(x)
-    if(!r.ok){ toast(why(r),null,6000); return load() }
-    const also=sameGrade(x)
-    await load()
-    toast(`${x.teacher} ${x.targets.join('·')} ${DAYS[x.days[0]]} ${time(x.a)}–${time(x.b)} 넣었습니다.${also?' '+also:''}`,async()=>{
-      try{ const u=await api.gone(r.ids[0],1,true); toast(u.ok?'뺐습니다.':why(u)) }catch{ toast('연결이 끊겨 되돌리지 못했습니다.') }
-      load()
-    })
-  }catch{ toast('연결이 끊겨 저장했는지 알 수 없습니다. 시간표를 확인해 주세요.',null,6000); load() }
+  let r
+  // 연결이 끊겨도 입력이 사라지지 않게 다시 보낸다(서버는 똑같은 수업을 두 번 넣지 않는다)
+  for(let i=0;!r&&i<4;i++){
+    try{ r=await api.put(x) }catch{ toast('연결이 끊겨 다시 보내는 중입니다.',null,8000); await new Promise(f=>setTimeout(f,1500)) }
+  }
+  if(!r){ load(); return toast(`${x.teacher} ${label(x)} 수업을 저장하지 못했습니다.`,()=>quick(x),600000,'다시 보내기') }
+  if(!r.ok){ toast(why(r),null,6000); return load() }
+  await load()
+  if(r.same)return toast('이미 똑같은 수업이 있습니다.')
+  const also=sameGrade({...x,targets:[x.target],days:[x.day],id:r.id})
+  toast(`${x.teacher} ${label(x)} 넣었습니다.${r.was.length?` 겹치던 ${r.was.map(label).join(', ')} 수업은 지웠습니다.`:''}${also?' '+also:''}`,async()=>{
+    try{ const u=await api.unput(r.id,r.ver,r.was.map(y=>y.id)); toast(u.ok?'되돌렸습니다.':why(u)) }catch{ toast('연결이 끊겨 되돌리지 못했습니다.') }
+    load()
+  },r.was.length?30000:12000)
 }
 
 /* ── 넣기·고치기 ── */
@@ -399,8 +423,8 @@ $('remove').onclick=async()=>{
 $('cancel').onclick=()=>$('editor').close()
 $('editor').onclose=()=>draft=null
 let toastTimer
-function toast(text,undo,ms){
-  const [t,b]=$('toast').children; t.textContent=text; b.textContent='되돌리기'; b.hidden=!undo; b.onclick=undo||null
+function toast(text,undo,ms,name='되돌리기'){
+  const [t,b]=$('toast').children; t.textContent=text; b.textContent=name; b.hidden=!undo; b.onclick=undo||null
   $('toast').hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('toast').hidden=true,ms||(undo?12000:2500))
 }
 
