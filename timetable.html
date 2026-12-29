@@ -78,7 +78,10 @@ button:disabled{opacity:.5;cursor:default}
 .short small{display:none}
 .event{container-type:inline-size}
 @container (max-width:74px){.event b{font-size:12px;letter-spacing:-.06em}.event small{font-size:11px;line-height:14px;letter-spacing:-.06em}.badge{font-size:11px;padding:0 2px;border-width:1px;margin-right:1px;letter-spacing:-.06em}.name{gap:0 3px}.place{padding:0 2px;font-size:10px;line-height:13px;letter-spacing:-.06em}}
-.dim{opacity:.16;filter:grayscale(1)}
+/* 고른 것 말고: 같은 학년의 다른 수업(near)은 조금 연하게, 나머지(dim)는 더 연하게 */
+.near{opacity:.72}
+.dim{opacity:.36;filter:grayscale(.75)}
+#paper{display:none}
 .preview{pointer-events:none;left:2px;right:2px;background:var(--bg,#e8eaee);border:1px dashed var(--ink,#5d6673);font-weight:700;z-index:2;opacity:.9}
 dialog{border:0;border-radius:16px;width:min(440px,94vw);padding:22px;color:inherit;box-shadow:0 20px 80px #0003}
 dialog::backdrop{background:#1b1f2466}
@@ -112,17 +115,24 @@ footer{margin-top:20px}
 @page{size:A4 landscape;margin:8mm}
 @media print{
   body{background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{padding:0;display:block;height:auto}
-  .top,dialog,#toast,.dim{display:none!important}
+  .top,dialog,#toast,.near,.dim{display:none!important}
+  .head.now{box-shadow:none}
+  #paper:not(:empty){display:block;margin:0 0 3mm;font-size:20px}
   .sheet{container-type:normal;overflow:visible;border-radius:0}
   #grid{width:auto;grid-template-columns:44px var(--paper);--hour:calc(160mm/var(--hours))}
   .event{font-size:10px;line-height:12px;padding:2px 3px}.event b{font-size:11px}.event small{font-size:9px;line-height:11px}
   .event .badges{line-height:14px}.place{font-size:8px;line-height:10px;padding:0 2px}.badge{font-size:9px;line-height:11px;padding:0 3px}.head{padding:5px 0;position:static}.axis{position:relative}
+  /* 한 분 시간표는 칸이 넓으니 글자를 키우고, 겹침 띠는 뺀다 */
+  .solo .event{font-size:13px;line-height:16px;padding:4px 5px}.solo .event b{font-size:14px}.solo .event small{font-size:13px;line-height:16px}
+  .solo .event .badges{line-height:18px}.solo .badge{font-size:12px;line-height:15px;padding:0 4px}.solo .place{font-size:11px;line-height:13px;padding:0 3px}
+  .solo .event u{display:none}
 }
 </style>
 </head>
 <body>
 <main id="app" hidden>
 <div class="top"><div class="bar" id="bar" aria-label="골라 보기"></div><p id="guide" role="status"></p></div>
+<h2 id="paper"></h2>
 <div class="sheet" id="sheet"><div id="grid"></div></div>
 </main>
 <p id="closed" hidden></p>
@@ -270,6 +280,9 @@ function why(r){
 const ready=()=>pick.teachers.length===1&&pick.targets.length===1
 const many=()=>pick.teachers.length>1?'넣을 때는 선생님을 한 분만 골라 주세요.':pick.targets.length>1?'넣을 때는 학년을 하나만 골라 주세요.':''
 const shown=x=>(!pick.teachers.length||pick.teachers.includes(x.teacher))&&(!pick.place||x.place===pick.place)&&(!pick.targets.length||x.targets.some(t=>pick.targets.includes(t)))
+const level=x=>shown(x)?'':pick.teachers.length&&x.targets.some(t=>pick.targets.includes(t))?' near':' dim'
+// 이름 하나만 눌렀으면(시대·새움은 같이 눌러도 됨) 그 선생님 시간표만 보여 주고 인쇄할 수 있다
+const solo=()=>pick.teachers.length===1&&!pick.targets.length
 function place(e,a,b){ const h=100/((hours.to-hours.from)*60); e.style.top=(a-hours.from*60)*h+'%'; e.style.height=`calc(${(b-a)*h}% - 2px)` }
 // 겹치는 수업끼리 묶어 선생님 순서대로(강정화 → 이현우) 칸을 나누고, 옆 칸이 비어 있으면 그만큼 넓힌다. 값 = [왼쪽 칸, 오른쪽 끝, 칸 수]
 function lanes(list){
@@ -289,7 +302,7 @@ function lanes(list){
   return out
 }
 function card(x,[from,to,n]){
-  const e=el('button','event'+(x.b-x.a<45?' short':'')+(shown(x)?'':' dim')), c=TEACHERS[x.teacher]
+  const e=el('button','event'+(x.b-x.a<45?' short':'')+level(x)), c=TEACHERS[x.teacher]
   e.style.setProperty('--ink',c.ink); e.style.setProperty('--bg',c.tone[x.targets[0].slice(-1)-1])
   e.style.left=`calc(${from*100/n}% + 2px)`; e.style.width=`calc(${(to-from)*100/n}% - 4px)`
   place(e,x.a,x.b)
@@ -310,6 +323,7 @@ function render(){
   // 수업이 표시 시간 밖에 있으면 안 보이는 일이 없게 그만큼 늘려 보여 준다
   hours={from:Math.min(9,...items.map(x=>Math.floor(x.a/60))),to:Math.max(22,...items.map(x=>Math.ceil(x.b/60)))}
   const grid=$('grid'), today=(new Date().getDay()+6)%7
+  $('paper').textContent=solo()?`${pick.teachers[0]}${pick.place?' '+pick.place:''} 시간표`:''; document.title=$('paper').textContent||'수업 시간표'; $('app').classList.toggle('solo',solo())
   grid.replaceChildren(el('div','head')); grid.style.setProperty('--hours',hours.to-hours.from)
   DAYS.forEach((d,i)=>grid.append(el('div','head'+(i===5?' sat':i===6?' sun':'')+(i===today?' now':''),d+'요일')))
   const axis=el('div','axis')
@@ -317,7 +331,7 @@ function render(){
   grid.append(axis)
   const wide=[]   // 요일마다 나뉜 칸 수. 많이 겹치는 요일은 넓게
   DAYS.forEach((_,i)=>{
-    const col=el('div','day'), list=items.filter(x=>x.day===i)
+    const col=el('div','day'), list=items.filter(x=>x.day===i&&(!solo()||shown(x)))
     col.onpointerdown=e=>begin(e,col,i)
     col.onclick=e=>{ if(e.target===col&&col.dataset.touch){ const m=at(col,e), a=Math.min(m-m%30,hours.to*60-60); edit({...picked(),day:i,a,b:a+60}) } }
     for(let h=hours.from;h<=hours.to;h+=.5){ const line=el('i',h%1?'half':''); line.style.top=(h-hours.from)*100/(hours.to-hours.from)+'%'; col.append(line) }
@@ -328,7 +342,7 @@ function render(){
       if(!over(x,y)||!y.targets.some(t=>x.targets.includes(t)))return
       const [p,q]=[split.get(x),split.get(y)].sort((v,w)=>v[0]-w[0]), n=p[2]
       for(const [from,to] of p[1]===q[0]?[[p[0],q[1]]]:[p,q]){
-        const box=el('div','tie'+(x.place&&x.place===y.place?' same':'')+(shown(x)&&shown(y)?'':' dim'))
+        const box=el('div','tie'+(x.place&&x.place===y.place?' same':'')+[level(x),level(y)].sort((v,w)=>['',' near',' dim'].indexOf(w)-['',' near',' dim'].indexOf(v))[0])
         box.style.left=`calc(${from*100/n}% + 1px)`; box.style.width=`calc(${(to-from)*100/n}% - 2px)`
         place(box,Math.max(x.a,y.a),Math.min(x.b,y.b)); col.append(box)
       }
@@ -350,12 +364,13 @@ function bar(){
   PLACES.forEach(v=>{ const e=el('button','',v); e.dataset.pick=v; e.setAttribute('aria-pressed',pick.place===v); e.onclick=()=>{ pick.place=pick.place===v?'':v; render() }; b.append(e) })
   b.append(el('span','gap'))
   TARGETS.forEach(t=>{ const e=el('button','',t); e.dataset.pick=t; e.setAttribute('aria-pressed',pick.targets.includes(t)); e.onclick=()=>flip('targets',t,TARGETS); b.append(e) })
+  if(solo()){ const p=el('button','primary','인쇄'); p.id='print'; p.onclick=()=>print(); b.append(p) }
   if(pick.teachers.length||pick.place||pick.targets.length){ const c=el('button','','모두 풀기'); c.id='clear'; c.onclick=clearPick; b.append(c) }
   guide()
   if(focus)b.querySelector(`[data-pick="${focus}"]`)?.focus()
 }
 function guide(){
-  $('guide').textContent=offline?'연결이 끊겼습니다. 다시 잇는 중입니다.':ready()&&!pick.place?'시대인지 새움인지도 눌러 주세요.':ready()?`${pick.teachers[0]} ${pick.place} ${pick.targets.join('·')} 넣는 중: 빈칸을 ${matchMedia('(pointer:coarse)').matches?'누르세요':'위에서 아래로 긁으면 바로 들어갑니다'}`:many()||'이름, 시대·새움, 학년을 누르고 긁으면 바로 들어갑니다.'
+  $('guide').textContent=offline?'연결이 끊겼습니다. 다시 잇는 중입니다.':ready()&&!pick.place?'시대인지 새움인지도 눌러 주세요.':ready()?`${pick.teachers[0]} ${pick.place} ${pick.targets.join('·')} 넣는 중: 빈칸을 ${matchMedia('(pointer:coarse)').matches?'누르세요':'위에서 아래로 긁으면 바로 들어갑니다'}`:solo()?`${pick.teachers[0]} ${pick.place?pick.place+' ':''}수업만 보는 중입니다.`:many()||'이름, 시대·새움, 학년을 누르고 긁으면 바로 들어갑니다.'
   $('guide').className=offline?'bad':ready()?'on':''
   $('guide').style.setProperty('--ink',ready()?TEACHERS[pick.teachers[0]].ink:'')
 }
