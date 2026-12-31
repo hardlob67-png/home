@@ -3,7 +3,7 @@
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{--ink:#0D132B;--muted:#434C5B;--line:#D5D9E0;--soft:#EEF1F5;--mark:#C4552B;--ok:#1B7A4B;--no:#A93213;color-scheme:light}
-html,body{height:100%}body{font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:18px;line-height:1.6;color:var(--ink);background:#fff;word-break:keep-all;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+.nw{white-space:nowrap}html,body{height:100%}body{font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:18px;line-height:1.6;color:var(--ink);background:#fff;word-break:keep-all;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;background:none;border:0;text-align:left;cursor:pointer}:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
 #v{max-width:480px;min-height:100dvh;margin:0 auto;display:flex;flex-direction:column}main{flex:1;padding:0 24px 28px}
 .n{font-variant-numeric:tabular-nums}ul{list-style:none}
@@ -25,7 +25,7 @@ h1{margin-top:26px;font-size:32px;line-height:1.25;letter-spacing:-.02em}h1+p{ma
 </style></head><body><div id="v"></div>
 <script>
 // 틀린 문제 다시 풀기(12-31). 성적표(/app/)의 «틀린 문제 다시 풀기»로 열린다. 자료는 부모 창의 wrongRpc 로 주고받는다(서버 = wrong_items.sql 의 wr_go). 자기가 틀린 문항만 온다
-const root=document.getElementById('v'),RPC=(a,x)=>parent.wrongRpc(a,x),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),tx=s=>esc(s).replace(/&#60;(\/?[bu])&#62;/g,'<$1>').replace(/\n/g,'<br>'),CIR='①②③④⑤';
+const root=document.getElementById('v'),RPC=(a,x)=>parent.wrongRpc(a,x),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),tx=s=>esc(s).replace(/&#60;(\/?[bu])&#62;/g,'<$1>').replace(/\n/g,'<br>').replace(/[^\s<>가-힣]*[‘’“”][^\s<>가-힣]*/g,w=>w.length>1&&w.length<25?`<span class="nw">${w}</span>`:w)/* 아이폰은 둥근 따옴표에서 줄을 가른다(you’ / re) */,CIR='①②③④⑤';
 let L=[],Q={},view={n:'home'},by='r',run=null;   // L = 틀린 문항 목록, Q['반|회차'] = 그 회차 원문
 const rk=o=>o.c+'|'+o.s,left=()=>L.filter(o=>!o.ok),exam=o=>`${o.s}회차${o.t?' '+o.t:''}`,no=o=>{const m=/^서(.+)$/.exec(o.no);return m?`서답형 ${m[1]}번`:`${o.no}번`};
 const groups=()=>{const G=new Map();for(const o of L){const k=by==='r'?rk(o):o.ty,g=G.get(k)||G.set(k,{k,h:by==='r'?exam(o):o.ty,d:by==='r'?o.d:'',q:[]}).get(k);g.q.push(o)}return[...G.values()].sort((a,b)=>by==='r'?0:b.q.length-a.q.length)};
