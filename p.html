@@ -1,0 +1,41 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>이현우 영어 학습 안내</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>/* 부모님께 드리는 학습 안내(2026-12-31). 주소 뒤 열쇠(#…)가 맞을 때만 서버가 그 학생 것 하나를 준다. 글은 student-info.html 에서 만들고 고친다. */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#0D132B;--muted:#5A6474;--line:#D5D9E0;--bg:#E9ECF1;--mark:#C4552B}
+body{font-family:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:18px;line-height:1.7;color:var(--ink);background:var(--bg);word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+#a{max-width:520px;margin:0 auto;background:#fff;min-height:100vh}
+header{background:var(--ink);color:#fff;padding:34px 24px 26px}header p{font-size:16px}header h1{font-size:30px;line-height:1.35;letter-spacing:-.02em;margin-bottom:6px}
+section{padding:28px 24px;border-bottom:1px solid var(--line)}h2{font-size:20px;line-height:1.4;margin-bottom:8px}
+.t{white-space:pre-line}.t+.t{margin-top:10px}
+.say{border-left:4px solid var(--mark);padding-left:16px;font-size:20px;line-height:1.7;white-space:pre-line}
+.lg{display:flex;gap:20px;font-size:15px;margin-bottom:6px}.lg i{display:inline-block;width:20px;border-top:3px solid var(--ink);vertical-align:middle;margin-right:7px}.lg .d{border-top:2px dashed #7A8494}.lg .b{border-top-width:10px}.lg .v{width:0;height:15px;border:0;border-left:3px solid var(--mark)}
+svg{display:block;width:100%;height:auto;overflow:visible}svg text{font-family:inherit;font-size:14px;fill:var(--ink);paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}svg .ax{fill:var(--muted)}
+.ar{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center}.g{position:relative;height:12px;background:#EEF0F4}.g i{position:absolute;inset:0 auto 0 0;background:var(--ink)}.g u{position:absolute;top:-5px;bottom:-5px;width:3px;background:var(--mark)}
+ul{list-style:none}.w li{display:flex;gap:12px;padding:7px 0;border-bottom:1px solid #EEF0F4}.w b{flex:0 0 42%}
+footer{padding:26px 24px 40px;font-weight:700}.msg{padding:90px 24px;text-align:center}
+@media print{body{background:#fff;font-size:15px}#a{max-width:none}header{background:none;color:#000;border-bottom:2px solid #000;padding:0 0 10px}section{padding:14px 0;break-inside:avoid}.g,.g i,.g u{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body><div id="a"><p class="msg">불러오는 중입니다.</p></div>
+<script>
+const U='https://cheuclwcrxuofiomhtuz.supabase.co/rest/v1/rpc/parent_link_open',K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
+const A=document.getElementById('a'),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),n1=v=>String(Math.round(v*10)/10);
+const msg=t=>A.replaceChildren(el('p','msg',t));
+function chart(C){
+  const W=360,H=230,l=34,r=20,t=26,b=30,Y0=Math.max(0,Math.floor((Math.min(...C.flatMap(x=>[x.s,x.a]).filter(v=>v!=null))-6)/10)*10),X=i=>C.length<2?(l+W-r)/2:l+16+(W-l-r-16)*i/(C.length-1),Y=v=>t+(H-t-b)*(1-(v-Y0)/(100-Y0)),line=k=>{let p='',on=0;C.forEach((x,i)=>{if(x[k]==null){on=0;return}p+=(on?'L':'M')+X(i).toFixed(1)+' '+Y(x[k]).toFixed(1);on=1});return p},st=100-Y0>50?20:10,thin=C.length>7;let g='';
+  for(let v=100;v>=Y0;v-=st)g+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="#E3E6EB"/><text class="ax" x="'+(l-6)+'" y="'+(Y(v)+5)+'" text-anchor="end">'+v+'</text>';
+  g+='<path d="'+line('a')+'" fill="none" stroke="#7A8494" stroke-width="2" stroke-dasharray="5 4"/><path d="'+line('s')+'" fill="none" stroke="#0D132B" stroke-width="3" stroke-linejoin="round"/>';
+  C.forEach((x,i)=>{if(x.s!=null){g+='<circle cx="'+X(i)+'" cy="'+Y(x.s)+'" r="5" fill="#0D132B" stroke="#fff" stroke-width="2"/>';if(!thin||i===C.length-1)g+='<text x="'+X(i)+'" y="'+(x.a!=null&&x.s<x.a&&Y(x.s)+22<H-b?Y(x.s)+22:Y(x.s)-11)+'" text-anchor="middle" font-weight="700">'+n1(x.s)+'</text>'}if(!thin||(C.length-1-i)%3===0)g+='<text class="ax" x="'+X(i)+'" y="'+(H-8)+'" text-anchor="middle">'+esc(x.q)+'회</text>'});
+  return'<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="회차별 점수">'+g+'</svg>'}
+function draw(d){
+  const sec=(t,...x)=>{const s=el('section');if(t)s.append(el('h2','',t));s.append(...x);A.append(s)},text=v=>el('p','t',v),T=(k,t)=>{if(d[k])sec(t,text(d[k]))},html=(c,h)=>{const e=el('div',c);e.innerHTML=h;return e};
+  A.replaceChildren();const h=el('header');h.append(el('h1','',(d.nm||'')+' 학생 학습 안내'),el('p','',d.room||''),el('p','',(d.term||'')+', '+(d.seq||'')+'회까지'));A.append(h);
+  if(d.word)sec('',el('div','say',d.word));T('sum','이번 학기');
+  const C=(Array.isArray(d.chart)?d.chart:[]).map(x=>({q:+x.q,s:x.s==null?null:+x.s,a:x.a==null?null:+x.a})).filter(x=>x.s!=null||x.a!=null);if(C.some(x=>x.s!=null))sec('회차별 점수',html('lg','<span><i></i>'+esc(d.nm)+'</span><span><i class="d"></i>본 학생 평균</span>'),html('',chart(C)));
+  const R=Array.isArray(d.area)?d.area:[];if(R.length)sec('영역별로 얻은 점수',html('lg','<span><i class="b"></i>얻은 점수</span><span><i class="v"></i>평균</span>'),html('ar',R.map(x=>'<span>'+esc(x.n)+'</span><div class="g"><i style="width:'+(+x.p)+'%"></i><u style="left:'+(+x.c)+'%"></u></div><b>'+(+x.p)+'%</b>').join('')));
+  T('good','잘하고 있는 점');T('more','더 채우면 좋은 점');T('how','집에서 이렇게 해 보세요');
+  const W=Array.isArray(d.words)?d.words:[];if(W.length){const u=el('ul','w');W.forEach(x=>{const li=el('li');li.append(el('b','',x[0]),el('span','',x[1]));u.append(li)});sec('다시 볼 단어',u)}
+  A.append(el('footer','','이현우 드림'))}
+async function go(){const m=/^#([A-Za-z0-9]{16})(&v)?$/.exec(location.hash);if(!m)return msg('주소가 올바르지 않습니다. 받으신 링크를 다시 눌러 주세요.');msg('불러오는 중입니다.');
+  try{const r=await fetch(U,{method:'POST',headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'},body:JSON.stringify({p_key:m[1],p_count:!m[2]})});if(!r.ok)throw 0;const d=await r.json();if(!d)return msg('닫힌 링크입니다. 필요하시면 선생님께 말씀해 주세요.');draw(d)}catch(e){msg('불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.')}}
+addEventListener('hashchange',go);go();
+</script></body></html>

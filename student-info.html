@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script>/* 12-12: 로그아웃·계정 바꾼 뒤 «뒤로 가기»로 옛 화면이 보이지 않게 */(function(){var t0=sessionStorage.getItem('qhub_token');addEventListener('pageshow',function(e){if(e.persisted&&sessionStorage.getItem('qhub_token')!==t0)location.reload();});})();</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>META ENGLISH - 학생 정보</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 학생 정보(2026-12-31): 학기별 성적표 모음, 약한 곳과 보충할 것, 부모님께 드릴 글. 관리자만.
+   자료 = report_archive(오다비 저장본을 학기마다 보관) + exam_items(문항별 결과). 분석은 모두 이 화면의 셈이라 성적이 쌓이면 저절로 바뀐다. */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+:root{--ink:#0D132B;--muted:#5A6474;--line:#D5D9E0;--soft:#EEF0F4;--red:#A93213;--green:#1B6B45;--avg:#7A8494}
+body{font-family:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;background:#fff;color:var(--ink);word-break:keep-all;font-size:16px;line-height:1.6;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #C4552B;outline-offset:2px}
+a{color:inherit;text-underline-offset:3px}
+.bar{position:sticky;top:0;z-index:20;height:54px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--ink);color:#fff}
+.bar b{font-size:17px}.bar nav{display:flex;gap:20px}.bar a{color:#fff;text-decoration:none;font-size:15px;line-height:44px}.bar a:hover{text-decoration:underline}
+.btn{min-height:40px;padding:0 14px;border:1px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink);font-size:15px;font-weight:500;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
+.btn:hover{background:var(--soft)}.btn.main-b{background:var(--ink);color:#fff}.btn:disabled{opacity:.45;cursor:default}
+.shell{display:grid;grid-template-columns:300px minmax(0,1fr);max-width:1360px;margin:0 auto}
+.side{position:sticky;top:54px;height:calc(100vh - 54px);border-right:1px solid var(--line);display:flex;flex-direction:column}
+.find{padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:8px;border-bottom:1px solid var(--line)}
+.find input,.find select{width:100%;min-width:0;height:42px;padding:0 10px;border:1px solid #98A0AE;border-radius:4px;background:#fff;font-size:16px}
+.find .w{grid-column:1/-1}.count{font-size:14px;color:var(--muted)}
+.list{overflow:auto;flex:1}
+.st{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;padding:8px 16px;border:0;border-bottom:1px solid var(--soft);background:#fff;text-align:left;cursor:pointer}
+.st:hover{background:var(--soft)}.st b{font-weight:500}.st small{font-size:14px;color:var(--muted);margin-left:6px}.st.on{background:var(--ink);color:#fff}.st.on small{color:#CBD1E2}.st span:last-child{white-space:nowrap}
+main{padding:28px 40px 90px;min-width:0;max-width:1000px}
+h1{font-size:27px;line-height:1.3;letter-spacing:-.02em}
+h2{font-size:19px;line-height:1.4;letter-spacing:-.01em;margin-bottom:10px}
+h3{font-size:16px;font-weight:700}
+section{margin-top:34px;padding-top:18px;border-top:1px solid var(--ink)}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.sub{color:var(--muted);font-size:15px}.sub a{white-space:nowrap}
+.fact{margin-top:14px;font-size:17px}
+.warn{margin-bottom:16px;padding:10px 14px;background:#FFF4DC;font-size:15px}
+.load{padding:60px 0;color:var(--muted)}
+.plan{list-style:none;counter-reset:n;display:grid;gap:18px}
+.plan li{counter-increment:n;display:grid;grid-template-columns:26px minmax(0,1fr)}
+.plan li::before{content:counter(n) '.';font-weight:700}
+.plan p{max-width:44em}
+.chk{margin-top:18px;padding-left:20px;font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+th{border-bottom:1px solid var(--ink);font-weight:700}
+td.l,th.l{text-align:left;padding-left:0}td.memo{text-align:left;white-space:normal;min-width:210px}
+.scroll{overflow:auto}
+.ok{color:var(--green)}.no,.down{color:var(--red);font-weight:700}.up{color:var(--green);font-weight:700}.miss{color:var(--muted)}
+.gauge{position:relative;height:10px;background:var(--soft);min-width:130px}.gauge i{position:absolute;inset:0 auto 0 0;background:var(--ink)}.gauge u{position:absolute;top:-4px;bottom:-4px;width:2px;background:#C4552B}
+details{margin-top:12px}summary{cursor:pointer;font-weight:500;font-size:15px}details table{margin-top:8px}
+.words{columns:3;column-gap:28px;list-style:none;font-size:15px}.words li{break-inside:avoid;padding:3px 0}.words b{font-weight:700;margin-right:6px}
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:36px;align-items:start}
+.two h2{margin-bottom:6px}
+.lg{display:flex;gap:18px;font-size:14px}.lg i{display:inline-block;width:20px;border-top:3px solid var(--ink);vertical-align:middle;margin-right:6px}.lg i.a{border-top:2px dashed var(--avg)}
+svg{display:block;width:100%;height:auto;overflow:visible}svg text{font-family:inherit;font-size:13px;fill:var(--ink);paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}svg .ax{fill:var(--muted)}svg [data-tip]{cursor:pointer}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 20px}.kv dt{font-weight:700}
+.grp{padding:14px 0;border-bottom:1px solid var(--line)}.grp:last-child{border-bottom:0}
+.grp p{font-size:15px;color:var(--muted);margin-bottom:4px}
+.nms{line-height:2.1}.nm{border:0;background:none;padding:0;margin-right:18px;cursor:pointer;white-space:nowrap;text-decoration:underline;text-decoration-color:#B6BCC8;text-underline-offset:5px}.nm:hover{text-decoration-color:currentColor}.nm small{font-size:14px;margin-left:5px;color:var(--muted)}
+.more{border:0;background:none;font-weight:700;font-size:15px;cursor:pointer;text-decoration:underline;text-underline-offset:5px}
+#tip{position:fixed;z-index:50;background:var(--ink);color:#fff;padding:6px 10px;font-size:14px;pointer-events:none;display:none;max-width:260px;white-space:pre-line}
+.back{display:none}
+/* 부모님께 드릴 글 */
+#paper{max-width:760px;margin-top:20px;padding:36px 40px;border:1px solid var(--line);font-size:16px;line-height:1.7}
+#paper .hd{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding-bottom:10px;border-bottom:2px solid var(--ink)}#paper h1{font-size:23px}#paper .hd span{font-size:15px;text-align:right}
+#paper h2{font-size:17px;margin:22px 0 4px}
+#paper [contenteditable]{white-space:pre-wrap;padding:2px 6px;margin:0 -6px;border-radius:3px;min-height:1.7em}#paper [contenteditable]:hover{background:var(--soft)}#paper [contenteditable]:empty::before{content:attr(data-ph);color:var(--muted)}
+#paper .two{gap:28px;margin-top:4px}#paper .ab{display:grid;grid-template-columns:auto 1fr auto;gap:9px 12px;align-items:center;font-size:15px;margin-top:8px}#paper .ab .gauge{min-width:60px}
+#paper .words{columns:3;font-size:14.5px}#paper .ft{margin-top:24px;font-size:15px}
+/* 틀린 문제 모음 */
+#wb{margin-top:20px;line-height:1.65}#wb .wh{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2px solid var(--ink);padding-bottom:8px}#wb .wh h1{font-size:22px}#wb h2{margin:26px 0 8px}#wb .sub2{font-size:15px;margin:-6px 0 10px}
+.cols{columns:2;column-gap:32px;column-rule:1px solid var(--line);font-size:15px}.cols article{break-inside:avoid;padding-bottom:22px}.cols article.br,.cols.key article{break-inside:auto}.cols li,.cols .bx,.cols img{break-inside:avoid}.cols .qs{break-after:avoid}.cols p{orphans:3;widows:3}.cols h3{border-bottom:1px solid var(--line);padding-bottom:3px;margin-bottom:6px;break-after:avoid}.cols h3 small{font-size:13.5px;font-weight:400;margin-left:8px}
+.cols .qs{font-weight:500;margin:8px 0 4px}.cols .ps{text-align:justify}.cols .fn{font-size:13.5px;text-align:right}.cols .bx{border:1px solid var(--ink);padding:6px 10px;margin:6px 0}.cols .ch{list-style:none;margin-top:6px}.cols .ch li{padding:2px 0 2px 1.25em;text-indent:-1.25em}.cols img{display:block;width:100%;height:auto}.cols.key .ko{margin-top:6px}
+#say{font-size:15px;margin-top:10px;min-height:24px}
+/* 상담 내역 */
+.cf{display:flex;gap:8px;margin:18px 0 10px;flex-wrap:wrap}.cf input,.cf select,.fm input,.fm textarea{min-height:44px;padding:8px 10px;border:1px solid #98A0AE;border-radius:4px;background:#fff;font-size:16px}.cf input{flex:1 1 200px;min-width:0}.cf select{max-width:100%}
+.cr{display:grid;grid-template-columns:6em 12em 9em minmax(0,1fr);gap:14px;width:100%;padding:11px 4px;border:0;border-bottom:1px solid var(--line);background:#fff;text-align:left;cursor:pointer}.cr:hover{background:var(--soft)}.cr em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fm{margin-top:22px;max-width:760px}.fm h2{margin:30px 0 12px;padding-top:16px;border-top:1px solid var(--ink)}.fr{display:grid;grid-template-columns:11em minmax(0,1fr);gap:6px 16px;align-items:start;margin-bottom:12px}.fr label{font-weight:500;padding-top:9px}.fr textarea{line-height:1.6;resize:vertical}.fr input[type=date]{width:12em}
+.op{display:flex;flex-wrap:wrap;gap:6px}.op button,.slot button{min-height:44px;padding:0 14px;border:1px solid #98A0AE;border-radius:4px;background:#fff;cursor:pointer}.op button[aria-pressed=true],.slot button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.slot{max-width:560px;table-layout:fixed}.slot td{padding:3px;border:0}.slot th{border:0;padding:3px}.slot button{width:100%;padding:0;vertical-align:top}.slot button[aria-pressed=true]::before{content:'○'}.end{margin-top:26px}
+@media(max-width:820px){.cr{grid-template-columns:auto 1fr auto;gap:2px 10px}.cr span:nth-child(3){text-align:right}.cr em{grid-column:1/-1}.fr{grid-template-columns:minmax(0,1fr)}.fr label{padding:0}}
+@media(max-width:1080px){.two{grid-template-columns:minmax(0,1fr);gap:26px}main{padding:26px 28px 80px}}
+@media(max-width:820px){
+  .bar{padding:0 16px}.shell{display:block}.side{position:static;height:auto;border-right:0}.list{overflow:visible}
+  .shell.pick main{display:none}.shell:not(.pick) .side{display:none}
+  main{padding:18px 16px 70px}.back{display:inline-flex}.words,#paper .words{columns:2;column-gap:16px}.cols{columns:1}
+  th,td{padding:7px 6px;font-size:14px}.gauge{min-width:70px}#paper{padding:22px 16px}.st{padding:11px 16px}
+  .kv{grid-template-columns:minmax(0,1fr);gap:0}.kv dd{margin-bottom:10px}
+}
+@media print{
+  @page{size:A4;margin:13mm 15mm}
+  .bar,.side,.noprint,#tip,.back,.acts,.toW,main details{display:none!important}main section{margin-top:20px;padding-top:12px;break-inside:avoid}.shell{display:block}main{padding:0;max-width:none}body{font-size:14px}
+  #paper{border:0;padding:0;margin:0;max-width:none;font-size:14px;line-height:1.62;color:#000}#paper .two{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}#paper h2{margin-top:15px}
+  #paper [contenteditable]{background:none!important}#paper [contenteditable]:empty,#paper .none{display:none}#paper .words{columns:3!important;font-size:13px;line-height:1.5}#paper .words li{padding:2px 0}#paper .ft{margin-top:14px}
+  #wb{margin:0;color:#000}.cols{font-size:12.5px;columns:2!important;column-gap:26px}.cols h3 small,.cols .fn{font-size:11.5px}#wb h2{margin:16px 0 6px;font-size:16px}#wb .sub2{font-size:12.5px}#wb .words{columns:3;font-size:12.5px}#wb .words li{padding:2px 0}.pb{break-before:page}
+  .gauge,.gauge i,.gauge u,.lg i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header class="bar"><b>학생 정보</b><nav><a href="#c=1">상담 내역</a><a href="reports-admin.html">성적 현황</a><a href="admin.html">관리자</a></nav></header>
+<div class="shell" id="shell">
+  <aside class="side" aria-label="학생 찾기">
+    <div class="find">
+      <select id="ft" class="w" aria-label="학기"></select>
+      <input type="search" id="q" class="w" placeholder="학생 이름" aria-label="학생 이름으로 찾기" autocomplete="off">
+      <select id="fc" aria-label="반"></select>
+      <select id="fs" aria-label="차례"><option value="name">이름순</option><option value="low">점수 낮은 순</option><option value="high">점수 높은 순</option><option value="eff">통과율 낮은 순</option></select>
+      <div class="count w" id="cnt"></div>
+    </div>
+    <div class="list" id="list"></div>
+  </aside>
+  <main id="main"><div class="load">학생 기록을 불러오는 중입니다.</div></main>
+</div>
+<div id="tip" role="status"></div>
+
+<script>
+window.addEventListener('storage',function(e){if(e.key==='qhub_logout'&&e.newValue){try{sessionStorage.clear();}catch(_){}location.replace('index.html');}});
+const SUPA_URL = 'https://cheuclwcrxuofiomhtuz.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw';
+const token = sessionStorage.getItem('qhub_token');
+const user = JSON.parse(sessionStorage.getItem('qhub_user') || 'null');
+if (!user || !token) location.replace('index.html');
+else if (user.role !== 'admin') location.replace('dashboard.html');
+const HDR = {'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'};
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+async function api(path, opt){
+  const r = await fetch(SUPA_URL + path, Object.assign({headers: HDR}, opt || {}));
+  if (r.status === 401) { sessionStorage.clear(); location.replace('index.html'); throw new Error('401'); }
+  return r;
+}
+async function rows(path){ const r = await api('/rest/v1/' + path); if (!r.ok) throw new Error(r.status); return r.json(); }
+
+// ---------- 셈 ----------
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const varOf = a => { const m = mean(a); return a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1); };
+const f1 = v => v == null ? '–' : (Math.round(v * 10) / 10).toString();
+const f0 = v => v == null ? '–' : Math.round(v).toString();
+const num = v => { const s = String(v == null ? '' : v).trim(); if (!s) return null; const n = Number(s); return isFinite(n) ? n : null; };
+const dt = d => { if (!d) return ''; const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d); if (m) return +m[2] + '월 ' + +m[3] + '일'; const t = new Date(d); return isNaN(t) ? '' : (t.getMonth() + 1) + '월 ' + t.getDate() + '일'; };
+const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); };
+const BAD = new Set(['불통과', '미참여', '미완료']);
+const MIN_N = 5;      // 응시자가 이보다 적은 회차는 비교에 쓰지 않는다
+// 흐름(12-31 실제 기록 295명으로 잼): 4~6번 본 기록에서 «올라감·내려감»은 회차 순서를 섞어도 같은 수가 나와 우연과 구별되지 않았다.
+// 그래서 여섯 번 이상 비교할 수 있고, 회차 간 출렁임(c.sig)의 두 배를 넘을 때만 흐름이라고 말한다.
+const TREND_N = 6;
+const top100 = p => Math.max(1, Math.min(100, Math.round(100 - p)));   // 백분위 → «상위 N%»
+const clsName = (c, g) => { c = String(c || '').trim().replace(/^단(?=\d)/, '단대'); g = String(g || '').trim(); const m = /(?:^|[\s-])([월화수목금토일])(?:요일)?(?:반)?$/.exec(g); return m ? c + ' ' + m[1] + '요일반' : (c + ' ' + g).trim(); };   // report_build.py cls_name 과 같은 규칙
+const given = n => { const h = (/^[가-힣]+/.exec(n || '') || [''])[0]; return (/^(남궁|황보|제갈|선우|독고|사공|서문|동방)../.test(h) ? h.slice(2) : h.slice(1)) || n; };   // report_send.py given 과 같은 규칙
+
+let META = [], TERM = '', CLS = [], ALL = [], DUP = {}, ids = [], fetched = null, bad = [], busy = false, cur = null;
+
+function model(d, ex){
+  const sName = (d.items.find(i => i.type === 'SCORE') || {}).name, lists = d.items.filter(i => i.type === 'LIST').map(i => i.name), texts = d.items.filter(i => i.type === 'TEXT').map(i => i.name);
+  const c = {id: d.class.id, oid: d.class.odabi_class_id, name: d.class.name, sName, lists, study: lists.filter(n => !/클리닉/.test(n)), qs: d.sessions.map(s => ({q: s.seq, d: s.date})), at: d.fetched_at, ex: {}, tests: (ex || []).map(prep)};
+  c.S = d.students.map(s => {
+    const o = {id: s.member_id, name: s.name || '', cls: c, room: clsName(c.name, s.group), url: /^https:\/\/www\.odabi\.net\//.test(s.url || '') ? s.url : '', linked: !!s.linked, left: !!s.left, stale: !!(s.stale || s.error), sc: {}, ck: {}, note: {}, pct: {}, dev: {}, skip: {}};
+    c.qs.forEach(({q}) => { const r = (s.rows || {})[q] || {}, t = c.tests.find(x => x.seq === q), why = t && t.skip[o.id]; const v = num(r[sName]); if (v != null) { if (why) o.skip[q] = why + ' (적힌 점수 ' + f1(v) + ')'; else o.sc[q] = v; } o.ck[q] = {};
+      lists.forEach(n => { const t = String(r[n] == null ? '' : r[n]).trim(); if (t) o.ck[q][n] = {t, ok: !BAD.has(t)}; });
+      const m = texts.map(n => String(r[n] == null ? '' : r[n]).trim()).filter(Boolean).join('\n'); if (m) o.note[q] = m; });
+    o.any = c.qs.some(({q}) => q in o.sc || Object.keys(o.ck[q]).length);
+    return o;
+  });
+  const act = c.S.filter(s => s.any);
+  c.qs.forEach(({q}) => { const v = act.filter(s => q in s.sc).map(s => s.sc[q]); c.ex[q] = {n: v.length, avg: v.length >= MIN_N ? mean(v) : null, use: v.length >= MIN_N};
+    if (v.length >= MIN_N) act.forEach(s => { if (q in s.sc) { const x = s.sc[q]; s.dev[q] = x - c.ex[q].avg; s.pct[q] = (v.filter(y => y < x).length + v.filter(y => y === x).length / 2) / v.length * 100; } }); });
+  const vr = act.map(s => Object.values(s.pct)).filter(v => v.length >= 3).map(varOf);
+  c.sig = vr.length >= MIN_N ? Math.sqrt(mean(vr)) : null;   // 한 학생의 반 안 위치가 회차마다 보통 출렁이는 폭
+  c.lastQ = ([...c.qs].reverse().find(x => c.ex[x.q].use) || {}).q;
+  c.rate = {}; lists.forEach(n => { const v = act.flatMap(s => c.qs.map(({q}) => s.ck[q][n]).filter(Boolean)); c.rate[n] = v.length ? v.filter(x => x.ok).length / v.length * 100 : null; });
+  c.S.forEach(s => stat(s, c)); c.act = act; return c;
+}
+function stat(s, c){
+  const qs = c.qs.map(x => x.q);
+  s.took = qs.filter(q => q in s.sc); s.cmp = qs.filter(q => q in s.pct);
+  s.avg = mean(s.took.map(q => s.sc[q])); s.mdev = mean(s.cmp.map(q => s.dev[q])); s.pos = mean(s.cmp.map(q => s.pct[q]));
+  if (s.cmp.length >= TREND_N && c.sig) { const k = Math.floor(s.cmp.length / 2), a = s.cmp.slice(0, k), b = s.cmp.slice(-k); s.k = k; s.p0 = mean(a.map(q => s.pct[q])); s.p1 = mean(b.map(q => s.pct[q])); const d = s.p1 - s.p0; s.dir = Math.abs(d) >= 2 * c.sig * Math.sqrt(2 / k) ? Math.sign(d) : 0; }
+  // 가장 최근 시험이 그 전 평소 위치와 얼마나 다른가
+  if (s.cmp.length >= 4 && c.sig && s.cmp[s.cmp.length - 1] === c.lastQ) { const v = s.cmp.map(q => s.pct[q]), z = v.pop(), m = mean(v); s.usual = m; s.jump = z - m; s.big = Math.abs(s.jump) >= 1.65 * c.sig * Math.sqrt(1 + 1 / v.length) ? Math.sign(s.jump) : 0; }
+  s.rate = {}; let ok = 0, all = 0;
+  c.lists.forEach(n => { const v = qs.map(q => s.ck[q][n]).filter(Boolean), o = v.filter(x => x.ok).length; s.rate[n] = v.length ? {ok: o, n: v.length, p: o / v.length * 100} : null; if (c.study.includes(n)) { ok += o; all += v.length; } });
+  s.effort = all >= 4 ? ok / all * 100 : null;
+  s.streak = {}; c.lists.forEach(n => { const v = qs.map(q => ({q, x: s.ck[q][n]})).filter(y => y.x); let k = 0; for (let i = v.length - 1; i >= 0 && !v[i].x.ok; i--) k++; if (k >= 2) s.streak[n] = k; });
+  const first = qs.find(q => q in s.sc || Object.keys(s.ck[q]).length); s.blank = qs.filter(q => q >= first && c.ex[q].use && !(q in s.sc) && !(q in s.skip));
+  s.area = areas(s, c);
+}
+
+// ---------- 영역별 셈: 문항마다 본 학생들의 평균과 견준다 ----------
+// 12-31 실제 기록으로 잰 믿을 만함(반으로 나누어 견줌): 서술형 0.92~0.94, 어휘 0.74~0.86, 독해 0.64~0.73, 어법 0.52~0.54.
+// 그래서 우연한 차이를 넘을 때만 약하다고 말하고, 문항이 8개가 안 되는 영역은 «참고»로만 적는다.
+const WEAK = 1.65, FEW = 8;
+function prep(t){ const who = Object.keys(t.got).filter(i => !(t.skip || {})[i]); t.skip = t.skip || {}; t.pick = t.pick || {};
+  t.st = t.items.map((x, j) => { const v = who.map(i => t.got[i][j]), m = mean(v) || 0; return {m, sd: v.length > 1 ? Math.sqrt(varOf(v)) : 0, n: v.length}; }); return t; }
+function areas(s, c){
+  const A = {}; c.tests.forEach(t => { const g = t.got[s.id]; if (!g || t.skip[s.id]) return; t.items.forEach((x, j) => { const k = t.st[j]; if (k.n < MIN_N) return;
+    const a = A[x.area] = A[x.area] || {name: x.area, n: 0, got: 0, max: 0, cls: 0, z: [], zero: 0, part: 0, L: []}; a.n++; a.got += g[j]; a.max += x.max; a.cls += k.m; a.z.push(k.sd ? (g[j] - k.m) / k.sd : 0); if (g[j] === 0) a.zero++; else if (g[j] < x.max) a.part++; a.L.push({t, j, x, g: g[j], r: k.m / x.max * 100}); }); });
+  return Object.values(A).map(a => { a.p = a.got / a.max * 100; a.cp = a.cls / a.max * 100; a.zm = mean(a.z); const w = a.zm * Math.sqrt(a.n); a.lv = a.n < 4 ? 0 : w <= -WEAK ? -1 : w >= WEAK ? 1 : 0; a.few = a.n < FEW; return a; });
+}
+const kind = n => /어법|문법/.test(n) ? 'g' : /어휘|단어/.test(n) ? 'v' : /서술|영작|쓰기/.test(n) ? 'e' : /듣기/.test(n) ? 'l' : 'r';
+// 약한 영역이 없을 때: 문항이 충분한 영역끼리 견주어 한쪽이 뚜렷이 처지는지
+function lean(s){ const v = s.area.filter(a => !a.few).sort((a, b) => a.zm - b.zm); if (v.length < 2) return null; const a = v[0], b = v[v.length - 1]; return b.zm - a.zm >= 2 * Math.sqrt(1 / a.n + 1 / b.n) ? a : null; }
+const weakOf = s => s.area.filter(a => a.lv < 0).sort((a, b) => (a.few - b.few) || a.zm - b.zm);
+const rateOf = (s, re) => { const n = s.cls.study.find(x => re.test(x)); return n && s.rate[n] && s.rate[n].n >= 3 ? Object.assign({name: n}, s.rate[n]) : null; };
+function wordsOf(s, max){   // 어휘 문항에서 틀린 단어: 최근 회차부터. 쓰임 문제는 놓친 단어와 잘못 고른 단어, 빈칸 문제는 정답 단어
+  const out = new Map(); [...s.area].filter(a => kind(a.name) === 'v').flatMap(a => a.L).filter(o => o.g < o.x.max && o.x.w).sort((a, b) => b.t.seq - a.t.seq).forEach(o => { const p = +(o.t.pick[s.id] || [])[o.j];
+    (o.x.pair ? o.x.w : [o.x.w[o.x.ans - 1], p && p !== o.x.ans ? o.x.w[p - 1] : null]).forEach(w => { if (w && w[0] && !out.has(w[0])) out.set(w[0], w[1]); }); }); return [...out].slice(0, max); }
+// 많은 학생이 맞혔는데 놓친 문항과, 그것으로 회당 잃은 점수. 12-31 에 재 보니 이런 놓침은 학생의 타고난 버릇이 아니라(실력을 빼면 상관 0.1~0.2) 그 문항에서 생긴 일이라,
+// «실수가 잦은 학생»이라고 이름 붙이지 않고 «먼저 되찾을 점수»로만 쓴다.
+const EASY = 70, isEasy = o => o.r >= EASY && o.g <= o.x.max * .2, all = s => s.area.flatMap(a => a.L.map(o => Object.assign({area: a.name}, o)));
+const easy = s => all(s).filter(isEasy).sort((a, b) => b.r - a.r);
+function loss(s){ const L = all(s), n = new Set(L.map(o => o.t.seq)).size, E = L.filter(isEasy), H = L.filter(o => o.r < 50 && kind(o.area) !== 'e'), cnt = {}; E.forEach(o => { cnt[o.area] = (cnt[o.area] || 0) + 1; });
+  return {n, k: E.length, per: n ? E.reduce((a, o) => a + o.x.max - o.g, 0) / n : 0, by: Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([a, c]) => a + ' ' + c + '개').join(', '), hn: H.length, hk: H.filter(o => o.g > 0).length, he: H.reduce((a, o) => a + o.r / 100, 0)}; }
+const lossy = x => x.k >= 2 && x.per >= 3;
+
+// 영역 하나를 어떻게 보충할지. [선생님께, 부모님께: 지금 모습, 부모님께: 보충하는 길]
+function howTo(s, a){
+  const k = kind(a.name), W = rateOf(s, /단어/), M = rateOf(s, /암기/), c = x => x.n + '회 중 ' + x.ok + '회';
+  if (k === 'e') { const z = a.zero / a.n, t = a.zero && z >= .35, h = !t && a.part / a.n >= .5;
+    const x = t ? a.n + '문항 중 ' + a.zero + '문항이 0점입니다. 답을 쓰지 못했거나 크게 어긋난 경우입니다. 본문 문장을 우리말만 보고 처음부터 끝까지 써 보는 연습이 먼저입니다.' : h ? a.n + '문항 중 ' + a.part + '문항에서 점수가 일부만 나왔습니다. 문장의 뼈대는 쓰는데 철자, 단어 형태, 빠뜨린 단어에서 깎입니다. 쓴 답을 정답과 한 단어씩 견주어 고치게 해 주세요.' : '조건에 맞게 문장을 바꿔 쓰는 문제를 조금씩 자주 풀게 해 주세요.';
+    const y = !M ? '' : M.p < 60 ? ' 암기 시험도 ' + c(M) + '만 통과했으니 본문 암기부터 챙겨야 합니다.' : M.p >= 80 ? ' 암기 시험은 ' + c(M) + ' 통과했으니, 외운 문장을 조건에 맞게 바꿔 쓰는 연습도 함께 시켜 주세요.' : '';
+    return [x + y, t ? '문장을 끝까지 완성하는 데 아직 익숙하지 않습니다.' : h ? '문장의 뼈대는 잘 잡는데 철자나 단어 형태에서 점수를 조금씩 놓칩니다.' : '문장을 조건에 맞게 바꿔 쓰는 연습이 조금 더 필요합니다.',
+      t ? '본문 문장을 우리말 해석만 보고 하루 세 문장씩 써 봅니다. 짧은 문장부터 시작하면 됩니다.' : h ? '쓴 답을 정답과 한 단어씩 견주어 보고, 틀린 곳만 다시 써 봅니다.' : '배운 문장을 주어진 조건에 맞게 바꿔 써 봅니다.']; }
+  if (k === 'v') { const x = !W ? '틀린 단어를 예문과 함께 다시 보게 해 주세요.' : W.p >= 80 ? '단어 시험은 ' + c(W) + ' 통과했는데 문장 속에서는 틀립니다. 뜻만 외우지 말고 예문에서 어떻게 쓰이는지 함께 보아야 합니다.' : W.p < 60 ? '단어 시험을 ' + c(W) + '만 통과했습니다. 단어 시험부터 통과하는 것이 먼저입니다.' : '단어 시험은 ' + c(W) + ' 통과했습니다. 외운 단어를 예문 속에서 다시 확인하게 해 주세요.';
+    return [x, W && W.p >= 80 ? '단어 뜻은 성실하게 외우고 있는데, 문장 속에서 알맞은 단어를 고르는 데서 점수를 놓칩니다.' : '문장 속에서 알맞은 단어를 고르는 연습이 조금 더 필요합니다.', '틀린 단어를 뜻만 보지 말고 예문까지 소리 내어 읽으며 다시 봅니다.']; }
+  if (k === 'g') return ['틀린 문항을 다시 풀고, 왜 틀린 표현인지 한 줄로 적게 해 주세요.', '문장에서 틀린 곳을 찾아 고치는 연습이 조금 더 필요합니다.', '틀린 어법 문항을 다시 풀고, 어디가 왜 틀렸는지 한 줄로 적어 봅니다.'];
+  if (k === 'l') return ['틀린 문항의 대본을 보며 다시 듣고, 놓친 문장을 받아 적게 해 주세요.', '듣기에서 세부 내용을 놓칠 때가 있습니다.', '틀린 듣기 문항을 대본과 함께 다시 듣습니다.'];
+  const ty = [...new Set(a.L.filter(o => o.g < o.x.max).map(o => o.x.type))].slice(0, 3).join(', ');
+  return ['틀린 유형은 ' + ty + '입니다. 지문을 다시 읽고 글쓴이의 주장과 정답의 근거가 되는 문장에 밑줄을 긋게 해 주세요.', '글의 중심 내용을 잡아 답의 근거를 찾는 연습이 조금 더 필요합니다.', '틀린 지문을 다시 읽고, 답의 근거가 되는 문장에 밑줄을 그어 봅니다.'];
+}
+const pair = a => '얻은 점수 ' + f0(a.p) + '%, 전체 평균 ' + f0(a.cp) + '%';
+function plan(s){   // 약한 곳과 보충할 것(선생님용)
+  const P = [], w = weakOf(s).slice(0, 3), l = !w.length && lean(s), x = loss(s);
+  if (lossy(x)) P.push(['많은 학생이 맞힌 문제부터', '열 명 중 일곱 명 이상이 맞힌 문제를 ' + x.k + '개 놓쳤습니다(' + x.by + '). 이 문제만 맞혔어도 ' + (x.n > 1 ? '시험마다 ' : '') + f1(x.per) + '점이 더 나왔습니다. 여기부터 다시 풀게 해 주세요.' + (x.hk >= 2 && x.hk - x.he >= .8 ? ' 절반도 못 맞힌 어려운 문제는 ' + x.hn + '개 중 ' + x.hk + '개를 맞혔으니, 몰라서 틀린 것인지 급하게 풀다 틀린 것인지 시험지로 확인해 보세요.' : '')]);
+  w.forEach(a => P.push([a.name + (a.few ? ' (참고)' : ''), pair(a) + '입니다.' + (a.few ? ' 문항이 ' + a.n + '개뿐이라 참고로만 봐 주세요.' : '') + ' ' + howTo(s, a)[0]]));
+  if (l) P.push([l.name, '전체 평균과는 비슷하거나 높지만(' + pair(l) + ') 이 학생의 다른 영역보다는 처집니다. ' + howTo(s, l)[0]]);
+  const done = w.concat(l || []).map(a => kind(a.name));
+  s.cls.study.forEach(n => { const r = s.rate[n], cr = s.cls.rate[n]; if (!r || r.n < 3 || r.p >= 60 || (/단어/.test(n) && done.includes('v')) || (/암기/.test(n) && done.includes('e'))) return; P.push([n, r.n + '회 중 ' + r.ok + '회만 ' + (/과제|독해/.test(n) ? '해 왔습니다' : '통과했습니다') + '(반 평균 ' + f0(cr) + '%). ' + (/과제|독해/.test(n) ? '과제를 해 오는 것부터 챙겨야 합니다.' : '다음 시험 전에 외운 것을 한 번 확인해 주세요.')]); });
+  return P;
+}
+const hard = s => s.effort != null && s.effort >= 80 && s.cmp.length >= 3 && s.pos < 35;   // 통과율은 높은데 점수가 낮은 학생
+function checks(s){ const c = s.cls, T = [];
+  if (s.took.length && s.took.length < 3) T.push('시험을 ' + s.took.length + '회만 보아 아직 기록이 적습니다. 위 내용은 참고로만 봐 주세요.');
+  Object.entries(s.streak).forEach(([n, k]) => T.push(esc(n) + ' 최근 ' + k + '회 연속 ' + (/클리닉/.test(n) ? '참여하지' : /과제|독해/.test(n) ? '완료하지' : '통과하지') + ' 못했습니다.'));
+  if (s.big) T.push('최근 시험(' + c.lastQ + '회)이 평소보다 크게 ' + (s.big < 0 ? '낮았습니다' : '높았습니다') + '. 평소 상위 ' + top100(s.usual) + '%, 이번 상위 ' + top100(s.pct[c.lastQ]) + '%입니다. 한 번의 결과이니 시험지로 확인해 보세요.');
+  if (s.dir) T.push('반 안 위치가 ' + (s.dir > 0 ? '올라가는' : '내려가는') + ' 편입니다. 처음 ' + s.k + '회는 상위 ' + top100(s.p0) + '%, 최근 ' + s.k + '회는 상위 ' + top100(s.p1) + '%입니다.');
+  if (hard(s)) T.push('과제, 단어, 암기는 잘 통과하는데 시험 점수가 낮습니다. 공부 방법을 살펴볼 학생입니다.');
+  if (s.blank.length) T.push(s.blank.map(q => q + '회').join(', ') + ' 시험 점수가 없습니다. 결석인지 입력이 빠졌는지는 기록만으로 알 수 없습니다.');
+  Object.entries(s.skip).forEach(([q, w]) => T.push(q + '회 점수는 셈에서 뺐습니다. ' + esc(w) + '.'));
+  return T; }
+
+// ---------- 그림 ----------
+function lineChart(s, who, w){
+  const c = s.cls, Q = c.qs.filter(x => c.ex[x.q].use || x.q in s.sc); if (!s.took.length) return '<div class="sub">시험 점수가 아직 없습니다.</div>';
+  const small = w || innerWidth < 700, W = small ? 360 : 560, H = small ? 210 : 230, l = 32, r = 18, t = 24, b = 28, thin = Q.length > (small ? 7 : 14), vals = Q.flatMap(x => [s.sc[x.q], c.ex[x.q].avg]).filter(v => v != null), lo = Math.max(0, Math.floor((Math.min(...vals) - 6) / 10) * 10), hi = 100;
+  const X = i => Q.length === 1 ? (l + W - r) / 2 : l + 18 + (W - l - r - 18) * i / (Q.length - 1), Y = v => t + (H - t - b) * (1 - (v - lo) / (hi - lo)), seg = f => { let p = '', on = false; Q.forEach((x, i) => { const v = f(x.q); if (v == null) { on = false; return; } p += (on ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1); on = true; }); return p; };
+  let g = ''; const hw = Math.min(40, (W - l - r) / Math.max(1, Q.length - 1) / 2), step = hi - lo > 50 ? 20 : 10; for (let v = hi; v >= lo; v -= step) g += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#E3E6EB"/><text class="ax" x="' + (l - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + '</text>';
+  g += '<path d="' + seg(q => c.ex[q].avg) + '" fill="none" stroke="#7A8494" stroke-width="2" stroke-dasharray="5 4"/><path d="' + seg(q => s.sc[q]) + '" fill="none" stroke="#0D132B" stroke-width="2.5" stroke-linejoin="round"/>';
+  Q.forEach((x, i) => { const v = s.sc[x.q], a = c.ex[x.q].avg, tip = x.q + '회 ' + (v == null ? '점수 없음' : f1(v) + '점') + (a != null ? '\n평균 ' + f1(a) + '점 (' + c.ex[x.q].n + '명)' : '') + (x.q in s.pct && !w ? '\n상위 ' + top100(s.pct[x.q]) + '%' : '');
+    if (v != null) g += '<circle cx="' + X(i) + '" cy="' + Y(v) + '" r="4.5" fill="#0D132B" stroke="#fff" stroke-width="2"/>';
+    if (v != null && (!thin || x.q === s.took[s.took.length - 1])) g += '<text x="' + X(i) + '" y="' + (a != null && v < a && Y(v) + 20 < H - b ? Y(v) + 20 : Y(v) - 10) + '" text-anchor="middle" font-weight="700">' + f1(v) + '</text>';
+    if (!thin || (Q.length - 1 - i) % 3 === 0) g += '<text class="ax" x="' + X(i) + '" y="' + (H - 8) + '" text-anchor="middle">' + x.q + '회</text>';
+    g += '<rect data-tip="' + esc(tip) + '" x="' + (X(i) - hw) + '" y="0" width="' + hw * 2 + '" height="' + H + '" fill="transparent"/>'; });
+  return '<div class="lg"><span><i></i>' + esc(who || s.name) + '</span><span><i class="a"></i>본 학생 평균</span></div><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="회차별 점수">' + g + '</svg>';
+}
+const gauge = a => '<div class="gauge"><i style="width:' + a.p.toFixed(1) + '%"></i><u style="left:' + a.cp.toFixed(1) + '%"></u></div>';
+const order = A => [...A].sort((a, b) => 'rglve'.indexOf(kind(a.name)) - 'rglve'.indexOf(kind(b.name)));
+const wordList = W => '<ul class="words">' + W.map(([w, m]) => '<li><b>' + esc(w) + '</b>' + esc(m) + '</li>').join('') + '</ul>';
+
+// ---------- 한 학생 ----------
+function detail(s){
+  const c = s.cls, last = s.took[s.took.length - 1], P = s.any ? plan(s) : [], T = s.any ? checks(s) : [], W = wordsOf(s, 24), E = easy(s);
+  const fact = !s.took.length ? '' : s.took.length === 1 ? '<p class="fact">' + last + '회 시험 한 번만 보았고 <b>' + f1(s.sc[last]) + '점</b>' + (last in s.pct ? '(평균 ' + f1(c.ex[last].avg) + '점), 상위 <b>' + top100(s.pct[last]) + '%</b>' : '') + '입니다.</p>' : '<p class="fact">시험 ' + s.took.length + '회 평균 <b>' + f1(s.avg) + '점</b>' + (s.mdev == null ? '' : ', 전체 평균보다 ' + f1(Math.abs(s.mdev)) + '점 ' + (s.mdev >= 0 ? '높고' : '낮고') + ' 상위 <b>' + top100(s.pos) + '%</b>') + '입니다. 가장 최근 ' + last + '회는 ' + f1(s.sc[last]) + '점' + (c.ex[last].avg != null ? '(평균 ' + f1(c.ex[last].avg) + ')' : '') + '입니다.</p>';
+  const tb = c.qs.filter(({q}) => q in s.sc || q in s.skip || Object.keys(s.ck[q]).length || s.note[q]).reverse().map(({q, d}) => '<tr><td class="l"><b>' + q + '회</b> <span class="miss">' + dt(d) + '</span></td><td><b>' + (q in s.sc ? f1(s.sc[q]) : q in s.skip ? '뺌' : '–') + '</b></td><td>' + f1(c.ex[q].avg) + '</td><td>' + (q in s.pct ? top100(s.pct[q]) + '%' : '–') + '</td>'
+    + c.lists.map(n => { const x = s.ck[q][n]; return '<td class="' + (!x ? 'miss' : x.ok ? 'ok' : 'no') + '">' + (x ? esc(x.t) : '–') + '</td>'; }).join('') + '<td class="memo">' + esc(s.note[q] || '').replace(/\n/g, '<br>') + '</td></tr>').join('');
+  const ty = {}; s.area.forEach(a => a.L.forEach(o => { const k = a.name + '|' + o.x.type, y = ty[k] = ty[k] || {a: a.name, t: o.x.type, n: 0, g: 0, m: 0, r: 0}; y.n++; y.g += o.g; y.m += o.x.max; y.r += o.r * o.x.max / 100; }));
+  $('main').innerHTML = warnHtml() + '<button class="btn back" id="back" type="button" style="margin-bottom:12px">학생 목록</button><div class="top"><div><h1>' + esc(s.name) + '</h1><div class="sub">' + esc(s.room) + (s.left ? ', 지금은 이 반에 없음' : '') + '<span id="tel"></span></div></div><div class="acts">' + (s.took.length ? '<button class="btn main-b" id="toP" type="button">부모님께 드릴 글</button>' : '') + (s.area.length ? '<button class="btn toW" type="button">틀린 문제 모음</button>' : '') + '<a class="btn" href="' + esc(cHash(s.id)) + '">상담 내역</a>' + (s.url ? '<a class="btn" href="' + esc(s.url) + '" target="_blank" rel="noopener">오다비 성적표</a>' : '') + '<button class="btn" id="all" type="button">전체 보기</button></div></div>'
+    + (s.stale ? '<div class="warn" style="margin-top:12px">오다비에서 최신 기록을 받지 못해 예전에 저장한 기록을 보여 드립니다.</div>' : '')
+    + (!s.any ? '<div class="load">' + (s.linked ? '이번 학기에 입력된 시험이나 과제 기록이 없습니다.' : '오다비와 연결되지 않은 학생입니다.') + '</div>' : fact
+      + '<section><h2>약한 곳과 보충할 것</h2>' + (P.length ? '<ol class="plan">' + P.map(([k, v]) => '<li><div><h3>' + esc(k) + '</h3><p>' + esc(v) + '</p></div></li>').join('') + '</ol>' : '<p>' + (s.area.length ? '뚜렷하게 약한 영역이 없습니다. 틀린 문항만 다시 보면 됩니다.' : '문항별 기록이 없어 약한 영역은 아직 나누지 못합니다.') + '</p>') + (P.length && !s.area.length ? '<p class="sub" style="margin-top:12px">문항별 기록이 없어 약한 영역은 아직 나누지 못합니다.</p>' : '') + (T.length ? '<ul class="chk">' + T.map(x => '<li>' + x + '</li>').join('') + '</ul>' : '') + '</section>'
+      + (s.area.length ? '<section><h2>영역별 결과</h2><div class="scroll"><table><thead><tr><th class="l">영역</th><th>문항</th><th class="l">얻은 점수</th><th></th><th>전체 평균</th><th>평균과 견주면</th></tr></thead><tbody>' + order(s.area).map(a => '<tr><td class="l"><b>' + esc(a.name) + '</b></td><td>' + a.n + '</td><td class="l" style="width:34%">' + gauge(a) + '</td><td><b>' + f0(a.p) + '%</b></td><td>' + f0(a.cp) + '%</td><td>' + (a.lv < 0 ? '<span class="down">약함</span>' : a.lv > 0 ? '<span class="up">강함</span>' : a.n < 4 ? '<span class="miss">아직 모름</span>' : '비슷함') + (a.few && a.n >= 4 ? ' <span class="miss">참고</span>' : '') + '</td></tr>').join('') + '</tbody></table></div><p class="sub" style="margin-top:8px">세로 눈금이 전체 평균입니다. 우연한 차이를 넘을 때만 강함, 약함으로 적었습니다.</p>'
+        + '<details><summary>유형별로 보기</summary><div class="scroll"><table><thead><tr><th class="l">유형</th><th>문항</th><th>얻은 점수</th><th>전체 평균</th></tr></thead><tbody>' + Object.values(ty).map(y => '<tr><td class="l">' + esc(y.a === y.t ? y.t : y.a + ', ' + y.t) + '</td><td>' + y.n + '</td><td>' + f0(y.g / y.m * 100) + '%</td><td>' + f0(y.r / y.m * 100) + '%</td></tr>').join('') + '</tbody></table></div></details>'
+        + (E.length ? '<h3 style="margin-top:18px">많은 학생이 맞혔는데 놓친 문항</h3><p>' + E.map(o => o.t.seq + '회 ' + o.x.no + '번(' + esc(o.x.type) + ', ' + (kind(o.area) === 'e' ? '평균 ' + f1(o.r * o.x.max / 100) + '점' : f0(o.r) + '%가 맞힘') + ')').join(', ') + '</p>' : '') + '<p style="margin-top:14px"><button class="btn toW" type="button">틀린 문제 모음 열기</button></p></section>' : '')
+      + (W.length ? '<section><h2>헷갈린 단어</h2>' + wordList(W) + '</section>' : '')
+      + '<section class="two"><div><h2>회차별 점수</h2>' + lineChart(s) + '</div><div><h2>평소 공부</h2><table><thead><tr><th class="l">항목</th><th>통과</th><th>반 평균</th></tr></thead><tbody>' + c.lists.filter(n => s.rate[n]).map(n => '<tr><td class="l">' + esc(n) + '</td><td><b>' + s.rate[n].n + '회 중 ' + s.rate[n].ok + '회</b></td><td>' + f0(c.rate[n]) + '%</td></tr>').join('') + '</tbody></table></div></section>'
+      + '<section><h2>성적표 모음</h2><div class="scroll"><table><thead><tr><th class="l">회차</th><th>' + esc(c.sName || '점수') + '</th><th>평균</th><th>상위</th>' + c.lists.map(n => '<th>' + esc(n) + '</th>').join('') + '<th class="l" style="padding-left:10px">전달사항</th></tr></thead><tbody>' + tb + '</tbody></table></div></section>')
+    + '<section><h2>그 밖의 기록</h2><div id="etc" class="sub">불러오는 중입니다.</div></section>';
+  $('all').onclick = () => { location.hash = ''; }; $('back').onclick = () => { $('shell').classList.add('pick'); }; if ($('toP')) $('toP').onclick = () => { location.hash = '#s=' + encodeURIComponent(s.id) + '&p=1'; scrollTo(0, 0); };
+  document.querySelectorAll('.toW').forEach(b => { b.onclick = () => { location.hash = '#s=' + encodeURIComponent(s.id) + '&w=1'; scrollTo(0, 0); }; });
+  extra(s);
+}
+async function extra(s){
+  const id = encodeURIComponent(s.id), get = p => rows(p).catch(() => null);
+  const [m, cl, rl, qz, tm] = await Promise.all([get('members?id=eq.' + id + '&select=phone,student_phone'), get('clinics?member_id=eq.' + id + '&select=clinic_date,clinic_time,location,memo&order=clinic_date.desc&limit=20'),
+    get('report_links?member_id=eq.' + id + '&is_test=eq.false&select=seq,who,first_opened_at,open_count,created_at&order=seq.desc&limit=40'), get('quiz_done?member_id=eq.' + id + '&select=quiz,score,total,at&order=at.desc&limit=200'),
+    META.some(x => x.term !== TERM) ? get('report_archive?select=term,class_name&term=neq.' + encodeURIComponent(TERM) + '&data=cs.' + encodeURIComponent(JSON.stringify({students: [{member_id: s.id}]}))) : []]);
+  if (cur !== s.id || !$('etc')) return;   // 그사이 다른 학생을 눌렀으면 덮지 않는다
+  const tel = (t, p) => p ? ', ' + t + ' <a href="tel:' + esc(String(p).replace(/[^0-9+]/g, '')) + '">' + esc(p) + '</a>' : '';
+  if (m && m[0]) $('tel').innerHTML = tel('보호자', m[0].phone) + tel('학생', m[0].student_phone);
+  const fail = '불러오지 못했습니다.', L = [], who = {student: '학생', parent: '보호자'};
+  if (tm && tm.length) L.push(['다른 학기', tm.map(x => '<button type="button" class="nm" data-term="' + esc(x.term) + '">' + esc(x.term) + '<small>' + esc(clsName(x.class_name)) + '</small></button>').join('')]);
+  L.push(['클리닉', !cl ? fail : cl.length ? cl.slice(0, 5).map(x => dt(x.clinic_date) + ' ' + esc(String(x.clinic_time || '').slice(0, 5)) + (x.location ? ' ' + esc(x.location) : '')).join('<br>') + (cl.length > 5 ? '<br>그 전 ' + (cl.length - 5) + '번' : '') : '신청 기록이 없습니다.']);
+  L.push(['성적표 열람', !rl ? fail : rl.length ? rl.slice(0, 8).map(x => x.seq + '회 ' + esc(who[x.who] || '') + ' ' + (x.first_opened_at ? dt(x.first_opened_at) + '에 열어 봄' : '아직 열지 않음')).join('<br>') : '홈페이지 성적표를 보낸 적이 없습니다.']);
+  const t = qz && qz.length ? qz.reduce((a, x) => [a[0] + (+x.score || 0), a[1] + (+x.total || 0)], [0, 0]) : null;
+  L.push(['홈페이지 퀴즈', !qz ? fail : qz.length ? (qz.length >= 200 ? '최근 200' : qz.length) + '번 풀었습니다.' + (t[1] ? ' 맞힌 비율 ' + f0(t[0] / t[1] * 100) + '%.' : '') + ' 마지막은 ' + dt(qz[0].at) + '입니다.' : '푼 기록이 없습니다.']);
+  $('etc').className = ''; $('etc').innerHTML = '<dl class="kv">' + L.map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('') + '</dl>';
+}
+
+// ---------- 틀린 문제 모음 ----------
+// 문항 원문은 누를 때만 받는다. 앞에는 문제만, 답과 해설은 뒤에 모아 다시 풀 수 있게 한다.
+const TXT = {}, tx = v => esc(v).replace(/&lt;(\/?[ub])&gt;/g, '<$1>').replace(/\n/g, '<br>'), CIR = n => '①②③④⑤'[n - 1] || '';
+const block = ([k, v]) => k === 'c' ? '<ul class="ch">' + v.map(c => '<li>' + tx(c) + '</li>').join('') + '</ul>' : k === 'img' ? (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v) ? '<img src="' + v + '" alt="도표">' : '') : k === 'x' ? (i => '<div class="bx">' + (i ? '<b>&lt;' + tx(v.slice(0, i)) + '&gt;</b> ' : '') + tx(v.slice(i + 1)) + '</div>')(v.indexOf('|')) : '<p class="' + ({q: 'qs', s: 'qs', n: 'fn'}[k] || 'ps') + '">' + tx(v) + '</p>';
+const picked = v => { const p = String(v == null ? '' : v).split(/[,\s]+/).filter(x => /^[1-5]$/.test(x)); return p.map(CIR).join(', '); };
+async function wrong(s){
+  const c = s.cls, W = all(s).filter(o => o.g < o.x.max - .01), seqs = [...new Set(W.map(o => o.t.seq))].filter(q => !((c.oid + '|' + q) in TXT)), an = order(s.area).map(a => a.name).filter(n => W.some(o => o.area === n));
+  $('main').innerHTML = '<div class="noprint"><div class="top"><div><h1>틀린 문제 모음</h1><div class="sub">' + esc(s.name) + ', ' + esc(s.room) + '</div></div><div class="acts"><select id="wf" class="btn" aria-label="고르기"><option value="">모두</option><option value="!">많은 학생이 맞힌 문제만</option>' + an.map(n => '<option>' + esc(n) + '</option>').join('') + '</select><button class="btn main-b" id="wp" type="button">인쇄 / PDF</button><button class="btn" id="bk" type="button">학생 화면</button></div></div></div><div id="wb"><div class="load">문제를 불러오는 중입니다.</div></div>';
+  $('bk').onclick = () => { location.hash = '#s=' + encodeURIComponent(s.id); }; $('wp').onclick = () => { document.title = s.name + ' 틀린 문제 모음'; print(); document.title = 'META ENGLISH - 학생 정보'; };
+  try { if (seqs.length) (await rows('exam_items?select=seq,texts&odabi_class_id=eq.' + c.oid + '&seq=in.(' + seqs.join(',') + ')')).forEach(r => { TXT[c.oid + '|' + r.seq] = r.texts || []; }); } catch (e) { if ($('wb')) $('wb').innerHTML = '<div class="load">문제를 불러오지 못했습니다. 다시 눌러 주세요.</div>'; return; }
+  let hw = []; try { hw = await rows('word_misses?member_id=eq.' + encodeURIComponent(s.id) + '&cleared=eq.false&select=wordlist_id,en,miss_count&order=miss_count.desc,en&limit=60'); if (hw.length) { const ko = await rows('words?select=wordlist_id,en,ko&wordlist_id=in.(' + [...new Set(hw.map(x => x.wordlist_id))].join(',') + ')&en=in.(' + hw.map(x => encodeURIComponent('"' + x.en.replace(/["\\]/g, '\\$&') + '"')).join(',') + ')'); hw.forEach(x => { x.ko = (ko.find(y => y.wordlist_id === x.wordlist_id && y.en === x.en) || {}).ko || ''; }); } } catch (e) { hw = []; }
+  if (cur !== s.id || !$('wf')) return;
+  const draw = () => { const f = $('wf').value, S = o => o.t.seq * 1000 + o.j, L = W.filter(o => !f || (f === '!' ? isEasy(o) : o.area === f)), A = L.filter(isEasy).sort((a, b) => S(a) - S(b)), B = L.filter(o => !isEasy(o)).sort((a, b) => S(a) - S(b)), N = A.concat(B), T = o => (TXT[c.oid + '|' + o.t.seq] || [])[o.j], hd = o => o.t.seq + '회 ' + String(o.x.no).replace('서', '서답형 ') + '번', no = o => N.indexOf(o) + 1;
+    const long = o => T(o) && JSON.stringify(T(o).b.filter(x => x[0] !== 'img')).length > 1000;   // 긴 문항만 단을 넘겨 싣는다(짧은 문항은 한 덩어리로)
+    const q = o => '<article' + (long(o) ? ' class="br"' : '') + '><h3>' + no(o) + '<small>' + esc(hd(o)) + ', ' + esc(o.x.type) + ' [' + f1(o.x.max) + '점]</small></h3>' + (T(o) ? T(o).b.map(block).join('') : '<p class="ps">문제 원문이 없습니다. 시험지에서 확인해 주세요.</p>') + '</article>';
+    const e = o => { const t = T(o), p = picked((o.t.pick[s.id] || [])[o.j]); return '<article><h3>' + no(o) + '<small>' + esc(hd(o)) + '</small></h3>' + (t ? '<p><b>정답 ' + t.key.map(k => tx(k).replace(/ \(인정: .*\)$/, m => '</b>' + m + '<b>')).join('<br>') + '</b></p>' : '') + '<p>' + (kind(o.area) === 'e' ? f1(o.x.max) + '점 중 ' + f1(o.g) + '점' : (p ? '고른 답 ' + p : '답 없음') + ', ' + f0(o.r) + '%가 맞힘') + '</p>' + (t && t.exp ? '<p>' + tx(t.exp) + '</p>' : '') + (t && t.ko ? '<p class="ko"><b>해석</b> ' + tx(t.ko) + '</p>' : '') + '</article>'; };
+    const w = wordsOf(s, 200), hz = hw.filter(x => !w.some(y => y[0] === x.en)), full = !f || f === '어휘';
+    $('wb').innerHTML = !N.length ? '<div class="load">여기에 해당하는 틀린 문제가 없습니다.</div>' : '<div class="wh"><h1>' + esc(s.name) + ' 틀린 문제 모음</h1><span>' + esc(s.room) + ', ' + esc(TERM) + '</span></div>' + (A.length ? '<h2>먼저 다시 풀 문제 ' + A.length + '개</h2><p class="sub2">열 명 중 일곱 명 이상이 맞힌 문제입니다.</p><div class="cols">' + A.map(q).join('') + '</div>' : '') + (B.length ? '<h2>' + (A.length ? '그다음 문제 ' : '문제 ') + B.length + '개</h2><div class="cols">' + B.map(q).join('') + '</div>' : '') + '<h2 class="pb">정답과 해설</h2><div class="cols key">' + N.map(e).join('') + '</div>' + (full && w.length ? '<h2>시험에서 틀린 단어</h2>' + wordList(w) : '') + (full && hz.length ? '<h2>홈페이지 단어 퀴즈에서 틀린 단어</h2>' + wordList(hz.map(x => [x.en, x.ko])) : ''); };
+  $('wf').onchange = draw; draw();
+}
+
+// ---------- 부모님께 드릴 글 ----------
+// 순위(상위 몇 %), 미통과, 연속 횟수, 0점 같은 말은 쓰지 않는다. 점수와 평균은 성적표에 이미 나가는 값이라 그대로 적는다.
+function letter(s){
+  const c = s.cls, nm = given(s.name), last = s.took[s.took.length - 1], good = [], more = [], how = [], A = s.area, w = weakOf(s).slice(0, 2), l = !w.length && lean(s);
+  const avg = mean(s.cmp.map(q => c.ex[q].avg)), mine = mean(s.cmp.map(q => s.sc[q]));
+  let sum = nm + ' 학생은 ' + TERM + '에 시험을 ' + s.took.length + '번 보았습니다.' + (avg != null ? ' 평균은 ' + f1(mine) + '점이고, 같은 시험을 본 학생들의 평균은 ' + f1(avg) + '점입니다.' : ' 평균은 ' + f1(s.avg) + '점입니다.');
+  if (s.took.length > 1) sum += ' 가장 최근 시험에서는 ' + f1(s.sc[last]) + '점을 받았습니다' + (c.ex[last].avg != null ? '(평균 ' + f1(c.ex[last].avg) + '점)' : '') + '.';
+  if (s.big > 0) sum += ' 평소보다 눈에 띄게 잘 본 시험이었습니다.'; if (s.big < 0) sum += ' 평소보다 낮게 나왔지만 한 번의 결과이므로 다음 시험까지 지켜보는 것이 좋습니다.';
+  const st = A.filter(a => a.lv > 0 && !a.few).sort((a, b) => b.zm - a.zm).slice(0, 2);
+  if (st.length) good.push(st.map(a => josa(a.name, '은', '는') + ' 얻을 수 있는 점수의 ' + f0(a.p) + '%를 얻어 평균(' + f0(a.cp) + '%)보다 높습니다.').join(' '));
+  c.study.forEach(n => { const r = s.rate[n]; if (r && r.n >= 3 && r.p >= 80) good.push((/독해|과제/.test(n) ? josa(n, '을', '를') + ' ' : n + ' 시험을 ') + (r.ok === r.n ? r.n + '회 모두 ' : r.n + '회 중 ' + r.ok + '회 ') + (/독해|과제/.test(n) ? '해 왔습니다.' : '통과했습니다.')); });
+  if (!good.length && !s.blank.length && s.took.length >= 3) good.push('시험을 빠지지 않고 모두 보았습니다.');
+  const x = loss(s); if (lossy(x)) { more.push('다른 학생들이 많이 맞힌 문제를 ' + x.k + '개 놓쳤습니다. 이 문제만 맞혀도 ' + (x.n > 1 ? '시험마다 ' : '') + f1(x.per) + '점을 더 받을 수 있습니다.'); how.push('틀린 문제 가운데 다른 학생들이 많이 맞힌 문제부터 다시 풀어 봅니다.'); }
+  w.concat(l || []).forEach(a => { const h = howTo(s, a); more.push(a.name + ': ' + h[1] + (a.few ? '' : ' 얻은 점수는 ' + f0(a.p) + '%이고 평균은 ' + f0(a.cp) + '%입니다.')); how.push(h[2]); });
+  c.study.forEach(n => { const r = s.rate[n]; if (!r || r.n < 3 || r.p >= 60) return; const hw = /독해|과제/.test(n); more.push(n + (hw ? '' : ' 시험') + ': ' + r.n + '회 중 ' + r.ok + '회 ' + (hw ? '완료했습니다.' : '통과했습니다.')); how.push(hw ? '과제는 수업 전날까지 두 번에 나누어 하면 부담이 줄어듭니다.' : n + ' 시험 전날 ' + (/단어/.test(n) ? '단어를' : '외운 문장을') + ' 한 번 더 확인합니다.'); });
+  if (!more.length) more.push(A.length ? '크게 부족한 영역은 없습니다. 틀린 문항을 다시 보며 실수를 줄이면 됩니다.' : '시험마다 틀린 문항을 다시 풀어 보며 실수를 줄이면 됩니다.');
+  if (!how.length) how.push(A.length ? '시험마다 틀린 문항을 그 주 안에 다시 풀어 봅니다.' : '틀린 문항은 정답을 보기 전에 한 번 더 풀어 봅니다.');
+  return {sum, good: good.join('\n'), more: more.slice(0, 4).join('\n'), how: [...new Set(how)].slice(0, 3).join('\n'), word: ''};
+}
+const PART = [['sum', '이번 학기', ''], ['good', '잘하고 있는 점', '기록에서 뽑을 만한 것이 없습니다. 직접 적어 주세요.'], ['more', '더 채우면 좋은 점', ''], ['how', '집에서 이렇게 해 보세요', ''], ['word', '선생님이 드리는 말씀', '여기에 덧붙일 말씀을 적으면 함께 인쇄됩니다. 비워 두면 나오지 않습니다.']];
+async function paper(s){
+  const c = s.cls, d = letter(s), seq = s.took[s.took.length - 1], W = wordsOf(s, 12), key = '?member_id=eq.' + encodeURIComponent(s.id) + '&odabi_class_id=eq.' + c.oid + '&seq=eq.' + seq, h2 = k => PART.find(x => x[0] === k), sec = k => { const [a, t, p] = h2(k); return '<h2 data-h="' + a + '">' + t + '</h2><div contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="' + t + '" id="p_' + a + '" data-ph="' + p + '"></div>'; };
+  $('main').innerHTML = '<div class="noprint"><div class="top"><div><h1>부모님께 드릴 글</h1><div class="sub">' + esc(s.name) + ', ' + esc(s.room) + '. 글을 눌러 바로 고칠 수 있습니다.</div></div><div class="acts"><button class="btn main-b" id="cp" type="button">링크 복사</button><button class="btn" id="pr" type="button">인쇄 / PDF</button><button class="btn" id="sv" type="button">저장</button><button class="btn" id="rs" type="button" hidden>처음 글로</button><button class="btn" id="bk" type="button">학생 화면</button></div></div><div id="say" role="status"></div><div id="ln" class="sub"></div></div>'
+    + '<article id="paper"><div class="hd"><h1>' + esc(given(s.name)) + ' 학생 학습 안내</h1><span>' + esc(s.room) + '<br>' + esc(TERM) + ', ' + seq + '회까지</span></div>' + sec('sum')
+    + '<div class="two"><div>' + lineChart(s, given(s.name), 1) + '</div>' + (s.area.length ? '<div><div class="lg"><span><i style="border-top-width:9px"></i>얻은 점수</span><span><i style="width:0;height:14px;border:0;border-left:2px solid #C4552B;margin-right:7px"></i>평균</span></div><div class="ab">' + order(s.area).map(a => '<span>' + esc(a.name) + '</span>' + gauge(a) + '<b>' + f0(a.p) + '%</b>').join('') + '</div></div>' : '') + '</div>'
+    + sec('good') + sec('more') + sec('how') + (W.length ? '<h2>다시 볼 단어</h2>' + wordList(W) : '') + sec('word') + '<p class="ft">이현우 드림</p></article>';
+  const put = b => PART.forEach(([k]) => { $('p_' + k).textContent = b[k] || ''; mark(); }), read = () => Object.fromEntries(PART.map(([k]) => [k, $('p_' + k).innerText.replace(/\u00a0/g, ' ').trim()])), mark = () => document.querySelectorAll('[data-h]').forEach(h => h.classList.toggle('none', !$('p_' + h.dataset.h).textContent.trim())), say = t => { if ($('say')) $('say').textContent = t; };
+  put(d); let dirty = false; $('paper').addEventListener('input', () => { dirty = true; mark(); say('고친 글은 저장을 눌러야 남습니다.'); });
+  $('bk').onclick = () => { location.hash = '#s=' + encodeURIComponent(s.id); }; $('pr').onclick = () => { document.title = s.name + ' 학습 안내'; print(); document.title = 'META ENGLISH - 학생 정보'; };
+  const save = async () => { const r = await api('/rest/v1/parent_letters?on_conflict=member_id,odabi_class_id,seq', {method: 'POST', headers: Object.assign({Prefer: 'resolution=merge-duplicates,return=minimal'}, HDR), body: JSON.stringify({member_id: s.id, odabi_class_id: c.oid, seq, body: read(), updated_at: new Date().toISOString()})}); if (!r.ok) throw 0; dirty = false; $('rs').hidden = false; };
+  // 링크: 학생과 반마다 주소가 하나. 다시 누르면 같은 주소에 지금 글이 올라간다. 부모님 화면에는 성을 뺀 이름과 이 종이에 있는 내용만 보낸다
+  const url = k => location.origin + '/p#' + k, link = o => { $('ln').innerHTML = !o ? '' : '<a href="' + esc(url(o.key)) + '&v" target="_blank" rel="noopener">부모님 화면 보기</a> ' + (o.open_count ? dt(o.first_opened_at) + '에 처음 열어 보셨고, 모두 ' + o.open_count + '번 열렸습니다.' : '아직 열어 보지 않으셨습니다.') + ' ' + dt(o.expires_at) + '에 닫힙니다. <button class="nm" id="lx" type="button">지금 닫기</button>'; if (o) $('lx').onclick = async () => { try { const r = await api('/rest/v1/rpc/parent_link_close', {method: 'POST', body: JSON.stringify({p_member: s.id, p_class: c.oid})}); if (!r.ok) throw 0; link(null); say('링크를 닫았습니다. 다시 만들면 새 주소가 나옵니다.'); } catch (e) { say('닫지 못했습니다. 다시 눌러 주세요.'); } }; };
+  $('cp').onclick = async () => { $('cp').disabled = true; let o = null; try { const b = read(); await save(); const r = await api('/rest/v1/rpc/parent_link_put', {method: 'POST', body: JSON.stringify({p_member: s.id, p_class: c.oid, p_data: Object.assign(b, {nm: given(s.name), room: s.room, term: TERM, seq, chart: c.qs.filter(x => c.ex[x.q].use || x.q in s.sc).map(x => ({q: x.q, s: x.q in s.sc ? s.sc[x.q] : null, a: c.ex[x.q].avg})), area: order(s.area).map(a => ({n: a.name, p: Math.round(a.p), c: Math.round(a.cp)})), words: W})})}); if (!r.ok) throw 0; o = await r.json(); link(o); } catch (e) { say('링크를 만들지 못했습니다. 다시 눌러 주세요.'); }
+    if (o) { const t = '안녕하세요. 이현우 강사입니다.\n' + given(s.name) + ' 학생 학습 안내를 드립니다.\n' + url(o.key); try { await navigator.clipboard.writeText(t); say(o.fresh ? '링크를 만들어 복사했습니다. 카카오톡이나 문자에 붙여 넣으면 됩니다.' : '같은 주소에 지금 글을 올리고 복사했습니다. 이미 보내신 링크에서도 이 글이 보입니다.'); } catch (e) { say('링크는 만들었는데 복사하지 못했습니다. 이 주소를 직접 복사해 주세요: ' + url(o.key)); } } $('cp').disabled = false; };
+  $('sv').onclick = async () => { $('sv').disabled = true; try { await save(); say('저장했습니다. ' + seq + '회 글로 남습니다.' + ($('ln').textContent ? ' 부모님 화면까지 바꾸려면 링크 복사를 눌러 주세요.' : '')); } catch (e) { say('저장하지 못했습니다. 다시 눌러 주세요.'); } $('sv').disabled = false; };
+  $('rs').onclick = async () => { try { const r = await api('/rest/v1/parent_letters' + key, {method: 'DELETE'}); if (!r.ok) throw 0; put(d); dirty = false; $('rs').hidden = true; say('기록으로 새로 쓴 글입니다.'); } catch (e) { say('되돌리지 못했습니다. 다시 눌러 주세요.'); } };
+  try { const o = await rows('parent_letters' + key + '&select=body,updated_at'); if (cur === s.id && $('paper') && o[0] && !dirty) { put(o[0].body); $('rs').hidden = false; say(dt(o[0].updated_at) + '에 저장한 글입니다.'); } } catch (e) { if (cur === s.id) say('저장해 둔 글이 있는지 확인하지 못했습니다.'); }
+  try { const k = await rows('parent_links?member_id=eq.' + encodeURIComponent(s.id) + '&odabi_class_id=eq.' + c.oid + '&closed_at=is.null&expires_at=gt.' + encodeURIComponent(new Date().toISOString()) + '&select=key,open_count,first_opened_at,expires_at'); if (cur === s.id && $('ln') && k[0] && !$('ln').textContent) link(k[0]); } catch (e) {}
+}
+
+// ---------- 상담 내역 ----------
+// 종이 상담표(tools/class_ops/counsel_sheet.py)와 같은 항목. 한쪽을 바꾸면 다른 쪽도 바꾼다. 성적 기록이 아직 없는 새 학생도 쓸 수 있게 회원 명단에서 고른다.
+const ASK = [['h', '지금까지 한 영어 공부'], ['school', '학교', 't'], ['next', '1순위 지원 고등학교 / 영어 교과서', 't'], ['score', '최근 영어 성적', 't'], ['time', '하루 영어 공부 시간', 'o', ['거의 안 함', '30분쯤', '1시간쯤', '2시간 이상']],
+  ['h', '영역별로 어떤가요?'], ...['단어', '어법', '독해', '서술형', '듣기'].map(a => ['a_' + a, a, 'o', ['자신 있다', '보통이다', '어렵다']]), ['lose', '가장 취약한 영역 또는 유형', 't'],
+  ['h', '이번 방학'], ['goal', '목표 등급', 't'], ['fix', '꼭 고치고 싶은 것', 't'], ['hard', '숙제할 때 어려운 점', 'm', ['시간 부족', '양이 많음', '내용이 어려움', '미루게 됨', '없음']],
+  ['h', '클리닉에 올 수 있는 시간'], ['slots', '', 'c'], ['best', '가장 좋은 때', 't'], ['h', '하고 싶은 말과 상담 기록'], ['say', '학생이 적은 말', 'x'], ['memo', '선생님 기록', 'x'], ['todo', '다음에 할 일', 'x']];
+const TALK = [['who', '상담한 사람', 'o', ['학생', '보호자', '함께']], ['how', '방법', 'o', ['만나서', '전화', '문자']], ['memo', '상담 내용', 'x'], ['todo', '다음에 할 일', 'x']];
+const DAYS = ['월', '화', '수', '목', '금'], HRS = [2, 3, 4, 6, 7, 8, 9], slotOk = (d, h) => d === '목' ? h !== 9 : h >= 6;   // 12-31: 평일 6~10시, 목요일만 2~5시와 6~9시
+const slotText = v => DAYS.map(d => { const H = HRS.filter(h => (v || []).includes(d + h)), R = []; H.forEach(h => { const z = R[R.length - 1]; if (z && z[1] === h) z[1] = h + 1; else R.push([h, h + 1]); }); return H.length ? d + ' ' + R.map(r => r[0] + '~' + r[1] + '시').join(', ') : ''; }).filter(Boolean).join(' / ');
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+let MEM = null, NOTES = [], dirtyC = false, lastC = ''; const cHash = (m, n) => '#c=1' + (m ? '&m=' + encodeURIComponent(m) : '') + (n ? '&n=' + encodeURIComponent(n) : '');
+async function counselData(){ const [m, n] = await Promise.all([rows('members?select=id,name,class_name&role=eq.user&order=name&limit=2000'), rows('counsel_notes?select=id,member_id,kind,met_on,body,updated_at&order=met_on.desc,created_at.desc&limit=5000')]); MEM = m; NOTES = n; }
+const lineOf = n => { const b = n.body || {}; return b.memo || b.todo || b.say || b.fix || (n.kind === 'first' ? '신입생 상담표' : ''); };
+async function counsel(id, nid){
+  const at = location.hash, M = $('main'); if (!MEM) M.innerHTML = '<div class="load">상담 내역을 불러오는 중입니다.</div>';
+  try { await counselData(); } catch (e) { if (location.hash === at) M.innerHTML = '<div class="load">상담 내역을 불러오지 못했습니다. 잠시 뒤 새로 고침해 주세요.</div>'; return; }
+  if (location.hash !== at) return; const m = id && MEM.find(x => x.id === id); m ? nid ? counselForm(m, nid) : counselOne(m) : counselAll();
+}
+function counselAll(){
+  const by = {}; NOTES.forEach(n => (by[n.member_id] = by[n.member_id] || []).push(n)); const C = [...new Set(MEM.flatMap(m => String(m.class_name || '').split(',').map(x => x.trim())).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+  $('main').innerHTML = '<button class="btn back" id="back" type="button" style="margin-bottom:12px">학생 목록</button><div class="top"><div><h1>상담 내역</h1><div class="sub" id="cn"></div></div><button class="btn" id="cx" type="button">성적 화면</button></div>'
+    + '<div class="cf"><input type="search" id="cq" placeholder="학생 이름" aria-label="학생 이름으로 찾기" autocomplete="off"><select id="cc" aria-label="반"><option value="">모든 반</option>' + C.map(x => '<option>' + esc(x) + '</option>').join('') + '</select><select id="cw" aria-label="고르기"><option value="y">상담한 학생</option><option value="n">신입생 상담표가 없는 학생</option><option value="">모든 학생</option></select></div><div id="cl"></div>';
+  const draw = () => { const q = $('cq').value.trim(), c = $('cc').value, w = q ? '' : $('cw').value, L = MEM.filter(m => (!q || m.name.includes(q)) && (!c || String(m.class_name || '').split(',').some(x => x.trim() === c)) && (w === 'y' ? by[m.id] : w === 'n' ? !(by[m.id] || []).some(n => n.kind === 'first') : true)).sort((a, b) => { const x = (by[a.id] || [{}])[0].met_on || '', y = (by[b.id] || [{}])[0].met_on || ''; return x === y ? a.name.localeCompare(b.name, 'ko') : x < y ? 1 : -1; });
+    $('cn').textContent = L.length + '명'; $('cl').innerHTML = L.slice(0, 300).map(m => { const N = by[m.id] || []; return '<button type="button" class="cr" data-c="' + esc(m.id) + '"><b>' + esc(m.name) + '</b><span>' + esc(m.class_name || '') + '</span><span>' + (N.length ? dt(N[0].met_on) + (N.length > 1 ? ' 외 ' + (N.length - 1) + '번' : '') : '') + '</span><em>' + esc(N.length ? lineOf(N[0]) : '') + '</em></button>'; }).join('') || '<p class="load">' + (w === 'y' && !NOTES.length ? '아직 상담 기록이 없습니다. 이름을 찾거나 «모든 학생»을 고르면 새로 쓸 수 있습니다.' : '찾는 학생이 없습니다.') + '</p>'; };
+  $('cq').oninput = $('cc').onchange = $('cw').onchange = draw; $('cx').onclick = () => { location.hash = ''; }; $('back').onclick = () => $('shell').classList.add('pick'); $('cl').onclick = e => { const b = e.target.closest('[data-c]'); if (b) { location.hash = cHash(b.dataset.c); scrollTo(0, 0); } }; draw();
+}
+function counselOne(m){
+  const N = NOTES.filter(n => n.member_id === m.id), first = N.find(n => n.kind === 'first'), s = ALL.find(x => x.id === m.id), val = (f, v) => f[2] === 'c' ? slotText(v) : Array.isArray(v) ? v.join(', ') : v;
+  $('main').innerHTML = '<div class="top"><div><h1>' + esc(m.name) + ' 상담 내역</h1><div class="sub">' + esc(m.class_name || '') + '</div></div><div class="acts"><button class="btn main-b" id="c1" type="button">상담 기록 쓰기</button>' + (first ? '' : '<button class="btn" id="c0" type="button">신입생 상담표 쓰기</button>') + (s ? '<button class="btn" type="button" data-go="' + esc(m.id) + '">학생 화면</button>' : '') + '<button class="btn" id="cb" type="button">상담 목록</button></div></div>'
+    + (N.map(n => { const F = n.kind === 'first' ? ASK : TALK, b = n.body || {}; return '<section><div class="top"><h2>' + dt(n.met_on) + ' ' + (n.kind === 'first' ? '신입생 상담표' : '상담') + '</h2><button class="nm" type="button" data-e="' + esc(n.id) + '">고치기</button></div><dl class="kv">' + F.filter(f => f[0] !== 'h').map(f => [f[1] || '클리닉 가능 시간', val(f, b[f[0]])]).filter(x => x[1]).map(x => '<dt>' + esc(x[0]) + '</dt><dd style="white-space:pre-wrap">' + esc(x[1]) + '</dd>').join('') + '</dl></section>'; }).join('') || '<p class="load">아직 상담 기록이 없습니다.</p>');
+  const go = h => { location.hash = h; scrollTo(0, 0); }; $('c1').onclick = () => go(cHash(m.id, 'talk')); if ($('c0')) $('c0').onclick = () => go(cHash(m.id, 'first')); $('cb').onclick = () => go('#c=1'); document.querySelectorAll('[data-e]').forEach(b => { b.onclick = () => go(cHash(m.id, b.dataset.e)); });
+}
+function counselForm(m, nid){
+  const old = NOTES.find(n => n.id === nid && n.member_id === m.id) || (nid === 'first' ? NOTES.find(n => n.member_id === m.id && n.kind === 'first') : null); if (!old && nid !== 'first' && nid !== 'talk') return counselOne(m);
+  const kind = old ? old.kind : nid, F = kind === 'first' ? ASK : TALK, b = Object.assign({}, old && old.body), id = k => 'c_' + k;
+  const box = ([k, t, y, o]) => k === 'h' ? '<h2>' + t + '</h2>' : y === 'c' ? '<div class="scroll"><table class="slot"><thead><tr><th></th>' + DAYS.map(d => '<th>' + d + '</th>').join('') + '</tr></thead><tbody>' + HRS.map(h => '<tr><th>' + h + '~' + (h + 1) + '시</th>' + DAYS.map(d => '<td>' + (slotOk(d, h) ? '<button type="button" data-s="' + d + h + '" aria-label="' + d + '요일 ' + h + '시" aria-pressed="' + (b.slots || []).includes(d + h) + '"></button>' : '') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'
+    : '<div class="fr"><label' + (y === 't' || y === 'x' ? ' for="' + id(k) + '"' : '') + '>' + t + '</label>' + (y === 't' ? '<input id="' + id(k) + '" maxlength="200" value="' + esc(b[k]) + '" autocomplete="off">' : y === 'x' ? '<textarea id="' + id(k) + '" rows="' + (k === 'memo' ? 6 : 3) + '" maxlength="5000">' + esc(b[k]) + '</textarea>' : '<div class="op" role="group" aria-label="' + t + '">' + o.map(v => '<button type="button" data-k="' + k + '" data-v="' + v + '" data-y="' + y + '" aria-pressed="' + (y === 'm' ? (b[k] || []).includes(v) : b[k] === v) + '">' + v + '</button>').join('') + '</div>') + '</div>';
+  $('main').innerHTML = '<div class="top"><div><h1>' + (kind === 'first' ? '신입생 상담표' : '상담 기록') + '</h1><div class="sub">' + esc(m.name) + (m.class_name ? ', ' + esc(m.class_name) : '') + '</div></div></div><form id="fm" class="fm"><div class="fr"><label for="c_day">상담한 날</label><input id="c_day" type="date" required value="' + esc(old ? old.met_on : today()) + '"></div>' + F.map(box).join('') + '<div class="acts end"><button class="btn main-b" id="ok" type="submit">저장</button><button class="btn" id="no" type="button">취소</button>' + (old ? '<button class="btn" id="rm" type="button">이 기록 지우기</button>' : '') + '</div><div id="say" role="status"></div></form>';
+  const f = $('fm'), on = (e, v) => e.setAttribute('aria-pressed', v), is = e => e.getAttribute('aria-pressed') === 'true', back = () => { dirtyC = false; location.hash = cHash(m.id); scrollTo(0, 0); }; dirtyC = false;
+  f.oninput = () => { dirtyC = true; }; f.onclick = e => { const x = e.target.closest('[data-k],[data-s]'); if (!x) return; dirtyC = true; const was = is(x); if (x.dataset.y === 'o') f.querySelectorAll('[data-k="' + x.dataset.k + '"]').forEach(z => on(z, false)); on(x, !was); };
+  $('no').onclick = back;
+  f.onsubmit = async e => { e.preventDefault(); const o = {}; F.forEach(([k, , y]) => { if (k === 'h') return; const v = y === 'c' ? [...f.querySelectorAll('[data-s]')].filter(is).map(z => z.dataset.s) : y === 'm' ? [...f.querySelectorAll('[data-k="' + k + '"]')].filter(is).map(z => z.dataset.v) : y === 'o' ? ([...f.querySelectorAll('[data-k="' + k + '"]')].find(is) || {dataset: {v: ''}}).dataset.v : $(id(k)).value.trim(); if (v && v.length) o[k] = v; });
+    if (!Object.keys(o).length) { $('say').textContent = '적은 것이 없습니다.'; return; } $('ok').disabled = true; const body = {met_on: $('c_day').value, body: o, updated_at: new Date().toISOString()};
+    try { const r = await api('/rest/v1/counsel_notes' + (old ? '?id=eq.' + old.id : ''), {method: old ? 'PATCH' : 'POST', headers: Object.assign({Prefer: 'return=representation'}, HDR), body: JSON.stringify(old ? body : Object.assign({member_id: m.id, kind}, body))}); if (!r.ok || !(await r.json()).length) throw 0; back(); } catch (x) { $('ok').disabled = false; $('say').textContent = '저장하지 못했습니다. 적은 글은 그대로 있으니 다시 눌러 주세요.'; } };
+  if ($('rm')) $('rm').onclick = async () => { const x = $('rm'); if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = '한 번 더 누르면 지워집니다'; return; } x.disabled = true; try { const r = await api('/rest/v1/counsel_notes?id=eq.' + old.id, {method: 'DELETE'}); if (!r.ok) throw 0; back(); } catch (e) { x.disabled = false; $('say').textContent = '지우지 못했습니다. 다시 눌러 주세요.'; } };
+}
+addEventListener('beforeunload', e => { if (dirtyC) e.preventDefault(); });
+
+// ---------- 전체 보기 ----------
+const nameBtn = (s, t) => '<button class="nm" type="button" data-go="' + esc(s.id) + '">' + esc(s.name) + (DUP[s.name] > 1 || t ? '<small>' + [DUP[s.name] > 1 ? esc(s.room) : '', t || ''].filter(Boolean).join(' ') + '</small>' : '') + '</button>';
+function names(a, f){ const n = 24, h = x => nameBtn(x, f ? f(x) : ''); return !a.length ? '<div class="sub">없습니다.</div>' : '<div class="nms">' + a.slice(0, n).map(h).join('') + (a.length > n ? '<span hidden>' + a.slice(n).map(h).join('') + '</span><button class="more" type="button">' + (a.length - n) + '명 더 보기</button>' : '') + '</div>'; }
+function scatter(P){
+  const small = innerWidth < 700, W = small ? 340 : 560, H = small ? 330 : 350, R = 5, put = [], l = 44, r = 14, t = 16, b = 44, X = v => l + (W - l - r) * v / 100, Y = v => t + (H - t - b) * (1 - v / 100);
+  let g = '<rect x="' + X(80) + '" y="' + Y(35) + '" width="' + (X(100) - X(80)) + '" height="' + (Y(0) - Y(35)) + '" fill="#FBE9E0"/>';
+  [0, 25, 50, 75, 100].forEach(v => { g += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#E3E6EB"/><text class="ax" x="' + (l - 7) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + (v === 100 ? '상위' : 100 - v + '%') + '</text><text class="ax" x="' + X(v) + '" y="' + (H - 24) + '" text-anchor="middle">' + v + '%</text>'; });
+  P.forEach(s => { const y = Y(s.pos), d = X(s.effort) > l + R * 6 ? -1 : 1; let x = X(s.effort), k = 0; while (k++ < 12 && put.some(p => Math.abs(p[0] - x) < R * 1.5 && Math.abs(p[1] - y) < R * 1.5)) x += d * R * 1.6; put.push([x, y]);   // 겹치면 안쪽으로 비켜 그린다
+    g += '<circle data-go="' + esc(s.id) + '" data-tip="' + esc(s.name + ' (' + s.room + ')\n통과율 ' + f0(s.effort) + '%, 상위 ' + top100(s.pos) + '%') + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + R + '" fill="#0D132B" fill-opacity=".7" stroke="#fff" stroke-width="1.5"/>'; });
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="통과율과 반 안 위치">' + g + '<text class="ax" x="' + (W - r) + '" y="' + (H - 4) + '" text-anchor="end">과제, 단어, 암기 통과율</text></svg>';
+}
+function overview(){
+  const pick = $('fc').value, A = ALL.filter(s => s.any && (!pick || s.cls.id === pick)), Cs = CLS.filter(c => !pick || c.id === pick);
+  const P = A.filter(s => s.effort != null && s.pos != null), jp = A.filter(s => s.big), up = jp.filter(s => s.big > 0).sort((a, b) => b.jump - a.jump), dn = jp.filter(s => s.big < 0).sort((a, b) => a.jump - b.jump), no = A.filter(s => !s.left && s.cls.lastQ != null && s.blank.includes(s.cls.lastQ));
+  const P3 = P.filter(s => s.cmp.length >= 3), gap = P3.filter(hard).sort((a, b) => a.pos - b.pos), tal = P3.filter(s => s.effort < 50 && s.pos >= 60).sort((a, b) => b.pos - a.pos), mv = s => '상위 ' + top100(s.usual) + '%에서 ' + top100(s.pct[s.cls.lastQ]) + '%로';
+  A.forEach(s => { s.ls = loss(s); }); const es = A.filter(s => s.ls.k >= 2 && s.ls.per >= 5).sort((a, b) => b.ls.per - a.ls.per);
+  const st = A.filter(s => Object.keys(s.streak).some(n => !/클리닉/.test(n))), sn = s => Object.entries(s.streak).filter(([n]) => !/클리닉/.test(n)).map(([n, k]) => esc(n) + ' ' + k + '회').join(', ');
+  // 항목별: 통과율이 높은 학생과 낮은 학생의 반 안 위치 차이. 우연한 차이의 두 배를 넘을 때만 함께 갔다고 말한다
+  const tr = [...new Set(Cs.flatMap(c => c.study))].map(n => { const v = A.filter(s => s.pos != null && s.rate[n] && s.rate[n].n >= 3), h = v.filter(s => s.rate[n].p >= 80), m = v.filter(s => s.rate[n].p >= 50 && s.rate[n].p < 80), l = v.filter(s => s.rate[n].p < 50), cell = a => a.length >= MIN_N ? '<b>' + top100(mean(a.map(s => s.pos))) + '%</b> <span class="miss">' + a.length + '명</span>' : '<span class="miss">' + (a.length ? a.length + '명뿐' : '–') + '</span>';
+    let d = null, sure = false; if (h.length >= MIN_N && l.length >= MIN_N) { const a = h.map(s => s.pos), b = l.map(s => s.pos); d = mean(a) - mean(b); sure = d >= 2 * Math.sqrt(varOf(a) / a.length + varOf(b) / b.length); }
+    return {n, d, sure, some: Math.max(h.length, m.length, l.length) >= MIN_N, h: '<tr><td class="l">' + esc(n) + '</td><td>' + cell(h) + '</td><td>' + cell(m) + '</td><td>' + cell(l) + '</td></tr>'}; }).filter(x => x.some), hit = tr.filter(x => x.sure);
+  const say = !tr.some(x => x.d != null) ? '아직 견줄 만큼 기록이 쌓이지 않았습니다.' : hit.length ? hit.map(x => esc(x.n)).join(', ') + ' 통과율이 높은 학생이 반에서도 위쪽에 있습니다.' : '어느 항목도 점수와 뚜렷하게 함께 가지 않았습니다.';
+  const sec = (t, d, h) => '<div class="grp"><h3>' + t + '</h3>' + (d ? '<p>' + d + '</p>' : '') + h + '</div>';
+  // 영역마다 보충할 학생, 반마다 어려워한 유형
+  const an = [...new Set(A.flatMap(s => order(s.area).map(a => a.name)))], wk = an.map(n => ({n, L: A.filter(s => s.area.some(a => a.name === n && a.lv < 0)).sort((a, b) => a.area.find(x => x.name === n).zm - b.area.find(x => x.name === n).zm)})).filter(x => x.L.length), few = n => A.every(s => s.area.every(a => a.name !== n || a.few));
+  const tyRows = Cs.filter(c => c.tests.length).map(c => { const T = {}; c.tests.forEach(t => t.items.forEach((x, j) => { if (t.st[j].n < MIN_N) return; const k = x.area + '|' + x.type, y = T[k] = T[k] || {a: x.area, t: x.type, n: 0, g: 0, m: 0}; y.n++; y.g += t.st[j].m; y.m += x.max; })); return [c, Object.values(T).filter(y => y.n >= 2).sort((a, b) => a.g / a.m - b.g / b.m).slice(0, 5)]; });
+  $('main').innerHTML = warnHtml() + '<button class="btn back" id="back" type="button" style="margin-bottom:12px">학생 목록</button><div class="top"><div><h1>' + esc(TERM) + ' ' + (pick ? esc(clsName(Cs[0].name)) : '전체') + '</h1><div class="sub">' + (fetched ? '오다비 기록을 ' + dt(fetched) + ' ' + new Date(fetched).toTimeString().slice(0, 5) + '에 받았습니다.' : '') + (busy ? ' 새 기록을 받는 중입니다.' : '') + '</div></div>' + (ids.length ? '<button class="btn" id="re" type="button"' + (busy ? ' disabled' : '') + '>새로 불러오기</button>' : '') + '</div>'
+    + '<p class="fact">기록이 있는 학생은 <b>' + A.length + '명</b>입니다. 연속으로 통과하지 못한 학생이 <b>' + st.length + '명</b>, 열심히 하는데 점수가 낮은 학생이 <b>' + gap.length + '명</b>입니다.</p>'
+    + (wk.length ? '<section><h2>영역별로 보충할 학생</h2>' + wk.map(x => sec(esc(x.n) + ' ' + x.L.length + '명' + (few(x.n) ? ' (참고)' : ''), '', names(x.L, s => { const a = s.area.find(y => y.name === x.n); return f0(a.p) + '%'; }))).join('') + '<p class="sub">이름 옆은 그 영역에서 얻은 점수입니다. 같은 문항을 푼 학생들보다 우연한 차이를 넘게 낮은 학생만 넣었고, 평균과 차이가 큰 학생부터 적었습니다.' + (an.some(few) ? ' 참고라고 적힌 영역은 문항이 적습니다.' : '') + '</p></section>' : '')
+    + (tyRows.length ? '<section class="two">' + tyRows.map(([c, L]) => '<div><h2>' + esc(clsName(c.name)) + ' 학생들이 어려워한 유형</h2><table><thead><tr><th class="l">유형</th><th>문항</th><th>평균 득점</th></tr></thead><tbody>' + L.map(y => '<tr><td class="l">' + esc(y.t) + '</td><td>' + y.n + '</td><td><b>' + f0(y.g / y.m * 100) + '%</b></td></tr>').join('') + '</tbody></table></div>').join('') + '</section>' : '')
+    + '<section class="two"><div><h2>평소 공부와 점수</h2><p class="sub">점 하나가 학생 한 명이고, 위로 갈수록 반에서 상위입니다. 누르면 그 학생이 열립니다. 겹치는 점은 옆으로 조금 비켜 그렸습니다.</p>' + (P.length ? scatter(P) : '<div class="sub">비교할 기록이 없습니다.</div>') + '</div>'
+    + '<div><h2>통과율과 반 안 위치</h2><p style="margin-bottom:8px">' + say + '</p><div class="scroll"><table><thead><tr><th class="l">통과율</th><th>80% 이상</th><th>50~79%</th><th>50% 미만</th></tr></thead><tbody>' + tr.map(x => x.h).join('') + '</tbody></table></div><p class="sub" style="margin-top:8px">숫자는 그 학생들의 평균 위치(상위 몇 %)입니다. 원래 잘하는 학생이 과제도 잘해 온 것일 수 있어, 과제 때문에 점수가 올랐다는 뜻은 아닙니다.</p></div></section>'
+    + '<section><h2>챙길 학생</h2>'
+    + (es.length ? sec('많은 학생이 맞힌 문제를 놓친 학생', '열 명 중 일곱 명 이상이 맞힌 문제로만 시험마다 5점 넘게 잃었습니다. 가장 먼저 되찾을 점수입니다.', names(es, s => '회당 ' + f1(s.ls.per) + '점')) : '')
+    + sec('열심히 하는데 점수가 낮은 학생', '통과율 80% 이상, 점수는 아래 35%입니다. 그림에서 색이 깔린 칸입니다.', names(gap))
+    + sec('연속으로 통과하지 못한 학생', '과제, 단어, 암기 가운데 최근 두 번 이상입니다.', names(st.sort((a, b) => Math.max(...Object.values(b.streak)) - Math.max(...Object.values(a.streak))), sn))
+    + sec('최근 시험이 평소보다 크게 낮은 학생', '한 번의 결과라 우연일 수 있으니 시험지로 확인해 보세요.', names(dn, mv))
+    + sec('최근 시험이 평소보다 크게 높은 학생', '', names(up, mv))
+    + sec('점수는 좋은데 통과율이 낮은 학생', '통과율 50% 미만, 점수는 위 40%입니다.', names(tal))
+    + sec('최근 시험 점수가 없는 학생', '반마다 가장 최근 시험 기준입니다. 결석이거나 입력 전입니다.', names(no)) + '</section>';
+  if ($('re')) $('re').onclick = () => refresh(true); $('back').onclick = () => $('shell').classList.add('pick');
+}
+const warnHtml = () => bad.length ? '<div class="warn">오다비에서 새 기록을 받지 못한 반이 있습니다: ' + esc(bad.join(', ')) + '. 예전에 저장한 기록을 보여 드립니다.</div>' : '';
+
+// ---------- 목록 ----------
+function list(){
+  const q = $('q').value.trim(), pick = $('fc').value, by = $('fs').value, K = {low: s => s.pos, high: s => s.pos == null ? null : -s.pos, eff: s => s.effort}[by];
+  const v = ALL.filter(s => (!pick || s.cls.id === pick) && (!q || s.name.includes(q))).sort((a, b) => { if (K) { const x = K(a), y = K(b); if (x == null || y == null) { if (x != null || y != null) return x == null ? 1 : -1; } else if (x !== y) return x - y; } else if (a.any !== b.any) return a.any ? -1 : 1; return a.name.localeCompare(b.name, 'ko'); });
+  $('cnt').textContent = v.length + '명' + (by === 'eff' ? ', 오른쪽은 통과율' : by === 'name' ? ', 오른쪽은 평균 점수' : ', 반 안 위치 순');
+  $('list').innerHTML = v.map(s => '<button type="button" class="st' + (s.id === cur ? ' on' : '') + '" data-go="' + esc(s.id) + '"' + (s.id === cur ? ' aria-current="true"' : '') + '><span><b>' + esc(s.name) + '</b><small>' + esc(s.room) + '</small></span><span>' + (!s.any ? '<small>기록 없음</small>' : by === 'eff' ? (s.effort == null ? '–' : f0(s.effort) + '%') : by === 'name' ? f1(s.avg) : s.pos == null ? '–' : top100(s.pos) + '%') + '</span></button>').join('') || '<p class="sub" style="padding:16px">찾는 학생이 없습니다.</p>';
+}
+function route(){
+  let id = null, p = false, w = false, cm = null, nn = null; try { const h = new URLSearchParams(location.hash.slice(1)); id = h.get('s'); p = h.get('p') === '1'; w = h.get('w') === '1'; if (h.get('c') === '1') { cm = h.get('m') || ''; nn = h.get('n'); } } catch (e) {}
+  if (dirtyC && !confirm('저장하지 않은 상담 기록이 있습니다. 버리고 나갈까요?')) { history.replaceState(null, '', lastC); return; } dirtyC = false; lastC = location.hash;
+  if (cm != null) { cur = cm || null; $('shell').classList.remove('pick'); $('tip').style.display = 'none'; list(); counsel(cm, nn); return; }
+  const s = id && ALL.find(x => x.id === id); cur = s ? s.id : null; $('shell').classList.remove('pick'); $('tip').style.display = 'none';
+  const top = $('list').scrollTop; list(); $('list').scrollTop = top; if (s && p && s.took.length) paper(s); else if (s && w && s.area.length) wrong(s); else if (s) detail(s); else overview();
+}
+// ---------- 자료 ----------
+const rank = t => { const m = /^(\d{4}) (.+)$/.exec(t) || [0, 0, '']; return m[1] * 10 + Math.max(0, ['겨울방학', '1학기', '여름방학', '2학기'].indexOf(m[2])); };
+async function meta(){ META = await rows('report_archive?select=class_id,odabi_class_id,class_name,term,updated_at'); const T = [...new Set(META.map(x => x.term))].sort((a, b) => rank(b) - rank(a)); if (!T.includes(TERM)) TERM = T[0] || ''; $('ft').innerHTML = T.map(t => '<option>' + esc(t) + '</option>').join(''); $('ft').value = TERM; }
+async function open(){   // 고른 학기의 기록과 문항별 결과
+  const R = TERM ? await rows('report_archive?select=data&term=eq.' + encodeURIComponent(TERM)) : [], o = R.map(r => r.data.class.odabi_class_id).filter(Boolean), X = o.length ? await rows('exam_items?select=odabi_class_id,seq,items,got,pick,skip&order=seq&odabi_class_id=in.(' + o.join(',') + ')') : [];
+  const old = $('fc').value; CLS = R.filter(r => r.data && Array.isArray(r.data.students)).map(r => model(r.data, X.filter(x => x.odabi_class_id === r.data.class.odabi_class_id))).sort((a, b) => a.name.localeCompare(b.name, 'ko')); ALL = CLS.flatMap(c => c.S); DUP = {}; ALL.forEach(s => { DUP[s.name] = (DUP[s.name] || 0) + 1; });
+  fetched = CLS.map(c => c.at).filter(Boolean).sort()[0] || null; $('fc').innerHTML = '<option value="">모든 반</option>' + CLS.map(c => '<option value="' + esc(c.id) + '">' + esc(clsName(c.name)) + '</option>').join(''); $('fc').value = CLS.some(c => c.id === old) ? old : '';
+}
+async function load(){
+  try { ids = await rows('classes?select=id,name,odabi_class_id&odabi_class_id=not.is.null'); await meta(); await open(); }
+  catch (e) { $('main').innerHTML = '<div class="load">기록을 불러오지 못했습니다. 잠시 뒤 새로 고침해 주세요.</div>'; return; }
+  if (!ids.length && !META.length) { $('main').innerHTML = '<div class="load">오다비와 연결된 반이 없습니다.</div>'; return; }
+  route(); refresh(false);
+}
+const HOUR = 3600e3;
+async function refresh(force){   // 저장본이 없거나 6시간 넘은 반만 새로 받는다(단추를 누르면 모두). 받은 기록은 서버가 학기별로 보관한다
+  if (busy) return; const need = ids.filter(c => { const m = META.find(x => x.class_id === c.id && x.odabi_class_id === c.odabi_class_id); return force || !m || Date.now() - new Date(m.updated_at).getTime() > 6 * HOUR; }); if (!need.length) return;
+  const still = () => !/&[pw]=1|#c=1/.test(location.hash); busy = true; bad = []; if (!cur && still()) overview();
+  for (const c of need) { try { const r = await api('/functions/v1/odabi_reports', {method: 'POST', body: JSON.stringify({class_id: c.id})}); if (!r.ok) throw new Error(r.status); await r.json(); } catch (e) { bad.push(c.name); } }
+  busy = false; if (!still()) return;   // 부모님께 드릴 글을 고치는 중이면 화면을 바꾸지 않는다
+  try { await meta(); await open(); } catch (e) {}
+  if (!still()) return; const pick = $('shell').classList.contains('pick'), y = scrollY; route(); if (pick) $('shell').classList.add('pick'); scrollTo(0, y);
+}
+async function toTerm(t){ TERM = t; $('ft').value = t; try { await open(); route(); } catch (e) { $('main').innerHTML = '<div class="load">기록을 불러오지 못했습니다. 잠시 뒤 새로 고침해 주세요.</div>'; } }
+$('ft').onchange = () => toTerm($('ft').value); $('q').oninput = list; $('fs').onchange = list; $('fc').onchange = () => { list(); if (!cur) { const p = $('shell').classList.contains('pick'); overview(); if (p) $('shell').classList.add('pick'); } };
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'), m = e.target.closest('.more'), t = e.target.closest('[data-term]'); if (g) { const h = '#s=' + encodeURIComponent(g.dataset.go); if (location.hash === h) route(); else location.hash = h; scrollTo(0, 0); } else if (t) { toTerm(t.dataset.term); scrollTo(0, 0); } else if (m) { m.previousElementSibling.hidden = false; m.remove(); } });
+addEventListener('hashchange', route);
+document.addEventListener('pointermove', e => { const t = e.target.closest && e.target.closest('[data-tip]'), b = $('tip'); if (!t) { b.style.display = 'none'; return; } b.textContent = t.dataset.tip; b.style.display = 'block'; b.style.left = Math.max(6, Math.min(e.clientX + 14, innerWidth - b.offsetWidth - 8)) + 'px'; b.style.top = Math.max(6, e.clientY - b.offsetHeight - 12) + 'px'; });
+if (user && token && user.role === 'admin') load();
+</script>
+</body>
+</html>
