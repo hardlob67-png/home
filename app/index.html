@@ -63,21 +63,29 @@ const W='일월화수목금토',day=d=>{const x=new Date(d+'T00:00:00');return`$
 
 // ── 성적표(그리기는 r.html 이 맡는다) ──
 // BX = 성적표 안에 그릴 칸(12-26 밤, 맨 위 줄들을 없앰): hw 과제 사진 제출 = 확인 칸 바로 밑, inst 설치·bell 알림 = 맨 아래. 단추를 누르면 r.html 이 appAct 를 부른다
-const draft={};let D=[],cur=null,clinic=null,ready=false,busy=false,kids=[],kid=null;const BX={hw:null,voca:null,inst:null,bell:null},put=(k,v)=>{const a=JSON.stringify(BX[k]),b=JSON.stringify(v);BX[k]=v;if(a!==b)show()};
-window.appAct=a=>({hw:hwOpen,voca:vocaOpen,inst:instGo,bell:bellOn,cons:consView}[a]||(()=>{}))();
+const draft={};let D=[],cur=null,clinic=null,ready=false,busy=false,kids=[],kid=null;const BX={hw:null,wrong:null,voca:null,inst:null,bell:null},put=(k,v)=>{const a=JSON.stringify(BX[k]),b=JSON.stringify(v);BX[k]=v;if(a!==b)show()};
+window.appAct=a=>{const[k,v]=a.split(':');({hw:hwOpen,voca:vocaOpen,wrong:wrongOpen,inst:instGo,bell:bellOn,cons:consView,sum:sumOpen,seq:sumSeq,back:()=>history.back()}[k]||(()=>{}))(v)};
 // 과제 검사는 수업 때 현장에서 한다. 사진 제출 칸은 최근 성적표의 과제가 미완료인 학생에게만(12-28 선생님)
 const late=()=>cur===D[0]&&(cur.checks||[]).some(c=>c[0]==='과제'&&!c[2]);
-const pv=$('#pv'),show=()=>{if(ready&&cur)pv.contentWindow.postMessage({report:{...cur,app:1,clinic:cur===D[0]?clinic:null,nm:kid.nm,kid:kid.id,chat:+kid.chat||0,cons:CS&&CS.ok&&!CS.need?1:0,hw:late()?BX.hw:null,foot:[cur===D[0]?BX.voca:null,BX.inst,BX.bell].filter(Boolean)}},location.origin)};
+const pv=$('#pv'),show=()=>{if(ready&&cur)pv.contentWindow.postMessage({report:over?over.seq?{...over.all.find(d=>+d.seq===over.seq),app:1,back:1,nm:kid.nm,kid:kid.id}:{total:1,all:over.all,nm:kid.nm,kid:kid.id,foot:[BX.wrong].filter(Boolean)}:{...cur,app:1,sum:(cur.hist||[]).filter(h=>h.me!==null&&h.me!=='').length>1?1:0,clinic:cur===D[0]?clinic:null,nm:kid.nm,kid:kid.id,chat:+kid.chat||0,cons:CS&&CS.ok&&!CS.need?1:0,hw:late()?BX.hw:null,foot:[BX.wrong,cur===D[0]?BX.voca:null,BX.inst,BX.bell].filter(Boolean)}},location.origin)};
 addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==pv.contentWindow||!e.data)return;if(e.data.ready){ready=true;show()}if(e.data.clinic)pick();if(kid&&e.data.chat)go('chat')});
-$('#seq').onchange=e=>{cur=D[e.target.selectedIndex];show()};
+$('#seq').onchange=e=>{over=null;cur=D[e.target.selectedIndex];show()};
+// 누적 성적표(12-31): over = 지금 보는 누적({all:회차 자료, seq:그 안에서 연 회차}). 휴대폰의 뒤로 단추로도 돌아온다. DB = wrong_items.sql 의 report_all
+let over=null,sumBusy=false;
+async function sumOpen(){
+  if(sumBusy)return;sumBusy=true;const k=kid,r=await rpc('report_all',APP?{p_device:mem.get('device'),p_app:k.id}:{p_key:hash(),p_app:k.id}).catch(()=>null);sumBusy=false;if(k.id!==kid.id||tab==='chat')return;
+  over={all:r&&r.ok&&r.reports.length?r.reports:D.slice().reverse()};history.pushState({sum:1},'');show();
+}
+function sumSeq(q){if(!over||!over.all.some(d=>+d.seq===+q))return;over.seq=+q;history.pushState({sum:2},'');show()}
+addEventListener('popstate',e=>{if(!over)return;const s=e.state&&e.state.sum;if(!s)over=null;else if(s===1)over.seq=0;else return;show()});
 
 // ── 형제(보호자 번호가 같으면 서버가 묶어 준다. nm = 성을 뺀 이름) ──
 const nameOf=k=>k.nm||`성적표 ${kids.indexOf(k)+1}`,mark=k=>k.reports.map(d=>d.seq).join(),seen=()=>{try{return JSON.parse(mem.get('seen'))||{}}catch(e){return{}}};
 const keyIn=t=>(/#([A-Za-z0-9]{10})(?![A-Za-z0-9])/.exec(t)||/^\s*([A-Za-z0-9]{10})\s*$/.exec(t)||[])[1];
 function use(k,keep){   // 이 아이의 성적표로 바꾼다
-  const s=keep&&cur&&cur.seq;if(kid&&kid.id!==k.id){BX.hw=BX.voca=null;const t=$('#txt');draft[kid.id]=t.value;t.value=draft[k.id]||'';t.style.height='';last='';$('#log').innerHTML='';$('#chatmsg').textContent=''/* 쓰던 글은 그 아이 것으로 남긴다 */}kid=k;D=k.reports.slice().reverse();clinic=k.clinic;const i=Math.max(0,D.findIndex(d=>d.seq===s));cur=D[i];
+  const s=keep&&cur&&cur.seq;if(kid&&kid.id!==k.id){BX.hw=BX.voca=BX.wrong=over=null;const t=$('#txt');draft[kid.id]=t.value;t.value=draft[k.id]||'';t.style.height='';last='';$('#log').innerHTML='';$('#chatmsg').textContent=''/* 쓰던 글은 그 아이 것으로 남긴다 */}kid=k;D=k.reports.slice().reverse();clinic=k.clinic;const i=Math.max(0,D.findIndex(d=>d.seq===s));cur=D[i];
   $('#seq').innerHTML=D.map(d=>`<option>${+d.seq}회차</option>`).join('');$('#seq').selectedIndex=i;
-  if(APP){mem.set('kid',k.id);const o=seen();o[k.id]=mark(k);mem.set('seen',JSON.stringify(o))}bar();hw();voca();
+  if(APP){mem.set('kid',k.id);const o=seen();o[k.id]=mark(k);mem.set('seen',JSON.stringify(o))}bar();hw();voca();wrong();
 }
 function bar(){
   const c=tab==='chat',many=kids.length>1,o=seen();$('#back').hidden=!c;$('#seq').hidden=c||!APP;$('#ttl').hidden=many;$('#ttl').textContent=c?'선생님과 채팅':'영어 성적표';$('#bar').hidden=!APP&&!many&&!c;
@@ -202,9 +210,17 @@ async function voca(){
   const d=r.days||[],run=d.every((n,i)=>!i||n===d[i-1]+1);
   put('voca',!r.ok||r.state!=='open'||!d.length?null:{h:`다음 시간 단어 시험: DAY ${d.length>1&&run?`${d[0]}~${d[d.length-1]}`:d.join(', ')}`,p:+r.got?`${r.total}단어 가운데 ${r.got}단어를 맞혔습니다.`:`시험 볼 ${r.total}단어를 휴대폰으로 연습할 수 있습니다.`,b:'단어 연습하기',act:'voca'});
 }
-function vocaOpen(){if($('#vqbox'))return;vqWho=kid;const f=document.createElement('iframe');f.id='vqbox';f.title='단어 연습';f.src='/app/voca.html';history.pushState({voca:1},'');$('#app').append(f)}
+function boxOpen(src,title){if($('#vqbox'))return;vqWho=kid;const f=document.createElement('iframe');f.id='vqbox';f.title=title;f.src=src;history.pushState({voca:1},'');$('#app').append(f)}
+const vocaOpen=()=>boxOpen('/app/voca.html','단어 연습'),wrongOpen=()=>boxOpen('/app/wrong.html','틀린 문제');
 window.vocaClose=()=>{if(history.state&&history.state.voca)history.back();else vocaShut()};
-function vocaShut(){const f=$('#vqbox');if(!f)return;try{f.contentWindow.vocaFlush()}catch(e){}f.remove();setTimeout(voca,600)}
+function vocaShut(){const f=$('#vqbox');if(!f)return;try{f.contentWindow.vocaFlush()}catch(e){}f.remove();setTimeout(()=>{voca();wrong()},600)}
+// 틀린 문제 다시 풀기(12-31): 열린 회차에 틀린 문항이 있는 학생에게만 보인다. 화면 = wrong.html, DB = wrong_items.sql, 여는 때 = exam_items.py
+const wrCall=(k,act,x)=>rpc('wr_go',{p_act:act,...(APP?{p_device:mem.get('device'),p_app:k.id}:{p_key:hash(),p_app:k.id}),...x},act==='save');
+window.wrongRpc=(act,x)=>wrCall(vqWho,act,x);
+async function wrong(){
+  const k=kid;if(!k)return;const r=await wrCall(k,'state').catch(()=>null);if(k!==kid||!r)return;
+  put('wrong',!r.ok||!r.n?null:{h:'틀린 문제 다시 풀기',p:r.left?`다시 풀 문제가 ${r.left}개 있습니다.`:`${r.n}문제를 모두 다시 맞혔습니다.`,b:r.left?'문제 풀기':'문제 보기',act:'wrong'});
+}
 addEventListener('popstate',e=>{if(!(e.state&&e.state.voca))vocaShut()});
 
 // ── 클리닉 시간 고르기 ──

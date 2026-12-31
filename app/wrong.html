@@ -1,0 +1,72 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>틀린 문제</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#0D132B;--muted:#434C5B;--line:#D5D9E0;--soft:#EEF1F5;--mark:#C4552B;--ok:#1B7A4B;--no:#A93213;color-scheme:light}
+html,body{height:100%}body{font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:18px;line-height:1.6;color:var(--ink);background:#fff;word-break:keep-all;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;text-align:left;cursor:pointer}:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+#v{max-width:480px;min-height:100dvh;margin:0 auto;display:flex;flex-direction:column}main{flex:1;padding:0 24px 28px}
+.n{font-variant-numeric:tabular-nums}ul{list-style:none}
+.bar{position:sticky;top:0;z-index:1;display:grid;grid-template-columns:auto 1fr auto;align-items:center;min-height:56px;padding:0 24px 0 12px;background:#fff;border-bottom:1px solid var(--line)}.bar b{font-size:18px}.bar span{font-size:17px}
+.bk{display:flex;align-items:center;gap:2px;min-width:44px;height:48px;padding:0 8px;font-weight:700}.bk svg{width:24px;fill:none;stroke:currentColor;stroke-width:2.2}
+h1{margin-top:26px;font-size:32px;line-height:1.25;letter-spacing:-.02em}h1+p{margin-top:6px}
+.m{display:block;height:8px;margin-top:16px;border-radius:4px;background:var(--line);overflow:hidden}.m u{display:block;height:100%;background:var(--ok)}
+.go{display:block;width:100%;min-height:56px;padding:0 18px;border-radius:6px;background:var(--ink);color:#fff;font-size:18px;font-weight:700;text-align:center}.go.sub{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}main>.go{margin-top:22px}
+.by{display:flex;gap:22px;margin-top:34px;border-bottom:1px solid var(--line)}.by button{min-height:46px;margin-bottom:-1px;font-size:18px;color:var(--muted);border-bottom:3px solid transparent}.by [aria-pressed=true]{color:var(--ink);font-weight:700;border-color:var(--ink)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;min-height:68px;padding:12px 0;border-bottom:1px solid var(--line)}.row strong{display:block;font-weight:700;line-height:1.4}.row small{display:block;font-size:16px;line-height:1.45;color:var(--muted)}.row em{font-style:normal;font-size:16px;font-weight:700;color:var(--ok)}.row em.x{color:var(--no)}.row svg{width:10px;height:16px;fill:none;stroke:var(--muted);stroke-width:2.2}
+.foot{position:sticky;bottom:0;display:grid;gap:10px;padding:12px 24px calc(16px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}.foot.two{grid-template-columns:1fr 1fr}
+/* 문제 */
+.q{padding-top:20px}.q>*+*{margin-top:14px}.qs{font-weight:700;line-height:1.5}.ps{line-height:1.75}.bx{padding:12px 14px;border:1px solid var(--ink);line-height:1.65}.bx b.t{display:block}.fn{font-size:16px;line-height:1.5;color:var(--muted)}.q img{display:block;max-width:100%}
+.opts{display:grid;gap:9px;margin-top:20px}.opt{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:start;width:100%;min-height:54px;padding:12px 14px;border:1px solid #8993A3;border-radius:8px;line-height:1.5}.opt i{font-style:normal;font-size:20px;line-height:27px}.opt em{font-style:normal;font-size:16px;font-weight:700;line-height:27px}
+.opts.five{grid-template-columns:repeat(5,1fr)}.five .opt{display:block;padding:10px 0;text-align:center}.five .opt i{font-size:24px;line-height:32px}.five .opt em{display:block;line-height:1.3;font-size:15px}
+.opt[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--soft)}.opt.yes{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok);background:#E8F3ED}.opt.yes em{color:var(--ok)}.opt.no{border-color:var(--no);background:#FBEAE4}.opt.no em{color:var(--no)}.opt:disabled{color:inherit;cursor:default}
+.why{margin-top:28px;padding-top:20px;border-top:2px solid var(--ink)}.why h2{font-size:22px;line-height:1.35}.why h2.o{color:var(--ok)}.why h2.x{color:var(--no)}.why h3{margin-top:18px;font-size:17px;color:var(--muted)}.why p{line-height:1.7}.why p.k{font-weight:700}.why p.k span{font-weight:400}.why details{margin-top:18px;border-top:1px solid var(--line)}.why summary{padding:14px 0;font-weight:700;cursor:pointer}
+.wait{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:40px 24px;text-align:center}
+</style></head><body><div id="v"></div>
+<script>
+// 틀린 문제 다시 풀기(12-31). 성적표(/app/)의 «틀린 문제 다시 풀기»로 열린다. 자료는 부모 창의 wrongRpc 로 주고받는다(서버 = wrong_items.sql 의 wr_go). 자기가 틀린 문항만 온다
+const root=document.getElementById('v'),RPC=(a,x)=>parent.wrongRpc(a,x),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),tx=s=>esc(s).replace(/&#60;(\/?[bu])&#62;/g,'<$1>').replace(/\n/g,'<br>'),CIR='①②③④⑤';
+let L=[],Q={},view={n:'home'},by='r',run=null;   // L = 틀린 문항 목록, Q['반|회차'] = 그 회차 원문
+const rk=o=>o.c+'|'+o.s,left=()=>L.filter(o=>!o.ok),exam=o=>`${o.s}회차${o.t?' '+o.t:''}`,no=o=>{const m=/^서(.+)$/.exec(o.no);return m?`서답형 ${m[1]}번`:`${o.no}번`};
+const groups=()=>{const G=new Map();for(const o of L){const k=by==='r'?rk(o):o.ty,g=G.get(k)||G.set(k,{k,h:by==='r'?exam(o):o.ty,d:by==='r'?o.d:'',q:[]}).get(k);g.q.push(o)}return[...G.values()].sort((a,b)=>by==='r'?0:b.q.length-a.q.length)};
+const ARR='<svg viewBox="0 0 10 16" aria-hidden="true"><path d="m1.500 1.500 6.500 6.500-6.500 6.500"/></svg>',BACK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg>';
+const bar=(t,r='')=>`<header class="bar"><button class="bk" data-a="back" aria-label="뒤로">${BACK}</button><b>${t}</b><span class="n">${r}</span></header>`,foot=(...b)=>`<footer class="foot${b.length>1?' two':''}">${b.map(([a,t,c])=>`<button class="go ${c||''}" data-a="${a}">${t}</button>`).join('')}</footer>`;
+const done=q=>{const k=q.filter(o=>o.ok).length;return k===q.length?`${q.length}문제 모두 다시 맞힘`:k?`${q.length}문제 가운데 ${k}문제 다시 맞힘`:`${q.length}문제`};
+const go=v=>{view=v;history.pushState(v,'');draw();scrollTo(0,0)};addEventListener('popstate',e=>{view=e.state||{n:'home'};if(view.n==='q'&&!run)view={n:'home'};draw();scrollTo(0,0)});
+
+// 정답이 동그라미 번호뿐이면 고르는 문제, 아니면 쓰는 문제
+const ask=t=>{const k=t.key.length===1&&/^[①-⑤](, [①-⑤])*$/.test(t.key[0])?[...t.key[0]].filter(c=>CIR.includes(c)).map(c=>CIR.indexOf(c)+1):null;return{ans:k,many:!!k&&(k.length>1||/모두|두 개|2개/.test((t.b||[]).filter(b=>b[0]==='q').map(b=>b[1]).join(' '))),c:((t.b||[]).find(b=>b[0]==='c')||[])[1]}};
+const block=([k,v])=>k==='c'?'':k==='img'?(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v)?`<img src="${v}" alt="도표">`:''):k==='x'?(i=>`<div class="bx">${i?`<b class="t">&lt;${tx(v.slice(0,i))}&gt;</b>`:''}${tx(v.slice(i+1))}</div>`)(v.indexOf('|')):`<p class="${{q:'qs',s:'qs',n:'fn'}[k]||'ps'}">${tx(v)}</p>`;
+const mine=p=>{const v=String(p??'').trim();if(!v)return'';const a=v.split(/[,\s]+/);return a.every(x=>/^[1-5]$/.test(x))?a.map(x=>CIR[x-1]).join(', '):v};
+const P={
+home(){const n=L.length,k=n-left().length;
+ return`<header class="bar"><button class="bk" data-a="close">${BACK}성적표</button></header><main><h1>틀린 문제</h1><p class="n">${k===n?`${n}문제를 모두 다시 맞혔습니다.`:k?`${n}문제 가운데 ${k}문제를 다시 맞혔습니다.`:`다시 풀 문제가 ${n}개 있습니다.`}</p><span class="m"><u style="width:${k/n*100}%"></u></span>${k<n?`<button class="go" data-a="rest">${k?`남은 ${n-k}문제 풀기`:'다시 풀기'}</button>`:'<button class="go sub" data-a="all">처음부터 다시 풀기</button>'}
+ <div class="by" role="group" aria-label="묶는 방법"><button data-a="by" data-k="r" aria-pressed="${by==='r'}">회차별</button><button data-a="by" data-k="t" aria-pressed="${by==='t'}">유형별</button></div>${groups().map(g=>`<button class="row n" data-a="group" data-k="${esc(g.k)}"><span><strong>${esc(g.h)}</strong><small>${g.d?esc(g.d)+', ':''}${done(g.q)}</small></span>${ARR}</button>`).join('')}</main>`},
+group(){const g=groups().find(g=>g.k===view.k);if(!g){view={n:'home'};return P.home()}
+ return bar(esc(g.h),'')+`<main>${g.q.map((o,i)=>`<button class="row n" data-a="one" data-i="${i}"><span><strong>${by==='r'?no(o):`${exam(o)} ${no(o)}`}</strong><small>${by==='r'?esc(o.ty)+', ':''}${o.m}점 중 ${o.g}점</small></span>${o.ok?'<em>다시 맞힘</em>':o.ok===false?'<em class="x">또 틀림</em>':ARR}</button>`).join('')}</main>`+foot(['seq',g.q.some(o=>!o.ok)&&g.q.some(o=>o.ok)?`남은 ${g.q.filter(o=>!o.ok).length}문제 풀기`:'차례로 풀기'])},
+q(){const o=run.q[run.at],t=(Q[rk(o)]||{})[o.j],top=bar(`${exam(o)} ${no(o)}`,`${run.at+1} / ${run.q.length}`);
+ if(!t)return top+(run.err?'<div class="wait"><p>문제를 불러오지 못했습니다.</p><button class="go" data-a="again">다시 불러오기</button></div>':'<div class="wait" role="status"><p>문제를 불러오는 중입니다.</p></div>');
+ const a=ask(t),d=run.done,s=run.pick,C=a.c||(a.ans?['','','','','']:[]),win=d&&run.win;
+ const opt=a.ans?`<div class="opts${a.c?'':' five'}" role="group" aria-label="답 고르기">${C.map((c,i)=>{const r=a.ans.includes(i+1),p=s.includes(i+1);return`<button class="opt${d?r?' yes':p?' no':'':''}" data-a="pick" data-i="${i+1}" aria-label="${i+1}번" ${a.many&&!d?`aria-pressed="${p}"`:''}${d?' disabled':''}><i>${CIR[i]}</i>${a.c?`<span>${tx(String(c).replace(/^\s*[①-⑤]\s*/,''))}</span>`:''}${d&&(r||p)?`<em>${r?'정답':'고른 답'}</em>`:''}</button>`}).join('')}</div>`:'';
+ const old=mine(t.pick),why=d?`<div class="why" role="status">${a.ans?`<h2 class="${win?'o':'x'}">${win?'맞았습니다':'틀렸습니다'}</h2>`:'<h2>정답</h2>'}${a.ans&&win?'':`<p class="k">${a.ans?'정답 ':''}${t.key.map(k=>tx(k).replace(/ \(인정: .*\)$/,m=>`<span>${m}</span>`)).join('<br>')}</p>`}${old?`<h3>${a.ans?'시험 때 고른 답':'시험 때 쓴 답'}</h3><p>${tx(old)}</p>`:''}${t.exp?`<h3>해설</h3><p>${tx(t.exp)}</p>`:''}${t.ko?`<details><summary>해석 보기</summary><p>${tx(t.ko)}</p></details>`:''}</div>`:'';
+ const last=run.at+1===run.q.length;
+ return top+`<main><div class="q">${t.b?t.b.map(block).join(''):`<p class="qs">시험지에서 ${exam(o)} ${no(o)} 문제를 다시 풀어 보세요.</p><p class="ps">${esc(o.ty)} 문제입니다. ${a.ans?'답을 고르면 해설이 나옵니다.':'답을 쓴 다음 정답과 견주어 보세요.'}</p>`}</div>${opt}${why}</main>`+(d?a.ans?foot(['next',last?'마치기':'다음 문제']):foot(['self0','틀렸음','sub'],['self1','맞았음']):a.ans?a.many?foot(['check',s.length?`${s.map(i=>CIR[i-1]).join(' ')} 확인`:'답을 모두 고르세요',s.length?'':'sub']):'':foot(['show','정답 확인']))}};
+const draw=()=>{root.innerHTML=(P[view.n]||P.home)()};
+
+// 푼 결과는 바로 보내고, 못 보낸 것은 다음 것과 함께 다시 보낸다
+let pend=[],busy=false;
+const flush=async()=>{if(busy||!pend.length)return;busy=true;const x=pend[0];let r=null;try{r=await RPC('save',{p_c:x.c,p_seq:x.s,p_j:x.j,p_ok:x.ok})}catch(e){}busy=false;if(!r)return;pend.shift();if(pend.length)flush()};
+window.vocaFlush=()=>{for(const x of pend.splice(0))RPC('save',{p_c:x.c,p_seq:x.s,p_j:x.j,p_ok:x.ok}).catch(()=>{})};
+const mark=w=>{const o=run.q[run.at];o.ok=w;pend=pend.filter(x=>rk(x)!==rk(o)||x.j!==o.j);pend.push({c:o.c,s:o.s,j:o.j,ok:w});flush()};
+const load=async()=>{const me=run,o=run.q[run.at],k=rk(o);run.err=false;if(Q[k])return;let r=null;try{r=await RPC('round',{p_c:o.c,p_seq:o.s})}catch(e){}if(r&&r.ok)Q[k]=r.q;else me.err=true;if(run===me&&view.n==='q')draw()};
+const deal=()=>{run.pick=[];run.done=run.win=false;load()},start=q=>{if(!q.length)return;run={q,at:0};deal();go({n:'q'})};
+const judge=()=>{const o=run.q[run.at],a=ask(Q[rk(o)][o.j]).ans;run.done=true;run.win=a.length===run.pick.length&&a.every(i=>run.pick.includes(i));mark(run.win);draw();root.querySelector('.why').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+const next=()=>{if(++run.at<run.q.length){deal();draw();scrollTo(0,0)}else{run=null;history.back()}},inG=()=>groups().find(g=>g.k===view.k).q;
+const A={back:()=>history.back(),close:()=>parent.vocaClose(),by:d=>{by=d.k;draw()},group:d=>go({n:'group',k:d.k}),rest:()=>start(left()),all:()=>start([...L]),one:d=>start([inG()[+d.i]]),seq:()=>{const q=inG(),r=q.filter(o=>!o.ok);start(r.length?r:q)},
+pick:d=>{if(run.done)return;const i=+d.i,o=run.q[run.at];if(ask(Q[rk(o)][o.j]).many){run.pick=run.pick.includes(i)?run.pick.filter(x=>x!==i):[...run.pick,i].sort();draw()}else{run.pick=[i];judge()}},
+check:()=>{if(run.pick.length)judge()},show:()=>{run.done=true;draw();root.querySelector('.why').scrollIntoView({block:'start'});scrollBy(0,-64)},self0:()=>{mark(false);next()},self1:()=>{mark(true);next()},next,again:()=>{run.err=false;draw();load()}};
+root.onclick=e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset)};
+const wait=(t,b)=>{root.innerHTML=`<header class="bar"><button class="bk" data-a="close">${BACK}성적표</button></header><div class="wait" role="status"><p>${t}</p>${b?'<button class="go" data-a="load">다시 불러오기</button>':''}</div>`};
+A.load=async()=>{wait('문제를 불러오는 중입니다.');const r=await RPC('load').catch(()=>null);if(!r||!r.ok){wait('불러오지 못했습니다. 인터넷 연결을 확인해 주세요.',1);return}if(!r.n){wait('다시 풀 문제가 없습니다.');return}L=r.list;view={n:'home'};history.replaceState(view,'');draw()};
+A.load();
+</script></body></html>
