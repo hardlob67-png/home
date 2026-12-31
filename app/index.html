@@ -27,6 +27,11 @@ button{min-height:48px;padding:0 20px;border:0;border-radius:6px;background:var(
 ol{list-style:none;counter-reset:n}li{counter-increment:n;display:flex;gap:14px;padding:13px 0;border-bottom:1px solid var(--line);font-size:16px;line-height:1.5}
 li::before{content:counter(n);font-weight:700;color:var(--mark)}li svg{display:inline-block;width:19px;height:21px;vertical-align:-4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #how button{width:100%;margin-top:16px}.plain{background:#fff;color:var(--ink);border:1px solid var(--ink)}
+/* 아이폰 추가 안내(12-31): 버전마다 누를 자리가 달라 그림 세 칸과 화살표로 보여 준다 */
+#how.pic{max-height:92%;padding:16px 20px calc(10px + env(safe-area-inset-bottom))}#how .hd{display:flex;align-items:center;justify-content:space-between;font-size:19px;font-weight:700}#how .hd button{width:auto;min-height:44px;margin:0 -10px 0 0;padding:0 10px;background:none;border:0;color:var(--ink);font-size:16px}
+.g li{display:grid;grid-template-columns:152px minmax(0,1fr);gap:14px;align-items:center;padding:12px 0;font-size:17px;line-height:1.45}.g li::before{content:none}.g small{display:block;margin-top:4px;font-size:15px;color:#434C5B}
+.pc{position:relative;height:100px;padding:9px;border:1px solid #AEB8C6;border-radius:12px;background:#E9ECF1;overflow:hidden;font-size:13px;line-height:1.2;color:var(--ink)}.pc>div{display:flex;align-items:center;justify-content:space-between;gap:5px;height:34px;padding:0 7px;border-radius:9px;background:#fff;white-space:nowrap}.pc>div+div{margin-top:12px}.pc>div:only-child{margin-top:23px}.pc .top i{width:44px}.pc .bar{border-radius:17px;padding:0 5px;color:#434C5B}.pc i{display:grid;place-items:center;width:30px;height:28px;font-style:normal;font-weight:700}.pc svg,#how .pt svg{flex:none;width:17px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.pc .hit{background:#FBE6DC;box-shadow:0 0 0 2.5px var(--mark);border-radius:9px;color:var(--ink);font-weight:700}.pc img{width:24px;height:24px;border-radius:6px}.pc s{width:32px;height:19px;border-radius:10px;background:radial-gradient(circle at 22px 50%,#fff 7px,#1B7A4B 7.5px)}
+#how .pt{display:flex;align-items:center;gap:8px;padding:10px 0 2px;font-size:16px;font-weight:700;color:#A93213}#how .pt.r{flex-direction:row-reverse}#how .pt.m{justify-content:center}#how .pt svg{width:22px;height:26px;stroke-width:3;animation:dn 1s ease-in-out infinite alternate}@keyframes dn{to{transform:translateY(6px)}}@media(prefers-reduced-motion:reduce){#how .pt svg{animation:none}}
 iframe{flex:1;width:100%;border:0;min-height:0}
 #chat{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg)}#log{flex:1;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:4px}
 #log .d{align-self:center;margin:12px 0 6px;font-size:15px;color:var(--muted)}#log .m{max-width:82%;padding:9px 13px;border-radius:10px;background:#fff;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}#log .me{align-self:flex-end;background:var(--ink);color:#fff}#log .t{align-self:flex-start;font-size:14px;color:var(--muted);margin-bottom:8px}#log .t.r{align-self:flex-end}
@@ -121,6 +126,14 @@ async function sib(p){   // 이미 이어진 휴대폰에 다른 아이를 더�
   if(r.need==='pin'||r.need==='wrong'){pin(r.need,sib,back);return}
   did=r.need?{h:'추가할 수 없습니다',p:LOCK}:r.added?{h:'추가했습니다',p:'홈 화면의 영어 성적표 아이콘으로 여세요.'}:{h:'더 추가할 수 없습니다',p:'선생님께 문의해 주세요.'};back();if(r.added&&ask){const a=ask;ask=null;a.prompt()}
 }
+// 사파리 기본 화면에서 공유 단추가 있는 곳: 27 = 주소창 왼쪽 메뉴, 26 = 오른쪽 점 세 개, 18 이하 = 아래 가운데. 운영 체제 번호는 18 로 굳어 있어 Version/ 을 본다. 아이패드와 다른 브라우저는 자리가 달라 화살표를 빼고 공유 단추만 알려 준다
+function iosHow(){
+  const u=navigator.userAgent,v=+(/Version\/(\d+)/.exec(u)||[])[1]||0,at=!/iPhone/.test(u)||!v||/CriOS|FxiOS|EdgiOS|GSA|Whale/.test(u)?'':v>=27?'l':v===26?'r':'m',
+    menu='<svg viewBox="0 0 20 22" aria-hidden="true"><path d="M3 5h14M3 11h14M3 17h14"/></svg>',dots='<svg viewBox="0 0 20 22" aria-hidden="true"><path d="M3 11h.01M10 11h.01M17 11h.01" stroke-width="3.500"/></svg>',plus='<svg viewBox="0 0 20 22" aria-hidden="true"><path d="M4 3h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM10 7v8M6 11h8"/></svg>',down='<svg viewBox="0 0 20 22" aria-hidden="true"><path d="M4 8l6 6 6-6"/></svg>',arrow='<svg viewBox="0 0 20 24" aria-hidden="true"><path d="M10 2v19M3 14l7 7 7-7"/></svg>',
+    pop=`<div class="hit"><span>공유</span>${SHARE}</div>`,p1=at==='l'?`${pop}<div class="bar"><i class="hit">${menu}</i><span>주소창</span><i></i></div>`:at==='r'?`${pop}<div class="bar"><i></i><span>주소창</span><i class="hit">${dots}</i></div>`:at==='m'?`<div class="bar"><i></i><span>주소창</span><i></i></div><div><i></i><i class="hit">${SHARE}</i><i></i></div>`:`<div class="hit"><span>공유</span>${SHARE}</div>`,
+    t1=at==='l'||at==='r'?`주소창 ${at==='l'?'왼쪽 메뉴':'오른쪽 점 세 개'}를 누르고 <b>공유</b>를 누릅니다.<small>공유 단추가 바로 보이면 그것을 누르세요.</small>`:at==='m'?'화면 아래 가운데 <b>공유</b> 단추를 누릅니다.':'주소창 옆이나 화면 위의 <b>공유</b> 단추를 누릅니다.';
+  return`<div class="hd"><span>홈 화면에 추가하기</span><button>닫기</button></div><ol class="g"><li><div class="pc" aria-hidden="true">${p1}</div><span>${t1}</span></li><li><div class="pc" aria-hidden="true"><div><span>더 보기</span>${down}</div><div class="hit"><span>홈 화면에 추가</span>${plus}</div></div><span><b>홈 화면에 추가</b>를 누릅니다.<small>안 보이면 목록을 내리거나 더 보기를 누르세요.</small></span></li><li><div class="pc" aria-hidden="true"><div class="top"><img src="/app/icon-192.png" alt=""><i class="hit">추가</i></div>${at==='m'?'':'<div><span>웹 앱으로 열기</span><s></s></div>'}</div><span>오른쪽 위 <b>추가</b>를 누르면 끝입니다.${at==='m'?'':'<small>웹 앱으로 열기는 켜 둡니다.</small>'}</span></li></ol>${at?`<p class="pt ${at}">${arrow}<span>먼저 이 아래를 누르세요</span></p>`:''}`;
+}
 async function instGo(){
   const h=$('#how');if(!h.hidden){h.hidden=true;return}
   if(view.sib){
@@ -129,9 +142,9 @@ async function instGo(){
   mem.set('key',hash());   // 안드로이드는 아이콘이 이 열쇠를 이어받는다
   if(ask){const a=ask;ask=null;await a.prompt();return}
   h.innerHTML=/KAKAOTALK|NAVER\(inapp|Instagram|FBA[NV]/i.test(navigator.userAgent)?'<p>이 화면에서는 설치할 수 없습니다. 문자에 있는 링크를 눌러 주세요.</p>':IOS?
-    `<ol><li><span>공유 단추 ${SHARE} 를 누릅니다. 안 보이면 점 세 개 단추를 먼저 누르세요.</span></li><li><span>목록을 내려 <b>홈 화면에 추가</b>를 누릅니다.</span></li><li><span><b>웹 앱으로 열기</b>가 보이면 켜 두고 <b>추가</b>를 누릅니다.</span></li><li><span>홈 화면에 생긴 아이콘으로 엽니다.</span></li></ol>`:
+    iosHow():
     `<ol><li><span>인터넷 앱의 메뉴를 엽니다.</span></li><li><span><b>홈 화면에 추가</b> 또는 <b>앱 설치</b>를 누릅니다.</span></li><li><span>홈 화면에 생긴 아이콘으로 엽니다.</span></li></ol>`;
-  h.innerHTML+='<button class="plain">접기</button>';h.querySelector('button').onclick=()=>{h.hidden=true};h.hidden=false;
+  h.classList.toggle('pic',!!h.querySelector('.g'));if(!h.querySelector('.g'))h.innerHTML+='<button class="plain">접기</button>';h.querySelector('button').onclick=()=>{h.hidden=true};h.hidden=false;
 }
 
 // ── 2) 홈 화면 아이콘으로 열었을 때 ──
