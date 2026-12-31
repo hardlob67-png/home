@@ -1017,7 +1017,7 @@ function logout(){ qhubLogoutAll(); sessionStorage.clear(); location.href='index
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous">
 </script>
 <script>
 const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY, {global:{headers:_token?{Authorization:'Bearer '+_token}:{}}});
