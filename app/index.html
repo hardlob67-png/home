@@ -6,10 +6,10 @@
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 document.write('<link rel="manifest" href="/app/'+(IOS?'manifest-ios':'manifest')+'.json">');
 </script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
 <style>*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
 :root{--ink:#0D132B;--muted:#5A6474;--line:#D5D9E0;--bg:#E9ECF1;--mark:#C4552B}
-html,body{height:100%}body{font-family:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:17px;line-height:1.6;color:var(--ink);background:var(--bg);word-break:keep-all;-webkit-text-size-adjust:100%}
+html,body{height:100%}body{font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:17px;line-height:1.6;color:var(--ink);background:var(--bg);word-break:keep-all;-webkit-text-size-adjust:100%}
 button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:48px;padding:0 20px;border:0;border-radius:6px;background:var(--ink);color:#fff;font-weight:700;cursor:pointer}button:disabled{opacity:.45}
 :focus-visible{outline:3px solid var(--mark);outline-offset:2px}
@@ -17,6 +17,8 @@ button{min-height:48px;padding:0 20px;border:0;border-radius:6px;background:var(
 #page img{width:64px;height:64px;border-radius:14px}h1{font-size:28px;line-height:1.3;letter-spacing:-.02em;margin:20px 0 8px}h2{font-size:22px;line-height:1.35}
 #page p{color:var(--muted)}#page button{width:100%;margin-top:28px;font-size:18px}
 #page input{width:100%;height:50px;margin-top:24px;padding:0 14px;border:1px solid var(--muted);border-radius:6px;font-size:16px}#page input+button{margin-top:10px}
+#cs h1{margin-top:0}#cs h1+dl{margin-top:20px;padding-top:18px;border-top:2px solid var(--ink)}#cs .go{position:sticky;bottom:0;margin:8px -24px 0;padding:4px 24px calc(14px + env(safe-area-inset-bottom));background:#fff}#cs section{padding:20px 0 6px;margin-top:22px;border-top:2px solid var(--ink)}#cs h2{font-size:20px}#cs dl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:12px 0 4px;font-size:16px;line-height:1.5}#cs dt{font-weight:700;white-space:nowrap}#cs dd b,#cs h2+p b{font-size:18px;color:var(--ink)}#cs section p{margin-top:8px;font-size:16px}
+#page #cs label{display:flex;gap:12px;align-items:center;min-height:52px;margin-top:12px;padding:8px 14px;border:1px solid var(--muted);border-radius:6px;font-weight:700;cursor:pointer}#page #cs input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--ink)}#cs a{display:inline-block;margin-top:20px;padding:8px 0;color:inherit;font-weight:700;text-underline-offset:4px}#page #cs button{margin-top:14px}#cs [role=alert]{margin-top:10px;color:#A93213}
 #app{position:relative;display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:480px;margin:0 auto;background:#fff;overflow:hidden}
 #bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 24px;background:var(--ink);color:#fff}#bar b{font-size:17px;line-height:44px}
 #bar select,#back{min-height:44px;min-width:0;padding:0 12px;border:1px solid #6B7690;border-radius:6px;background:var(--ink);color:#fff;font-size:16px}#back{flex:none}
@@ -44,6 +46,7 @@ iframe{flex:1;width:100%;border:0;min-height:0}
  <div id="how" role="dialog" aria-label="홈 화면에 추가하는 방법" hidden></div>
  <iframe id="hwbox" title="과제 사진 제출" allow="camera; screen-wake-lock" hidden></iframe>
 </div>
+<script src="/consent.js"></script>
 <script>
 // 성적표 앱(12-26). 문자 링크(/app/#열쇠 10자)를 인터넷 앱에서 열면 성적표가 바로 보이고, 위의 설치 줄로 홈 화면에 둘 수 있다.
 // 아이콘으로 처음 열 때 링크 열쇠가 이 휴대폰 열쇠로 바뀐다. 채팅과 지난 회차는 설치한 앱에서만 보인다. DB = report_app_3.sql
@@ -61,10 +64,10 @@ const W='일월화수목금토',day=d=>{const x=new Date(d+'T00:00:00');return`$
 // ── 성적표(그리기는 r.html 이 맡는다) ──
 // BX = 성적표 안에 그릴 칸(12-26 밤, 맨 위 줄들을 없앰): hw 과제 사진 제출 = 확인 칸 바로 밑, inst 설치·bell 알림 = 맨 아래. 단추를 누르면 r.html 이 appAct 를 부른다
 const draft={};let D=[],cur=null,clinic=null,ready=false,busy=false,kids=[],kid=null;const BX={hw:null,voca:null,inst:null,bell:null},put=(k,v)=>{const a=JSON.stringify(BX[k]),b=JSON.stringify(v);BX[k]=v;if(a!==b)show()};
-window.appAct=a=>({hw:hwOpen,voca:vocaOpen,inst:instGo,bell:bellOn}[a]||(()=>{}))();
+window.appAct=a=>({hw:hwOpen,voca:vocaOpen,inst:instGo,bell:bellOn,cons:consView}[a]||(()=>{}))();
 // 과제 검사는 수업 때 현장에서 한다. 사진 제출 칸은 최근 성적표의 과제가 미완료인 학생에게만(12-28 선생님)
 const late=()=>cur===D[0]&&(cur.checks||[]).some(c=>c[0]==='과제'&&!c[2]);
-const pv=$('#pv'),show=()=>{if(ready&&cur)pv.contentWindow.postMessage({report:{...cur,app:1,clinic:cur===D[0]?clinic:null,nm:kid.nm,kid:kid.id,chat:+kid.chat||0,hw:late()?BX.hw:null,foot:[cur===D[0]?BX.voca:null,BX.inst,BX.bell].filter(Boolean)}},location.origin)};
+const pv=$('#pv'),show=()=>{if(ready&&cur)pv.contentWindow.postMessage({report:{...cur,app:1,clinic:cur===D[0]?clinic:null,nm:kid.nm,kid:kid.id,chat:+kid.chat||0,cons:CS&&CS.ok&&!CS.need?1:0,hw:late()?BX.hw:null,foot:[cur===D[0]?BX.voca:null,BX.inst,BX.bell].filter(Boolean)}},location.origin)};
 addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==pv.contentWindow||!e.data)return;if(e.data.ready){ready=true;show()}if(e.data.clinic)pick();if(kid&&e.data.chat)go('chat')});
 $('#seq').onchange=e=>{cur=D[e.target.selectedIndex];show()};
 
@@ -126,10 +129,10 @@ async function instGo(){
 // ── 2) 홈 화면 아이콘으로 열었을 때 ──
 function link(msg){   // 아이폰이 열쇠를 넘겨주지 않았을 때 쓰는 길
   page(LOGO+'<h1>성적표를 이어 주세요</h1><p>'+msg+'</p><input id="url" aria-label="문자로 받은 링크" placeholder="문자로 받은 링크 붙여 넣기" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="go">잇기</button>');
-  $('#go').onclick=()=>{const v=$('#url').value,k=keyIn(v);if(k)app(k).catch(oops);else link('링크가 맞지 않습니다. 문자에 있는 링크를 길게 눌러 복사한 뒤 붙여 넣어 주세요.')};
+  $('#go').onclick=()=>{const v=$('#url').value,k=keyIn(v);if(k)app(k).then(()=>consLook()).catch(oops);else link('링크가 맞지 않습니다. 문자에 있는 링크를 길게 눌러 복사한 뒤 붙여 넣어 주세요.')};
 }
 async function app(typed,want,code){   // typed = 붙여 넣은 열쇠, want = 알림을 눌러 열었을 때 'chat' 또는 'report'
-  if(!typed&&!$('#page').hidden&&$('#pin'))return;   // 번호를 넣는 중이면 그대로 둔다
+  if(!typed&&!$('#page').hidden&&$('#pin,#cs'))return;   // 번호를 넣거나 동의를 묻는 중이면 그대로 둔다
   while(busy&&typed)await new Promise(f=>setTimeout(f,100));if(busy)return;busy=true;
   try{
     const dk=devKey(),was=mem.get('linked'),q=(k,c)=>rpc('report_app_open',{p_device:dk,p_key:k,p_pin:c||null});let k=typed||mem.get('key')||(was?null:hash()),r=await q(k,code);
@@ -224,7 +227,35 @@ function pick(msg){
 }
 
 const oops=()=>{if($('#app').hidden){page(LOGO+'<h1>불러오지 못했습니다</h1><p>인터넷 연결을 확인하고 다시 열어 주세요.</p><button id="re">다시 불러오기</button>');$('#re').onclick=()=>start()}};
-const start=()=>(APP?app():web()).catch(oops);
+// ── 개인정보 동의(2026-12-31). 성적을 받아 오기 전에 묻는다. DB = report_consent.sql. 그 함수가 아직 없으면 묻지 않고 전처럼 연다 ──
+// 동의 글과 판(CV) = /consent.js. 문자로 보낸 동의 링크(/c)에서 이미 동의했으면 여기서는 묻지 않는다
+let CS=null,csNew=false;
+const consCall=(act,promo)=>rpc('report_consent',{p_act:act,p_key:APP?mem.get('key')||(mem.get('linked')?null:hash()):hash(),p_device:mem.get('device'),p_ver:CV,p_promo:!!promo});
+const consTag=()=>CV+':'+(APP?'app':hash()),WAIT='<p role="status">불러오는 중입니다.</p>',POLICY='<a href="/privacy.html" target="_blank" rel="noopener">개인정보 처리방침 보기</a>';
+async function gate(){
+  csNew=false;if(typeof CV==='undefined'||!APP&&!hash()||mem.get('cons')===consTag())return;
+  const h=location.hash,r=await consCall('state').catch(()=>null);if(location.hash!==h)return new Promise(()=>{});   // 그 사이 다른 링크로 옮겼으면 그쪽이 이어 간다
+  if(!r||!r.ok)return;CS=r;csNew=true;if(r.need)await consAsk();mem.set('cons',consTag());
+}
+async function consLook(){   // 이미 동의한 휴대폰은 성적표를 먼저 열고 뒤에서 확인한다(형제가 늘었거나 다른 휴대폰에서 철회한 때)
+  if(typeof CV==='undefined'||csNew||$('#app').hidden)return;const r=await consCall('state').catch(()=>null);if(!r||!r.ok||$('#app').hidden)return;
+  const had=CS;CS=r;if(r.need){mem.set('cons',null);await consAsk();mem.set('cons',consTag());shell()}else if(!had)show();
+}
+const consAsk=()=>new Promise(ok=>{
+  page(consText('성적표를 보기 전에<br>확인해 주세요','동의하고 성적표 보기'));scrollTo(0,0);   // 단추 한 번이면 끝난다. 홍보 문자는 여기서 묻지 않는다(맨 아래 «개인정보»에서 켜고 끔)
+  const b=$('#cgo');b.onclick=async()=>{b.disabled=true;const r=await consCall('agree').catch(()=>null);
+    if(!r||!r.ok||r.need){b.disabled=false;$('#cmsg').textContent='저장하지 못했습니다. 다시 눌러 주세요.';return}CS=r;page(WAIT);ok()};
+});
+function consView(){
+  if(!CS||!CS.ok)return;const x=new Date(CS.at),at=isNaN(x)||!CS.at?'':`${x.getFullYear()}년 ${x.getMonth()+1}월 ${x.getDate()}일에 `;
+  page(`<div id="cs"><h1>개인정보 동의</h1><p>성적표 서비스 이용에 ${at}동의하셨습니다.</p><section><h2>새 강의 안내 문자 (선택)</h2><p>방학 특강과 새 강의를 알리는 홍보 문자입니다. <b>수강이 끝난 날부터 1년</b>까지 보내 드립니다.</p><label><input type="checkbox" id="cp"${CS.promo?' checked':''}>홍보 문자를 받겠습니다</label></section>${POLICY}<p id="cmsg" role="alert"></p><button id="cb">성적표로 돌아가기</button><button id="cw" class="plain">동의 철회하기</button></div>`);scrollTo(0,0);
+  const p=$('#cp'),m=$('#cmsg'),w=$('#cw');$('#cb').onclick=()=>shell();
+  p.onchange=async()=>{const v=p.checked;p.disabled=true;m.textContent='';const r=await consCall('promo',v).catch(()=>null);p.disabled=false;if(r&&r.ok&&!!r.promo===v)CS=r;else{p.checked=!v;m.textContent='저장하지 못했습니다. 잠시 뒤에 다시 눌러 주세요.'}};
+  let sure=false;w.onclick=async()=>{if(!sure){sure=true;m.textContent='철회하면 다시 동의할 때까지 성적표가 열리지 않습니다.';w.textContent='철회합니다';return}
+    w.disabled=true;const r=await consCall('withdraw').catch(()=>null);if(!r||!r.ok){w.disabled=false;m.textContent='철회하지 못했습니다. 다시 눌러 주세요.';return}CS=null;mem.set('cons',null);
+    page('<div id="cs"><h1>동의를 철회했습니다</h1><p>저장된 정보까지 지우기를 원하시면 선생님께 말씀해 주세요.</p><button id="cb" class="plain">다시 동의하고 보기</button></div>');$('#cb').onclick=()=>{page(WAIT);start()}};
+}
+const start=()=>gate().then(()=>APP?app():web()).then(consLook).catch(oops);
 if(APP)document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#app').hidden&&$('#pick').hidden&&$('#hwbox').hidden&&!$('#vqbox'))start()});else addEventListener('hashchange',()=>{$('#app').hidden=true;start()});   // 다른 링크로 옮겼으면 앞 성적표를 남기지 않는다
 start();
 </script></body></html>

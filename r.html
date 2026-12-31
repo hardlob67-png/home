@@ -1,13 +1,13 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>이현우 영어 성적표</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
 <style>*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:17px;line-height:1.6;color:var(--ink);background:var(--bg);word-break:keep-all;-webkit-text-size-adjust:100%}
+body{font-family:Pretendard,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:17px;line-height:1.6;color:var(--ink);background:var(--bg);word-break:keep-all;-webkit-text-size-adjust:100%}
 #r{max-width:480px;margin:0 auto;background:#fff;min-height:100vh}
 section{padding:0 24px}h2{font-size:20px;font-weight:700;line-height:1.3}
 b,.num,dd,td{font-variant-numeric:tabular-nums}ul{list-style:none}
 svg text{font-family:inherit}
-footer{display:flex;justify-content:space-between;padding:26px 24px 34px;margin-top:44px;font-weight:700}footer a{color:inherit}
-:root{--ink:#0D132B;--muted:#5A6474;--line:#D5D9E0;--bg:#E9ECF1;--mark:#C4552B}
+footer{display:flex;justify-content:space-between;padding:26px 24px 34px;margin-top:44px;font-weight:700}footer a{color:inherit}footer button{margin:-12px -10px;padding:12px 10px;border:0;background:none;color:inherit;font:inherit;font-weight:500;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+:root{--ink:#0D132B;--muted:#434C5B;--line:#D5D9E0;--bg:#E9ECF1;--mark:#C4552B}
 header{background:var(--ink);color:#fff;padding:40px 24px 26px}header p{font-size:17px}header h1{font-size:44px;line-height:1.15;letter-spacing:-.03em}
 .hero{display:flex;justify-content:space-between;align-items:flex-end;padding-top:30px;padding-bottom:24px}.num b{font-size:116px;line-height:.86;letter-spacing:-.06em;font-weight:700}.num span{font-size:22px;font-weight:500;margin-left:8px}
 dl{text-align:right}dl div{display:flex;gap:14px;justify-content:flex-end;align-items:baseline}dt{color:var(--muted);font-size:16px}dd{font-size:24px;font-weight:700}
@@ -40,7 +40,14 @@ header.talk{display:flex;justify-content:space-between;align-items:center;gap:12
 .note{padding-top:22px;padding-bottom:20px}.note h2{font-size:16px}.note svg{width:24px;height:18px;margin:10px 0 8px}.note blockquote{font-size:19px;line-height:1.6}.note.more blockquote{font-size:17px;line-height:1.65}.note .by{margin-top:10px;font-size:17px}.trend{padding-top:22px}.trend svg{margin-top:2px}footer{margin-top:26px;padding:18px 24px 22px}.foot{padding-top:18px}
 :focus-visible{outline:3px solid var(--mark);outline-offset:2px}
 
-#r .num.long b{font-size:82px}#r .none{font-size:22px;font-weight:700;line-height:1.4}.msg{padding:90px 24px;text-align:center;font-size:18px}.msg b{display:block;font-size:22px;margin-bottom:8px}</style></head>
+#r .num.long b{font-size:82px}#r .none{font-size:22px;font-weight:700;line-height:1.4}.msg{padding:90px 24px;text-align:center;font-size:18px}.msg b{display:block;font-size:22px;margin-bottom:8px}
+/* 읽기 편하게(12-31): 글꼴 Pretendard, 작은 글자를 키우고 회색을 진하게, 긴 글은 굵기를 낮추고 줄 사이를 넓힌다 */
+body{font-size:18px}h2{font-size:21px;letter-spacing:-.01em}header.talk h1{font-size:21px}header.talk p{font-size:17px}dt{font-size:17px}
+.checks span{font-size:16px}.trend p{font-size:16px}.todo p,.clinic p,.foot p{font-size:17px;line-height:1.55}.foot h2{font-size:19px}.note .by{font-size:18px}
+.ty b{font-size:18px;letter-spacing:-.01em}.ty small{font-size:15px}.ty .go{font-size:15px;letter-spacing:-.02em;font-weight:600;line-height:28px}.ty .pt text{font-size:33px}.ty .pt tspan{font-size:23px}
+.ty .dt{padding:4px 16px}.dt div{padding:13px 0}.dt h3{font-size:18px}.dt h3 span{font-size:15px;line-height:27px}.dt p{font-size:17px;line-height:1.6}.dt p.wk{margin-top:6px;font-weight:500}.dt .wk span{font-weight:700}
+.an li{font-size:18px;line-height:1.65}.an li::before{top:16px}
+@media(max-width:385px){.ty b{font-size:17px}.ty .go{font-size:14px}}@media(max-width:350px){.ty b{font-size:16px}}</style></head>
 <body class="a"><main id="r"><p class="msg" role="status">성적표를 불러오는 중입니다.</p></main><script>
 // 성적표 링크(12-25): 주소의 # 뒤 열쇠 10자로 report_open 을 불러 그린다. 열쇠는 # 뒤라 웹 서버 기록에 남지 않는다.
 const U='https://cheuclwcrxuofiomhtuz.supabase.co/rest/v1/rpc/report_open',K="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNoZXVjbHdjcnh1b2Zpb21odHV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzMzM1NzEsImV4cCI6MjA5MDkwOTU3MX0.Pnmf1_DYGVXpDvEf-nWXG4WTAu-pNlu4xJyEzdHeUMw";
@@ -69,14 +76,14 @@ function draw(R){
   const H=(R.hist||[]).map(h=>({s:h.s,d:h.d,me:num(h.me),avg:num(h.avg)})).filter(h=>h.me!==null),cur=R.score===undefined?H.at(-1)?.me??null:num(R.score),avg=R.score===undefined?H.at(-1)?.avg??null:num(R.avg),A=R.avg_label||'반 평균',P=H.filter(h=>+h.s<+R.seq).at(-1);
   if(!R.name&&!R.app){say('성적표를 표시할 수 없습니다','선생님께 알려 주세요.');return}
   const at=`${R.kid} ${R.seq}`;if(R.app&&draw.at!==at)scrollTo(0,0);draw.at=at;   // 앱(/app/)에서는 성을 뺀 이름(R.nm)만 싣고 성과 반은 싣지 않는다
-  $('#r').innerHTML=(R.app?`<header class="talk"><div><h1>${R.nm?`${esc(R.nm)} 학생 성적표`:'영어 성적표'}</h1><p>${esc(R.seq)}회차${R.date?`, ${esc(R.date)}`:''}</p></div>${R.chat!==undefined?`<button data-chat>선생님과 채팅${+R.chat?`<i aria-label="새 답장 ${+R.chat}개">${+R.chat}</i>`:''}</button>`:''}</header>`:`<header><p>${esc(R.cls)} ${esc(R.seq)}회차${R.date?`, ${esc(R.date)}`:''}</p><h1>${esc(R.name)}</h1></header>`)+`
+  $('#r').innerHTML=(R.app?`<header class="talk"><div><h1>${R.nm?`${esc(R.nm)} 학생 성적표`:'영어 성적표'}</h1><p>${esc(R.seq)}회차${R.kind?` ${esc(R.kind)}`:''}${R.date?`, ${esc(R.date)}`:''}</p></div>${R.chat!==undefined?`<button data-chat>선생님과 채팅${+R.chat?`<i aria-label="새 답장 ${+R.chat}개">${+R.chat}</i>`:''}</button>`:''}</header>`:`<header><p>${esc(R.cls)} ${esc(R.seq)}회차${R.kind?` ${esc(R.kind)}`:''}${R.date?`, ${esc(R.date)}`:''}</p><h1>${esc(R.name)}</h1></header>`)+`
  <section class="hero">${cur===null?'<p class="none">이번 회차는<br>시험 점수가 없습니다</p>':`<div class="num${String(cur).length>2?' long':''}"><b>${cur}</b><span>점</span></div>`}<dl>${avg===null?'':`<div><dt>${esc(A)}</dt><dd>${avg}</dd></div>`}${P?`<div><dt>${+P.s===+R.seq-1?'지난 회차':esc(P.s)+'회차'}</dt><dd>${P.me}</dd></div>`:''}</dl></section>
  ${(R.checks||[]).length?`<section><ul class="checks">${R.checks.map(c=>`<li class="${c[2]?'':'bad'}"><span>${esc(c[0])}</span><b>${esc(c[1])}</b></li>`).join('')}</ul></section>`:''}
  ${box(R.hw,`todo${R.hw&&R.hw.need?' need':''}`)}
  ${clinic(R.clinic)}
  ${suneung(R)}
  ${R.note?`<section class="note${R.note.length>110?' more':''}"><h2>${R.app?(R.nm?esc(R.nm)+' ':''):esc(R.name)+' '}학생과 학부모님께</h2><svg viewBox="0 0 34 26" aria-hidden="true"><path d="M0 26V13L7 0h7l-5 12h5v14zM19 26V13L26 0h7l-5 12h5v14z"/></svg><blockquote>${esc(R.note)}</blockquote><p class="by">이현우 드림</p></section>`:''}
- ${H.length>1?`<section class="trend"><h2>점수 변화</h2>${trend(H,A)}</section>`:''}${(R.foot||[]).map(b=>box(b,'foot')).join('')}<footer>이현우 영어</footer>`;
+ ${H.length>1?`<section class="trend"><h2>점수 변화</h2>${trend(H,A)}</section>`:''}${(R.foot||[]).map(b=>box(b,'foot')).join('')}<footer>이현우 영어${R.cons?'<button data-act="cons">개인정보</button>':''}</footer>`;
 }
 
 // 수능형 칸(12-28): R.sn = {groups:[{name,got,all,nos,wrong}], wrong:[{no,type,rate,floor}], cum:[{name,got,all}], rounds, more}. 분석 문장은 숫자에서 바로 만든다
@@ -85,7 +92,10 @@ const has=w=>{const c=w.charCodeAt(w.length-1)-44032;return c>=0&&c%28>0},iga=w=
 function suneung(R){
   const S=R.sn;if(!S)return'';const W=S.wrong,rt=w=>w.rate??w.floor??null,low=W.filter(w=>rt(w)!==null&&rt(w)<50),L=S.groups.filter(g=>g.all>g.got).sort((a,b)=>(b.all-b.got)-(a.all-a.got)||a.got/a.all-b.got/b.all),full=S.groups.filter(g=>g.got===g.all),A=[];
   if(!W.length)A.push('<b>모든 유형을 다 맞혔습니다.</b>');
-  else{
+  else if(S.groups.every(g=>g.pt)){   // 부분 점수가 있는 시험(12-31): 틀린 문항 수가 아니라 잃은 점수로 견준다
+    const lost=g=>g.pt[1]-g.pt[0],M=S.groups.filter(g=>lost(g)>0).sort((a,b)=>lost(b)-lost(a)),T=M.filter(g=>lost(M[0])-lost(g)<.05),nm=g=>`<b>${esc(g.name)}</b>(${g.pt[1]}점 중 ${g.pt[0]}점)`;
+    A.push(M.length===1?`${nm(M[0])}에서만 점수를 잃었습니다.`:T.length>2?'잃은 점수가 여러 유형에 고르게 나뉘어 있습니다.':`${T.map((g,i)=>nm(g)+(i<T.length-1?(has(g.name)?'과 ':'와 '):'')).join('')}에서 점수를 가장 많이 잃었습니다.`);
+  }else{
     const top=L.filter(g=>g.all-g.got===L[0].all-L[0].got&&g.all-g.got>1).slice(0,2);
     A.push(top.length?`${top.map((g,i)=>`<b>${esc(g.name)}</b>(${g.all}문항 중 ${g.all-g.got}문항)${i<top.length-1?(has(g.name)?'과 ':'와 '):''}`).join('')}에서 가장 많이 틀렸습니다.`:'틀린 문항이 한 유형에 몰려 있지 않습니다.');
     if(low.length)A.push(`전국에서 절반 넘게 맞힌 문항 가운데 <b>${low.length}문항(${low.map(w=>w.no+'번').join(', ')})</b>을 틀렸습니다. 이 문항부터 고치면 ${low.reduce((a,w)=>a+w.points,0)}점이 오릅니다.`);
@@ -94,10 +104,11 @@ function suneung(R){
   }
   const cu=S.cum&&S.rounds>1?S.cum.map(g=>Math.round(100*g.got/g.all)):null,mn=cu?Math.min(...cu):0;
   // 원 하나 = 유형 하나, 한 칸 = 한 문항(맞은 칸 남색, 틀린 칸 주황). 색만으로 읽지 않게 가운데 개수와 아래 번호를 함께 적는다
-  const ring=g=>{const r=48,c=2*Math.PI*r,u=c/g.all,gap=g.all>1?3:0;return `<svg class="rg" viewBox="0 0 116 116" role="img" aria-label="${esc(g.name)} ${g.all}문항 가운데 ${g.got}문항 맞음">${Array.from({length:g.all},(_,i)=>`<circle cx="58" cy="58" r="${r}" stroke="var(${i<g.got?'--ink':'--mark'})" stroke-dasharray="${(u-gap).toFixed(2)} ${(c-u+gap).toFixed(2)}" stroke-dashoffset="${(-i*u-gap/2).toFixed(2)}" transform="rotate(-90 58 58)"/>`).join('')}<text x="58" y="69">${g.got}<tspan>/${g.all}</tspan></text></svg>`};
+  // 부분 점수가 있는 유형(g.part)은 원을 받은 점수만큼 채우고 «18점», 이름 아래에 «27점 만점»을 적는다(12-31)
+  const ring=g=>{const r=48,c=2*Math.PI*r,u=c/g.all,gap=g.all>1?3:0;if(g.part&&g.pt){const f=c*g.pt[0]/g.pt[1];return `<svg class="rg pt" viewBox="0 0 116 116" role="img" aria-label="${esc(g.name)} ${g.pt[1]}점 가운데 ${g.pt[0]}점"><circle cx="58" cy="58" r="${r}" stroke="var(--mark)"/>${f?`<circle cx="58" cy="58" r="${r}" stroke="var(--ink)" stroke-dasharray="${f.toFixed(2)} ${(c-f+1).toFixed(2)}" transform="rotate(-90 58 58)"/>`:''}<text x="58" y="69">${g.pt[0]}<tspan>점</tspan></text></svg>`}return `<svg class="rg" viewBox="0 0 116 116" role="img" aria-label="${esc(g.name)} ${g.all}문항 가운데 ${g.got}문항 맞음">${Array.from({length:g.all},(_,i)=>`<circle cx="58" cy="58" r="${r}" stroke="var(${i<g.got?'--ink':'--mark'})" stroke-dasharray="${(u-gap).toFixed(2)} ${(c-u+gap).toFixed(2)}" stroke-dashoffset="${(-i*u-gap/2).toFixed(2)}" transform="rotate(-90 58 58)"/>`).join('')}<text x="58" y="69">${g.got}<tspan>/${g.all}</tspan></text></svg>`};
   // 누르면 그 줄 바로 아래에 문항별 설명이 열린다
   const rate=q=>q.rate!=null?`전국 오답률 ${Math.round(q.rate)}%`:q.floor?`전국 오답률 ${Math.round(q.floor)}% 미만`:'';
-  const btn=(g,i)=>`<li><button data-ty="${i}" aria-expanded="false" aria-controls="ty${i}">${ring(g)}<span><b>${esc(g.name)}</b>${cu?`<small class="${cu[i]===mn?'w':''}">누적 ${cu[i]}%</small>`:''}<span class="go"><svg class="dn" viewBox="0 0 14 9" aria-hidden="true"><path d="M1.5 1.5 7 7l5.5-5.5"/></svg></span></span></button></li>`;
+  const btn=(g,i)=>`<li><button data-ty="${i}" aria-expanded="false" aria-controls="ty${i}">${ring(g)}<span><b>${esc(g.name)}</b>${g.part&&g.pt?`<small>${g.pt[1]}점 만점</small>`:''}${cu?`<small class="${cu[i]===mn?'w':''}">누적 ${cu[i]}%</small>`:''}<span class="go"><svg class="dn" viewBox="0 0 14 9" aria-hidden="true"><path d="M1.5 1.5 7 7l5.5-5.5"/></svg></span></span></button></li>`;
   const det=(g,i)=>`<li class="dt" id="ty${i}" hidden>${g.items.map(q=>`<div><h3><b>${q.no}번 ${esc(q.type)}${q.ok?'':`<em>${q.part?esc(q.part):'틀림'}</em>`}</b><span>${rate(q)}</span></h3>${q.about?`<p>${esc(q.about)}</p>`:''}${q.ok||!q.weak?'':`<p class="wk"><span>약한 점</span>${esc(q.weak)}</p>`}</div>`).join('')}</li>`;
   const G=S.groups,rows=[];for(let i=0;i<G.length;i+=2)rows.push(btn(G[i],i)+(G[i+1]?btn(G[i+1],i+1):'')+det(G[i],i)+(G[i+1]?det(G[i+1],i+1):''));
   return `<section class="sn"><h2>유형별 결과</h2><ul class="ty">${rows.join('')}</ul></section>
