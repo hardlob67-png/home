@@ -384,7 +384,7 @@ const DAYS = ['월', '화', '수', '목', '금'], HRS = [2, 3, 4, 6, 7, 8, 9], s
 const slotText = v => DAYS.map(d => { const H = HRS.filter(h => (v || []).includes(d + h)), R = []; H.forEach(h => { const z = R[R.length - 1]; if (z && z[1] === h) z[1] = h + 1; else R.push([h, h + 1]); }); return H.length ? d + ' ' + R.map(r => r[0] + '~' + r[1] + '시').join(', ') : ''; }).filter(Boolean).join(' / ');
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 let MEM = null, NOTES = [], dirtyC = false, lastC = ''; const cHash = (m, n) => '#c=1' + (m ? '&m=' + encodeURIComponent(m) : '') + (n ? '&n=' + encodeURIComponent(n) : '');
-async function counselData(){ const [m, n] = await Promise.all([rows('members?select=id,name,class_name&role=eq.user&order=name&limit=2000'), rows('counsel_notes?select=id,member_id,kind,met_on,body,updated_at&order=met_on.desc,created_at.desc&limit=5000')]); MEM = m; NOTES = n; }
+async function counselData(){ const [m, n] = await Promise.all([rows('members?select=id,name,class_members(classes(name))&role=eq.user&order=name&limit=1000').then(L => L.map(m => ({id: m.id, name: m.name, class_name: (m.class_members || []).map(c => c.classes && c.classes.name).filter(Boolean).join(', ')}))), rows('counsel_notes?select=id,member_id,kind,met_on,body,updated_at&order=met_on.desc,created_at.desc&limit=5000')]); MEM = m; NOTES = n; }
 const lineOf = n => { const b = n.body || {}; return b.memo || b.todo || b.say || b.fix || (n.kind === 'first' ? '신입생 상담표' : ''); };
 async function counsel(id, nid){
   const at = location.hash, M = $('main'); if (!MEM) M.innerHTML = '<div class="load">상담 내역을 불러오는 중입니다.</div>';
