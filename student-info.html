@@ -161,7 +161,7 @@ function model(d, ex){
   const sName = (d.items.find(i => i.type === 'SCORE') || {}).name, lists = d.items.filter(i => i.type === 'LIST').map(i => i.name), texts = d.items.filter(i => i.type === 'TEXT').map(i => i.name);
   const c = {id: d.class.id, oid: d.class.odabi_class_id, name: d.class.name, sName, lists, study: lists.filter(n => !/클리닉/.test(n)), qs: d.sessions.map(s => ({q: s.seq, d: s.date})), at: d.fetched_at, ex: {}, tests: (ex || []).map(prep)};
   c.S = d.students.map(s => {
-    const o = {id: s.member_id, name: s.name || '', cls: c, room: clsName(c.name, s.group), url: /^https:\/\/www\.odabi\.net\//.test(s.url || '') ? s.url : '', linked: !!s.linked, left: !!s.left, stale: !!(s.stale || s.error), sc: {}, ck: {}, note: {}, pct: {}, dev: {}, skip: {}};
+    const o = {id: s.member_id, key: s.member_id + '~' + d.class.odabi_class_id, name: s.name || '', cls: c, room: clsName(c.name, s.group), url: /^https:\/\/www\.odabi\.net\//.test(s.url || '') ? s.url : '', linked: !!s.linked, left: !!s.left, stale: !!(s.stale || s.error), sc: {}, ck: {}, note: {}, pct: {}, dev: {}, skip: {}};
     c.qs.forEach(({q}) => { const r = (s.rows || {})[q] || {}, t = c.tests.find(x => x.seq === q), why = t && t.skip[o.id]; const v = num(r[sName]); if (v != null) { if (why) o.skip[q] = why + ' (적힌 점수 ' + f1(v) + ')'; else o.sc[q] = v; } o.ck[q] = {};
       lists.forEach(n => { const t = String(r[n] == null ? '' : r[n]).trim(); if (t) o.ck[q][n] = {t, ok: !BAD.has(t)}; });
       const m = texts.map(n => String(r[n] == null ? '' : r[n]).trim()).filter(Boolean).join('\n'); if (m) o.note[q] = m; });
@@ -280,7 +280,7 @@ function detail(s){
   const tb = c.qs.filter(({q}) => q in s.sc || q in s.skip || Object.keys(s.ck[q]).length || s.note[q]).reverse().map(({q, d}) => '<tr><td class="l"><b>' + q + '회</b> <span class="miss">' + dt(d) + '</span></td><td><b>' + (q in s.sc ? f1(s.sc[q]) : q in s.skip ? '뺌' : '–') + '</b></td><td>' + f1(c.ex[q].avg) + '</td><td>' + (q in s.pct ? top100(s.pct[q]) + '%' : '–') + '</td>'
     + c.lists.map(n => { const x = s.ck[q][n]; return '<td class="' + (!x ? 'miss' : x.ok ? 'ok' : 'no') + '">' + (x ? esc(x.t) : '–') + '</td>'; }).join('') + '<td class="memo">' + esc(s.note[q] || '').replace(/\n/g, '<br>') + '</td></tr>').join('');
   const ty = {}; s.area.forEach(a => a.L.forEach(o => { const k = a.name + '|' + o.x.type, y = ty[k] = ty[k] || {a: a.name, t: o.x.type, n: 0, g: 0, m: 0, r: 0}; y.n++; y.g += o.g; y.m += o.x.max; y.r += o.r * o.x.max / 100; }));
-  $('main').innerHTML = warnHtml() + '<button class="btn back" id="back" type="button" style="margin-bottom:12px">학생 목록</button><div class="top"><div><h1>' + esc(s.name) + '</h1><div class="sub">' + esc(s.room) + (s.left ? ', 지금은 이 반에 없음' : '') + '<span id="tel"></span></div></div><div class="acts">' + (s.took.length ? '<button class="btn main-b" id="toP" type="button">부모님께 드릴 글</button>' : '') + (s.area.length ? '<button class="btn toW" type="button">틀린 문제 모음</button>' : '') + '<a class="btn" href="' + esc(cHash(s.id)) + '">상담 내역</a>' + (s.url ? '<a class="btn" href="' + esc(s.url) + '" target="_blank" rel="noopener">오다비 성적표</a>' : '') + '<button class="btn" id="all" type="button">전체 보기</button></div></div>'
+  $('main').innerHTML = warnHtml() + '<button class="btn back" id="back" type="button" style="margin-bottom:12px">학생 목록</button><div class="top"><div><h1>' + esc(s.name) + '</h1><div class="sub">' + esc(s.room) + (s.left ? ', 지금은 이 반에 없음' : '') + '<span id="tel"></span></div></div><div class="acts">' + (s.took.length ? '<button class="btn main-b" id="toP" type="button">부모님께 드릴 글</button>' : '') + (s.area.length ? '<button class="btn toW" type="button">틀린 문제 모음</button>' : '') + '<a class="btn" href="' + esc(cHash(s.id)) + '">상담 내역</a>' + (s.url ? '<a class="btn" href="' + esc(s.url) + '" target="_blank" rel="noopener">오다비 성적표</a>' : '') + '<button class="btn" id="all" type="button">전체 보기</button></div></div><section id="hs" hidden></section>'
     + (s.stale ? '<div class="warn" style="margin-top:12px">오다비에서 최신 기록을 받지 못해 예전에 저장한 기록을 보여 드립니다.</div>' : '')
     + (!s.any ? '<div class="load">' + (s.linked ? '이번 학기에 입력된 시험이나 과제 기록이 없습니다.' : '오다비와 연결되지 않은 학생입니다.') + '</div>' : fact
       + '<section><h2>약한 곳과 보충할 것</h2>' + (P.length ? '<ol class="plan">' + P.map(([k, v]) => '<li><div><h3>' + esc(k) + '</h3><p>' + esc(v) + '</p></div></li>').join('') + '</ol>' : '<p>' + (s.area.length ? '뚜렷하게 약한 영역이 없습니다. 틀린 문항만 다시 보면 됩니다.' : '문항별 기록이 없어 약한 영역은 아직 나누지 못합니다.') + '</p>') + (P.length && !s.area.length ? '<p class="sub" style="margin-top:12px">문항별 기록이 없어 약한 영역은 아직 나누지 못합니다.</p>' : '') + (T.length ? '<ul class="chk">' + T.map(x => '<li>' + x + '</li>').join('') + '</ul>' : '') + '</section>'
@@ -291,20 +291,30 @@ function detail(s){
       + '<section class="two"><div><h2>회차별 점수</h2>' + lineChart(s) + '</div><div><h2>평소 공부</h2><table><thead><tr><th class="l">항목</th><th>통과</th><th>반 평균</th></tr></thead><tbody>' + c.lists.filter(n => s.rate[n]).map(n => '<tr><td class="l">' + esc(n) + '</td><td><b>' + s.rate[n].n + '회 중 ' + s.rate[n].ok + '회</b></td><td>' + f0(c.rate[n]) + '%</td></tr>').join('') + '</tbody></table></div></section>'
       + '<section><h2>성적표 모음</h2><div class="scroll"><table><thead><tr><th class="l">회차</th><th>' + esc(c.sName || '점수') + '</th><th>평균</th><th>상위</th>' + c.lists.map(n => '<th>' + esc(n) + '</th>').join('') + '<th class="l" style="padding-left:10px">전달사항</th></tr></thead><tbody>' + tb + '</tbody></table></div></section>')
     + '<section><h2>그 밖의 기록</h2><div id="etc" class="sub">불러오는 중입니다.</div></section>';
-  $('all').onclick = () => { location.hash = ''; }; $('back').onclick = () => { $('shell').classList.add('pick'); }; if ($('toP')) $('toP').onclick = () => { location.hash = '#s=' + encodeURIComponent(s.id) + '&p=1'; scrollTo(0, 0); };
-  document.querySelectorAll('.toW').forEach(b => { b.onclick = () => { location.hash = '#s=' + encodeURIComponent(s.id) + '&w=1'; scrollTo(0, 0); }; });
-  extra(s);
+  $('all').onclick = () => { location.hash = ''; }; $('back').onclick = () => { $('shell').classList.add('pick'); }; if ($('toP')) $('toP').onclick = () => { location.hash = '#s=' + encodeURIComponent(s.key) + '&p=1'; scrollTo(0, 0); };
+  document.querySelectorAll('.toW').forEach(b => { b.onclick = () => { location.hash = '#s=' + encodeURIComponent(s.key) + '&w=1'; scrollTo(0, 0); }; });
+  took(s); extra(s);
+}
+// 수강 이력: 그 학생이 들은 반을 학기와 상관없이 모두. 반마다 시험이 달라 점수는 잇지 않고 위치로 견준다. 들은 반이 하나뿐이면 나오지 않는다
+let PAST = {};
+async function took(s){
+  let L = null;
+  try {
+    const M = META.some(x => x.term !== TERM) ? await rows('report_archive?select=term,odabi_class_id&term=neq.' + encodeURIComponent(TERM) + '&data=cs.' + encodeURIComponent(JSON.stringify({students: [{member_id: s.id}]}))) : [], need = M.map(x => x.odabi_class_id).filter(o => !PAST[o]);
+    if (need.length) (await classesOf('odabi_class_id=in.(' + need.join(',') + ')')).forEach(c => { PAST[c.oid] = c; });
+    L = [...M.map(x => PAST[x.odabi_class_id]).filter(Boolean), ...CLS].flatMap(c => c.S.filter(x => x.id === s.id)).sort((a, b) => rank(b.cls.term) - rank(a.cls.term) || lastDay(b).localeCompare(lastDay(a)));
+  } catch (e) {}
+  if (cur !== s.key || !$('hs') || L && L.length < 2) return; $('hs').hidden = false;
+  $('hs').innerHTML = '<h2>수강 이력</h2>' + (!L ? '<p class="sub">불러오지 못했습니다. 잠시 뒤 새로 고침해 주세요.</p>' : '<div class="scroll"><table><thead><tr><th class="l">학기</th><th class="l">반</th><th>시험</th><th>평균</th><th>상위</th></tr></thead><tbody>' + L.map(x => '<tr><td class="l">' + esc(x.cls.term) + '</td><td class="l">' + (x.key === s.key ? '<b>' + esc(x.room) + '</b> <span class="miss">보는 중</span>' : '<button type="button" class="nm" data-term="' + esc(x.cls.term) + '" data-key="' + esc(x.key) + '">' + esc(x.room) + '</button>') + '</td><td>' + x.took.length + '회</td><td>' + f1(x.avg) + '</td><td>' + (x.pos == null ? '–' : top100(x.pos) + '%') + '</td></tr>').join('') + '</tbody></table></div>');
 }
 async function extra(s){
   const id = encodeURIComponent(s.id), get = p => rows(p).catch(() => null);
-  const [m, cl, rl, qz, tm] = await Promise.all([get('members?id=eq.' + id + '&select=phone,student_phone'), get('clinics?member_id=eq.' + id + '&select=clinic_date,clinic_time,location,memo&order=clinic_date.desc&limit=20'),
-    get('report_links?member_id=eq.' + id + '&is_test=eq.false&select=seq,who,first_opened_at,open_count,created_at&order=seq.desc&limit=40'), get('quiz_done?member_id=eq.' + id + '&select=quiz,score,total,at&order=at.desc&limit=200'),
-    META.some(x => x.term !== TERM) ? get('report_archive?select=term,class_name&term=neq.' + encodeURIComponent(TERM) + '&data=cs.' + encodeURIComponent(JSON.stringify({students: [{member_id: s.id}]}))) : []]);
-  if (cur !== s.id || !$('etc')) return;   // 그사이 다른 학생을 눌렀으면 덮지 않는다
+  const [m, cl, rl, qz] =await Promise.all([get('members?id=eq.' + id + '&select=phone,student_phone'), get('clinics?member_id=eq.' + id + '&select=clinic_date,clinic_time,location,memo&order=clinic_date.desc&limit=20'),
+    get('report_links?member_id=eq.' + id + '&is_test=eq.false&select=seq,who,first_opened_at,open_count,created_at&order=seq.desc&limit=40'), get('quiz_done?member_id=eq.' + id + '&select=quiz,score,total,at&order=at.desc&limit=200')]);
+  if (cur !== s.key || !$('etc')) return;   // 그사이 다른 학생을 눌렀으면 덮지 않는다
   const tel = (t, p) => p ? ', ' + t + ' <a href="tel:' + esc(String(p).replace(/[^0-9+]/g, '')) + '">' + esc(p) + '</a>' : '';
   if (m && m[0]) $('tel').innerHTML = tel('보호자', m[0].phone) + tel('학생', m[0].student_phone);
   const fail = '불러오지 못했습니다.', L = [], who = {student: '학생', parent: '보호자'};
-  if (tm && tm.length) L.push(['다른 학기', tm.map(x => '<button type="button" class="nm" data-term="' + esc(x.term) + '">' + esc(x.term) + '<small>' + esc(clsName(x.class_name)) + '</small></button>').join('')]);
   L.push(['클리닉', !cl ? fail : cl.length ? cl.slice(0, 5).map(x => dt(x.clinic_date) + ' ' + esc(String(x.clinic_time || '').slice(0, 5)) + (x.location ? ' ' + esc(x.location) : '')).join('<br>') + (cl.length > 5 ? '<br>그 전 ' + (cl.length - 5) + '번' : '') : '신청 기록이 없습니다.']);
   L.push(['성적표 열람', !rl ? fail : rl.length ? rl.slice(0, 8).map(x => x.seq + '회 ' + esc(who[x.who] || '') + ' ' + (x.first_opened_at ? dt(x.first_opened_at) + '에 열어 봄' : '아직 열지 않음')).join('<br>') : '홈페이지 성적표를 보낸 적이 없습니다.']);
   const t = qz && qz.length ? qz.reduce((a, x) => [a[0] + (+x.score || 0), a[1] + (+x.total || 0)], [0, 0]) : null;
@@ -320,10 +330,10 @@ const picked = v => { const p = String(v == null ? '' : v).split(/[,\s]+/).filte
 async function wrong(s){
   const c = s.cls, W = all(s).filter(o => o.g < o.x.max - .01), seqs = [...new Set(W.map(o => o.t.seq))].filter(q => !((c.oid + '|' + q) in TXT)), an = order(s.area).map(a => a.name).filter(n => W.some(o => o.area === n));
   $('main').innerHTML = '<div class="noprint"><div class="top"><div><h1>틀린 문제 모음</h1><div class="sub">' + esc(s.name) + ', ' + esc(s.room) + '</div></div><div class="acts"><select id="wf" class="btn" aria-label="고르기"><option value="">모두</option><option value="!">많은 학생이 맞힌 문제만</option>' + an.map(n => '<option>' + esc(n) + '</option>').join('') + '</select><button class="btn main-b" id="wp" type="button">인쇄 / PDF</button><button class="btn" id="bk" type="button">학생 화면</button></div></div></div><div id="wb"><div class="load">문제를 불러오는 중입니다.</div></div>';
-  $('bk').onclick = () => { location.hash = '#s=' + encodeURIComponent(s.id); }; $('wp').onclick = () => { document.title = s.name + ' 틀린 문제 모음'; print(); document.title = 'META ENGLISH - 학생 정보'; };
+  $('bk').onclick = () => { location.hash = '#s=' + encodeURIComponent(s.key); }; $('wp').onclick = () => { document.title = s.name + ' 틀린 문제 모음'; print(); document.title = 'META ENGLISH - 학생 정보'; };
   try { if (seqs.length) (await rows('exam_items?select=seq,texts&odabi_class_id=eq.' + c.oid + '&seq=in.(' + seqs.join(',') + ')')).forEach(r => { TXT[c.oid + '|' + r.seq] = r.texts || []; }); } catch (e) { if ($('wb')) $('wb').innerHTML = '<div class="load">문제를 불러오지 못했습니다. 다시 눌러 주세요.</div>'; return; }
   let hw = []; try { hw = await rows('word_misses?member_id=eq.' + encodeURIComponent(s.id) + '&cleared=eq.false&select=wordlist_id,en,miss_count&order=miss_count.desc,en&limit=60'); if (hw.length) { const ko = await rows('words?select=wordlist_id,en,ko&wordlist_id=in.(' + [...new Set(hw.map(x => x.wordlist_id))].join(',') + ')&en=in.(' + hw.map(x => encodeURIComponent('"' + x.en.replace(/["\\]/g, '\\$&') + '"')).join(',') + ')'); hw.forEach(x => { x.ko = (ko.find(y => y.wordlist_id === x.wordlist_id && y.en === x.en) || {}).ko || ''; }); } } catch (e) { hw = []; }
-  if (cur !== s.id || !$('wf')) return;
+  if (cur !== s.key || !$('wf')) return;
   const draw = () => { const f = $('wf').value, S = o => o.t.seq * 1000 + o.j, L = W.filter(o => !f || (f === '!' ? isEasy(o) : o.area === f)), A = L.filter(isEasy).sort((a, b) => S(a) - S(b)), B = L.filter(o => !isEasy(o)).sort((a, b) => S(a) - S(b)), N = A.concat(B), T = o => (TXT[c.oid + '|' + o.t.seq] || [])[o.j], hd = o => o.t.seq + '회 ' + String(o.x.no).replace('서', '서답형 ') + '번', no = o => N.indexOf(o) + 1;
     const long = o => T(o) && JSON.stringify(T(o).b.filter(x => x[0] !== 'img')).length > 1000;   // 긴 문항만 단을 넘겨 싣는다(짧은 문항은 한 덩어리로)
     const q = o => '<article' + (long(o) ? ' class="br"' : '') + '><h3>' + no(o) + '<small>' + esc(hd(o)) + ', ' + esc(o.x.type) + ' [' + f1(o.x.max) + '점]</small></h3>' + (T(o) ? T(o).b.map(block).join('') : '<p class="ps">문제 원문이 없습니다. 시험지에서 확인해 주세요.</p>') + '</article>';
@@ -361,7 +371,7 @@ async function paper(s){
     + sec('good') + sec('more') + sec('how') + (W.length ? '<h2>다시 볼 단어</h2>' + wordList(W) : '') + sec('word') + '<p class="ft">이현우 드림</p></article>';
   const put = b => PART.forEach(([k]) => { $('p_' + k).textContent = b[k] || ''; mark(); }), read = () => Object.fromEntries(PART.map(([k]) => [k, $('p_' + k).innerText.replace(/\u00a0/g, ' ').trim()])), mark = () => document.querySelectorAll('[data-h]').forEach(h => h.classList.toggle('none', !$('p_' + h.dataset.h).textContent.trim())), say = t => { if ($('say')) $('say').textContent = t; };
   put(d); let dirty = false; $('paper').addEventListener('input', () => { dirty = true; mark(); say('고친 글은 저장을 눌러야 남습니다.'); });
-  $('bk').onclick = () => { location.hash = '#s=' + encodeURIComponent(s.id); }; $('pr').onclick = () => { document.title = s.name + ' 학습 안내'; print(); document.title = 'META ENGLISH - 학생 정보'; };
+  $('bk').onclick = () => { location.hash = '#s=' + encodeURIComponent(s.key); }; $('pr').onclick = () => { document.title = s.name + ' 학습 안내'; print(); document.title = 'META ENGLISH - 학생 정보'; };
   const save = async () => { const r = await api('/rest/v1/parent_letters?on_conflict=member_id,odabi_class_id,seq', {method: 'POST', headers: Object.assign({Prefer: 'resolution=merge-duplicates,return=minimal'}, HDR), body: JSON.stringify({member_id: s.id, odabi_class_id: c.oid, seq, body: read(), updated_at: new Date().toISOString()})}); if (!r.ok) throw 0; dirty = false; $('rs').hidden = false; };
   // 링크: 학생과 반마다 주소가 하나. 다시 누르면 같은 주소에 지금 글이 올라간다. 부모님 화면에는 성을 뺀 이름과 이 종이에 있는 내용만 보낸다
   const url = k => location.origin + '/p#' + k, link = o => { $('ln').innerHTML = !o ? '' : '<a href="' + esc(url(o.key)) + '&v" target="_blank" rel="noopener">부모님 화면 보기</a> ' + (o.open_count ? dt(o.first_opened_at) + '에 처음 열어 보셨고, 모두 ' + o.open_count + '번 열렸습니다.' : '아직 열어 보지 않으셨습니다.') + ' ' + dt(o.expires_at) + '에 닫힙니다. <button class="nm" id="lx" type="button">지금 닫기</button>'; if (o) $('lx').onclick = async () => { try { const r = await api('/rest/v1/rpc/parent_link_close', {method: 'POST', body: JSON.stringify({p_member: s.id, p_class: c.oid})}); if (!r.ok) throw 0; link(null); say('링크를 닫았습니다. 다시 만들면 새 주소가 나옵니다.'); } catch (e) { say('닫지 못했습니다. 다시 눌러 주세요.'); } }; };
@@ -369,8 +379,8 @@ async function paper(s){
     if (o) { const t = '안녕하세요. 이현우 강사입니다.\n' + given(s.name) + ' 학생 학습 안내를 드립니다.\n' + url(o.key); try { await navigator.clipboard.writeText(t); say(o.fresh ? '링크를 만들어 복사했습니다. 카카오톡이나 문자에 붙여 넣으면 됩니다.' : '같은 주소에 지금 글을 올리고 복사했습니다. 이미 보내신 링크에서도 이 글이 보입니다.'); } catch (e) { say('링크는 만들었는데 복사하지 못했습니다. 이 주소를 직접 복사해 주세요: ' + url(o.key)); } } $('cp').disabled = false; };
   $('sv').onclick = async () => { $('sv').disabled = true; try { await save(); say('저장했습니다. ' + seq + '회 글로 남습니다.' + ($('ln').textContent ? ' 부모님 화면까지 바꾸려면 링크 복사를 눌러 주세요.' : '')); } catch (e) { say('저장하지 못했습니다. 다시 눌러 주세요.'); } $('sv').disabled = false; };
   $('rs').onclick = async () => { try { const r = await api('/rest/v1/parent_letters' + key, {method: 'DELETE'}); if (!r.ok) throw 0; put(d); dirty = false; $('rs').hidden = true; say('기록으로 새로 쓴 글입니다.'); } catch (e) { say('되돌리지 못했습니다. 다시 눌러 주세요.'); } };
-  try { const o = await rows('parent_letters' + key + '&select=body,updated_at'); if (cur === s.id && $('paper') && o[0] && !dirty) { put(o[0].body); $('rs').hidden = false; say(dt(o[0].updated_at) + '에 저장한 글입니다.'); } } catch (e) { if (cur === s.id) say('저장해 둔 글이 있는지 확인하지 못했습니다.'); }
-  try { const k = await rows('parent_links?member_id=eq.' + encodeURIComponent(s.id) + '&odabi_class_id=eq.' + c.oid + '&closed_at=is.null&expires_at=gt.' + encodeURIComponent(new Date().toISOString()) + '&select=key,open_count,first_opened_at,expires_at'); if (cur === s.id && $('ln') && k[0] && !$('ln').textContent) link(k[0]); } catch (e) {}
+  try { const o = await rows('parent_letters' + key + '&select=body,updated_at'); if (cur === s.key && $('paper') && o[0] && !dirty) { put(o[0].body); $('rs').hidden = false; say(dt(o[0].updated_at) + '에 저장한 글입니다.'); } } catch (e) { if (cur === s.key) say('저장해 둔 글이 있는지 확인하지 못했습니다.'); }
+  try { const k = await rows('parent_links?member_id=eq.' + encodeURIComponent(s.id) + '&odabi_class_id=eq.' + c.oid + '&closed_at=is.null&expires_at=gt.' + encodeURIComponent(new Date().toISOString()) + '&select=key,open_count,first_opened_at,expires_at'); if (cur === s.key && $('ln') && k[0] && !$('ln').textContent) link(k[0]); } catch (e) {}
 }
 
 // ---------- 상담 내역 ----------
@@ -422,14 +432,14 @@ function counselForm(m, nid){
 addEventListener('beforeunload', e => { if (dirtyC) e.preventDefault(); });
 
 // ---------- 전체 보기 ----------
-const nameBtn = (s, t) => '<button class="nm" type="button" data-go="' + esc(s.id) + '">' + esc(s.name) + (DUP[s.name] > 1 || t ? '<small>' + [DUP[s.name] > 1 ? esc(s.room) : '', t || ''].filter(Boolean).join(' ') + '</small>' : '') + '</button>';
+const nameBtn = (s, t) => '<button class="nm" type="button" data-go="' + esc(s.key) + '">' + esc(s.name) + (DUP[s.name] > 1 || t ? '<small>' + [DUP[s.name] > 1 ? esc(s.room) : '', t || ''].filter(Boolean).join(' ') + '</small>' : '') + '</button>';
 function names(a, f){ const n = 24, h = x => nameBtn(x, f ? f(x) : ''); return !a.length ? '<div class="sub">없습니다.</div>' : '<div class="nms">' + a.slice(0, n).map(h).join('') + (a.length > n ? '<span hidden>' + a.slice(n).map(h).join('') + '</span><button class="more" type="button">' + (a.length - n) + '명 더 보기</button>' : '') + '</div>'; }
 function scatter(P){
   const small = innerWidth < 700, W = small ? 340 : 560, H = small ? 330 : 350, R = 5, put = [], l = 44, r = 14, t = 16, b = 44, X = v => l + (W - l - r) * v / 100, Y = v => t + (H - t - b) * (1 - v / 100);
   let g = '<rect x="' + X(80) + '" y="' + Y(35) + '" width="' + (X(100) - X(80)) + '" height="' + (Y(0) - Y(35)) + '" fill="#FBE9E0"/>';
   [0, 25, 50, 75, 100].forEach(v => { g += '<line x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#E3E6EB"/><text class="ax" x="' + (l - 7) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + (v === 100 ? '상위' : 100 - v + '%') + '</text><text class="ax" x="' + X(v) + '" y="' + (H - 24) + '" text-anchor="middle">' + v + '%</text>'; });
   P.forEach(s => { const y = Y(s.pos), d = X(s.effort) > l + R * 6 ? -1 : 1; let x = X(s.effort), k = 0; while (k++ < 12 && put.some(p => Math.abs(p[0] - x) < R * 1.5 && Math.abs(p[1] - y) < R * 1.5)) x += d * R * 1.6; put.push([x, y]);   // 겹치면 안쪽으로 비켜 그린다
-    g += '<circle data-go="' + esc(s.id) + '" data-tip="' + esc(s.name + ' (' + s.room + ')\n통과율 ' + f0(s.effort) + '%, 상위 ' + top100(s.pos) + '%') + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + R + '" fill="#0D132B" fill-opacity=".7" stroke="#fff" stroke-width="1.5"/>'; });
+    g += '<circle data-go="' + esc(s.key) + '" data-tip="' + esc(s.name + ' (' + s.room + ')\n통과율 ' + f0(s.effort) + '%, 상위 ' + top100(s.pos) + '%') + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + R + '" fill="#0D132B" fill-opacity=".7" stroke="#fff" stroke-width="1.5"/>'; });
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="통과율과 반 안 위치">' + g + '<text class="ax" x="' + (W - r) + '" y="' + (H - 4) + '" text-anchor="end">과제, 단어, 암기 통과율</text></svg>';
 }
 function overview(){
@@ -448,7 +458,7 @@ function overview(){
   const an = [...new Set(A.flatMap(s => order(s.area).map(a => a.name)))], wk = an.map(n => ({n, L: A.filter(s => s.area.some(a => a.name === n && a.lv < 0)).sort((a, b) => a.area.find(x => x.name === n).zm - b.area.find(x => x.name === n).zm)})).filter(x => x.L.length), few = n => A.every(s => s.area.every(a => a.name !== n || a.few));
   const tyRows = Cs.filter(c => c.tests.length).map(c => { const T = {}; c.tests.forEach(t => t.items.forEach((x, j) => { if (t.st[j].n < MIN_N) return; const k = x.area + '|' + x.type, y = T[k] = T[k] || {a: x.area, t: x.type, n: 0, g: 0, m: 0}; y.n++; y.g += t.st[j].m; y.m += x.max; })); return [c, Object.values(T).filter(y => y.n >= 2).sort((a, b) => a.g / a.m - b.g / b.m).slice(0, 5)]; });
   $('main').innerHTML = warnHtml() + '<button class="btn back" id="back" type="button" style="margin-bottom:12px">학생 목록</button><div class="top"><div><h1>' + esc(TERM) + ' ' + (pick ? esc(clsName(Cs[0].name)) : '전체') + '</h1><div class="sub">' + (fetched ? '오다비 기록을 ' + dt(fetched) + ' ' + new Date(fetched).toTimeString().slice(0, 5) + '에 받았습니다.' : '') + (busy ? ' 새 기록을 받는 중입니다.' : '') + '</div></div>' + (ids.length ? '<button class="btn" id="re" type="button"' + (busy ? ' disabled' : '') + '>새로 불러오기</button>' : '') + '</div>'
-    + '<p class="fact">기록이 있는 학생은 <b>' + A.length + '명</b>입니다. 연속으로 통과하지 못한 학생이 <b>' + st.length + '명</b>, 열심히 하는데 점수가 낮은 학생이 <b>' + gap.length + '명</b>입니다.</p>'
+    + '<p class="fact">기록이 있는 학생은 <b>' + new Set(A.map(s => s.id)).size + '명</b>입니다. 연속으로 통과하지 못한 학생이 <b>' + st.length + '명</b>, 열심히 하는데 점수가 낮은 학생이 <b>' + gap.length + '명</b>입니다.</p>'
     + (wk.length ? '<section><h2>영역별로 보충할 학생</h2>' + wk.map(x => sec(esc(x.n) + ' ' + x.L.length + '명' + (few(x.n) ? ' (참고)' : ''), '', names(x.L, s => { const a = s.area.find(y => y.name === x.n); return f0(a.p) + '%'; }))).join('') + '<p class="sub">이름 옆은 그 영역에서 얻은 점수입니다. 같은 문항을 푼 학생들보다 우연한 차이를 넘게 낮은 학생만 넣었고, 평균과 차이가 큰 학생부터 적었습니다.' + (an.some(few) ? ' 참고라고 적힌 영역은 문항이 적습니다.' : '') + '</p></section>' : '')
     + (tyRows.length ? '<section class="two">' + tyRows.map(([c, L]) => '<div><h2>' + esc(clsName(c.name)) + ' 학생들이 어려워한 유형</h2><table><thead><tr><th class="l">유형</th><th>문항</th><th>평균 득점</th></tr></thead><tbody>' + L.map(y => '<tr><td class="l">' + esc(y.t) + '</td><td>' + y.n + '</td><td><b>' + f0(y.g / y.m * 100) + '%</b></td></tr>').join('') + '</tbody></table></div>').join('') + '</section>' : '')
     + '<section class="two"><div><h2>평소 공부와 점수</h2><p class="sub">점 하나가 학생 한 명이고, 위로 갈수록 반에서 상위입니다. 누르면 그 학생이 열립니다. 겹치는 점은 옆으로 조금 비켜 그렸습니다.</p>' + (P.length ? scatter(P) : '<div class="sub">비교할 기록이 없습니다.</div>') + '</div>'
@@ -469,22 +479,28 @@ const warnHtml = () => bad.length ? '<div class="warn">오다비에서 새 기�
 function list(){
   const q = $('q').value.trim(), pick = $('fc').value, by = $('fs').value, K = {low: s => s.pos, high: s => s.pos == null ? null : -s.pos, eff: s => s.effort}[by];
   const v = ALL.filter(s => (!pick || s.cls.id === pick) && (!q || s.name.includes(q))).sort((a, b) => { if (K) { const x = K(a), y = K(b); if (x == null || y == null) { if (x != null || y != null) return x == null ? 1 : -1; } else if (x !== y) return x - y; } else if (a.any !== b.any) return a.any ? -1 : 1; return a.name.localeCompare(b.name, 'ko'); });
-  $('cnt').textContent = v.length + '명' + (by === 'eff' ? ', 오른쪽은 통과율' : by === 'name' ? ', 오른쪽은 평균 점수' : ', 반 안 위치 순');
-  $('list').innerHTML = v.map(s => '<button type="button" class="st' + (s.id === cur ? ' on' : '') + '" data-go="' + esc(s.id) + '"' + (s.id === cur ? ' aria-current="true"' : '') + '><span><b>' + esc(s.name) + '</b><small>' + esc(s.room) + '</small></span><span>' + (!s.any ? '<small>기록 없음</small>' : by === 'eff' ? (s.effort == null ? '–' : f0(s.effort) + '%') : by === 'name' ? f1(s.avg) : s.pos == null ? '–' : top100(s.pos) + '%') + '</span></button>').join('') || '<p class="sub" style="padding:16px">찾는 학생이 없습니다.</p>';
+  $('cnt').textContent = new Set(v.map(s => s.id)).size + '명' + (by === 'eff' ? ', 오른쪽은 통과율' : by === 'name' ? ', 오른쪽은 평균 점수' : ', 반 안 위치 순');
+  $('list').innerHTML = v.map(s => '<button type="button" class="st' + (s.key === cur ? ' on' : '') + '" data-go="' + esc(s.key) + '"' + (s.key === cur ? ' aria-current="true"' : '') + '><span><b>' + esc(s.name) + '</b><small>' + esc(s.room) + '</small></span><span>' + (!s.any ? '<small>기록 없음</small>' : by === 'eff' ? (s.effort == null ? '–' : f0(s.effort) + '%') : by === 'name' ? f1(s.avg) : s.pos == null ? '–' : top100(s.pos) + '%') + '</span></button>').join('') || '<p class="sub" style="padding:16px">찾는 학생이 없습니다.</p>';
 }
+// 주소의 학생 = 회원~오다비 반. 한 학기에 두 반을 들으면 반마다 따로 열린다. 그 반이 이 학기에 없거나 회원만 적혀 있으면 가장 최근에 시험 본 반
+const lastDay = s => s.took.map(q => (s.cls.qs.find(x => x.q === q) || {}).d || '').sort().pop() || '';
+const seat = k => ALL.find(x => x.key === k) || ALL.filter(x => x.id === k.split('~')[0]).sort((a, b) => b.any - a.any || lastDay(b).localeCompare(lastDay(a)))[0];
 function route(){
   let id = null, p = false, w = false, cm = null, nn = null; try { const h = new URLSearchParams(location.hash.slice(1)); id = h.get('s'); p = h.get('p') === '1'; w = h.get('w') === '1'; if (h.get('c') === '1') { cm = h.get('m') || ''; nn = h.get('n'); } } catch (e) {}
   if (dirtyC && !confirm('저장하지 않은 상담 기록이 있습니다. 버리고 나갈까요?')) { history.replaceState(null, '', lastC); return; } dirtyC = false; lastC = location.hash;
   if (cm != null) { cur = cm || null; $('shell').classList.remove('pick'); $('tip').style.display = 'none'; list(); counsel(cm, nn); return; }
-  const s = id && ALL.find(x => x.id === id); cur = s ? s.id : null; $('shell').classList.remove('pick'); $('tip').style.display = 'none';
+  const s = id && seat(id); cur = s ? s.key : null; $('shell').classList.remove('pick'); $('tip').style.display = 'none';
   const top = $('list').scrollTop; list(); $('list').scrollTop = top; if (s && p && s.took.length) paper(s); else if (s && w && s.area.length) wrong(s); else if (s) detail(s); else overview();
 }
 // ---------- 자료 ----------
 const rank = t => { const m = /^(\d{4}) (.+)$/.exec(t) || [0, 0, '']; return m[1] * 10 + Math.max(0, ['겨울방학', '1학기', '여름방학', '2학기'].indexOf(m[2])); };
 async function meta(){ META = await rows('report_archive?select=class_id,odabi_class_id,class_name,term,updated_at'); const T = [...new Set(META.map(x => x.term))].sort((a, b) => rank(b) - rank(a)); if (!T.includes(TERM)) TERM = T[0] || ''; $('ft').innerHTML = T.map(t => '<option>' + esc(t) + '</option>').join(''); $('ft').value = TERM; }
+async function classesOf(q){
+  const R = (await rows('report_archive?select=term,data&' + q)).filter(r => r.data && r.data.class && Array.isArray(r.data.students)), o = R.map(r => r.data.class.odabi_class_id).filter(Boolean), X = o.length ? await rows('exam_items?select=odabi_class_id,seq,items,got,pick,skip&order=seq&odabi_class_id=in.(' + o.join(',') + ')') : [];
+  return R.map(r => Object.assign(model(r.data, X.filter(x => x.odabi_class_id === r.data.class.odabi_class_id)), {term: r.term}));
+}
 async function open(){   // 고른 학기의 기록과 문항별 결과
-  const R = TERM ? await rows('report_archive?select=data&term=eq.' + encodeURIComponent(TERM)) : [], o = R.map(r => r.data.class.odabi_class_id).filter(Boolean), X = o.length ? await rows('exam_items?select=odabi_class_id,seq,items,got,pick,skip&order=seq&odabi_class_id=in.(' + o.join(',') + ')') : [];
-  const old = $('fc').value; CLS = R.filter(r => r.data && Array.isArray(r.data.students)).map(r => model(r.data, X.filter(x => x.odabi_class_id === r.data.class.odabi_class_id))).sort((a, b) => a.name.localeCompare(b.name, 'ko')); ALL = CLS.flatMap(c => c.S); DUP = {}; ALL.forEach(s => { DUP[s.name] = (DUP[s.name] || 0) + 1; });
+  const old = $('fc').value; CLS = TERM ? (await classesOf('term=eq.' + encodeURIComponent(TERM))).sort((a, b) => a.name.localeCompare(b.name, 'ko')) : []; ALL = CLS.flatMap(c => c.S); DUP = {}; ALL.forEach(s => { DUP[s.name] = (DUP[s.name] || 0) + 1; });
   fetched = CLS.map(c => c.at).filter(Boolean).sort()[0] || null; $('fc').innerHTML = '<option value="">모든 반</option>' + CLS.map(c => '<option value="' + esc(c.id) + '">' + esc(clsName(c.name)) + '</option>').join(''); $('fc').value = CLS.some(c => c.id === old) ? old : '';
 }
 async function load(){
@@ -498,13 +514,13 @@ async function refresh(force){   // 저장본이 없거나 6시간 넘은 반만
   if (busy) return; const need = ids.filter(c => { const m = META.find(x => x.class_id === c.id && x.odabi_class_id === c.odabi_class_id); return force || !m || Date.now() - new Date(m.updated_at).getTime() > 6 * HOUR; }); if (!need.length) return;
   const still = () => !/&[pw]=1|#c=1/.test(location.hash); busy = true; bad = []; if (!cur && still()) overview();
   for (const c of need) { try { const r = await api('/functions/v1/odabi_reports', {method: 'POST', body: JSON.stringify({class_id: c.id})}); if (!r.ok) throw new Error(r.status); await r.json(); } catch (e) { bad.push(c.name); } }
-  busy = false; if (!still()) return;   // 부모님께 드릴 글을 고치는 중이면 화면을 바꾸지 않는다
+  busy = false; PAST = {}; if (!still()) return;   // 부모님께 드릴 글을 고치는 중이면 화면을 바꾸지 않는다
   try { await meta(); await open(); } catch (e) {}
   if (!still()) return; const pick = $('shell').classList.contains('pick'), y = scrollY; route(); if (pick) $('shell').classList.add('pick'); scrollTo(0, y);
 }
-async function toTerm(t){ TERM = t; $('ft').value = t; try { await open(); route(); } catch (e) { $('main').innerHTML = '<div class="load">기록을 불러오지 못했습니다. 잠시 뒤 새로 고침해 주세요.</div>'; } }
+async function toTerm(t, k){ TERM = t; $('ft').value = t; try { await open(); const h = k && '#s=' + encodeURIComponent(k); if (h && location.hash !== h) location.hash = h; else route(); } catch (e) { $('main').innerHTML = '<div class="load">기록을 불러오지 못했습니다. 잠시 뒤 새로 고침해 주세요.</div>'; } }
 $('ft').onchange = () => toTerm($('ft').value); $('q').oninput = list; $('fs').onchange = list; $('fc').onchange = () => { list(); if (!cur) { const p = $('shell').classList.contains('pick'); overview(); if (p) $('shell').classList.add('pick'); } };
-document.addEventListener('click', e => { const g = e.target.closest('[data-go]'), m = e.target.closest('.more'), t = e.target.closest('[data-term]'); if (g) { const h = '#s=' + encodeURIComponent(g.dataset.go); if (location.hash === h) route(); else location.hash = h; scrollTo(0, 0); } else if (t) { toTerm(t.dataset.term); scrollTo(0, 0); } else if (m) { m.previousElementSibling.hidden = false; m.remove(); } });
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'), m = e.target.closest('.more'), t = e.target.closest('[data-term]'); if (g) { const h = '#s=' + encodeURIComponent(g.dataset.go); if (location.hash === h) route(); else location.hash = h; scrollTo(0, 0); } else if (t) { toTerm(t.dataset.term, t.dataset.key); scrollTo(0, 0); } else if (m) { m.previousElementSibling.hidden = false; m.remove(); } });
 addEventListener('hashchange', route);
 document.addEventListener('pointermove', e => { const t = e.target.closest && e.target.closest('[data-tip]'), b = $('tip'); if (!t) { b.style.display = 'none'; return; } b.textContent = t.dataset.tip; b.style.display = 'block'; b.style.left = Math.max(6, Math.min(e.clientX + 14, innerWidth - b.offsetWidth - 8)) + 'px'; b.style.top = Math.max(6, e.clientY - b.offsetHeight - 12) + 'px'; });
 if (user && token && user.role === 'admin') load();
