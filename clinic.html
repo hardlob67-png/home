@@ -125,7 +125,7 @@ input:focus,select:focus{border-color:var(--accent)}
     <a class="sidebar-item" href="admin.html" onclick="sessionStorage.setItem('admin_tab','classes')"><span class="icon">🏫</span>분반 관리</a>
     <div class="sidebar-divider"></div>
     <div class="sidebar-label">수업</div>
-    <a class="sidebar-item" href="grade.html"><span class="icon">📝</span>성적 입력</a>
+    <a class="sidebar-item" href="grade.html" style="display:none"><span class="icon">📝</span>성적 입력</a>
     <a class="sidebar-item" href="test.html"><span class="icon">✏️</span>실전테스트</a>
     <a class="sidebar-item active" href="clinic.html"><span class="icon">🏥</span>클리닉</a>
     <div class="sidebar-divider"></div>
@@ -263,7 +263,7 @@ input:focus,select:focus{border-color:var(--accent)}
 
 <div class="mobile-nav" style="display:none">
   <a href="admin.html"><span class="nav-icon">👥</span>회원</a>
-  <a href="grade.html"><span class="nav-icon">📝</span>성적</a>
+  <a href="grade.html" style="display:none"><span class="nav-icon">📝</span>성적</a>
   <a href="chat.html"><span class="nav-icon">💬</span>채팅</a>
   <a href="clinic.html" class="active"><span class="nav-icon">🏥</span>클리닉</a>
   <button onclick="toggleMore()"><span class="nav-icon">⋯</span>더보기</button>
