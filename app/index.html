@@ -67,7 +67,7 @@ const draft={};let D=[],cur=null,clinic=null,ready=false,busy=false,kids=[],kid=
 window.appAct=a=>{const[k,v]=a.split(':');({hw:hwOpen,voca:vocaOpen,wrong:wrongOpen,inst:instGo,bell:bellOn,cons:consView,sum:sumOpen,seq:sumSeq,back:()=>history.back()}[k]||(()=>{}))(v)};
 // 과제 검사는 수업 때 현장에서 한다. 사진 제출 칸은 최근 성적표의 과제가 미완료인 학생에게만(12-28 선생님)
 const late=()=>cur===D[0]&&(cur.checks||[]).some(c=>c[0]==='과제'&&!c[2]);
-const pv=$('#pv'),show=()=>{if(ready&&cur)pv.contentWindow.postMessage({report:over?over.seq?{...over.all.find(d=>+d.seq===over.seq),app:1,back:1,nm:kid.nm,kid:kid.id}:{total:1,all:over.all,nm:kid.nm,kid:kid.id,foot:[BX.wrong].filter(Boolean)}:{...cur,app:1,sum:(cur.hist||[]).filter(h=>h.me!==null&&h.me!=='').length>1?1:0,clinic:cur===D[0]?clinic:null,nm:kid.nm,kid:kid.id,chat:+kid.chat||0,cons:CS&&CS.ok&&!CS.need?1:0,hw:late()?BX.hw:null,foot:[BX.wrong,cur===D[0]?BX.voca:null,BX.inst,BX.bell].filter(Boolean)}},location.origin)};
+const pv=$('#pv'),show=()=>{if(ready&&cur)pv.contentWindow.postMessage({report:over?over.seq?{...over.all.find(d=>+d.seq===over.seq),app:1,back:1,nm:kid.nm,kid:kid.id,miss:missOf(over.all.find(d=>+d.seq===over.seq))}:{total:1,all:over.all,nm:kid.nm,kid:kid.id,miss:missOf(),foot:[BX.wrong].filter(Boolean)}:{...cur,app:1,miss:missOf(cur),sum:(cur.hist||[]).filter(h=>h.me!==null&&h.me!=='').length>1?1:0,clinic:cur===D[0]?clinic:null,nm:kid.nm,kid:kid.id,chat:+kid.chat||0,cons:CS&&CS.ok&&!CS.need?1:0,hw:late()?BX.hw:null,foot:[missOf(cur)?null:BX.wrong,cur===D[0]?BX.voca:null,BX.inst,BX.bell].filter(Boolean)}},location.origin)};
 addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==pv.contentWindow||!e.data)return;if(e.data.ready){ready=true;show()}if(e.data.clinic)pick();if(kid&&e.data.chat)go('chat')});
 $('#seq').onchange=e=>{over=null;cur=D[e.target.selectedIndex];show()};
 // 누적 성적표(12-31): over = 지금 보는 누적({all:회차 자료, seq:그 안에서 연 회차}). 휴대폰의 뒤로 단추로도 돌아온다. DB = wrong_items.sql 의 report_all
@@ -211,15 +211,21 @@ async function voca(){
   put('voca',!r.ok||r.state!=='open'||!d.length?null:{h:`다음 시간 단어 시험: DAY ${d.length>1&&run?`${d[0]}~${d[d.length-1]}`:d.join(', ')}`,p:+r.got?`${r.total}단어 가운데 ${r.got}단어를 맞혔습니다.`:`시험 볼 ${r.total}단어를 휴대폰으로 연습할 수 있습니다.`,b:'단어 연습하기',act:'voca'});
 }
 function boxOpen(src,title){if($('#vqbox'))return;vqWho=kid;const f=document.createElement('iframe');f.id='vqbox';f.title=title;f.src=src;history.pushState({voca:1},'');$('#app').append(f)}
-const vocaOpen=()=>boxOpen('/app/voca.html','단어 연습'),wrongOpen=()=>boxOpen('/app/wrong.html','틀린 문제');
+const vocaOpen=()=>boxOpen('/app/voca.html','단어 연습'),wrongOpen=v=>boxOpen('/app/wrong.html'+(v?'#'+v:''),'틀린 문제');   // v = 반.회차.문항 차례 → 그 문제부터 연다
 window.vocaClose=()=>{if(history.state&&history.state.voca)history.back();else vocaShut()};
 function vocaShut(){const f=$('#vqbox');if(!f)return;try{f.contentWindow.vocaFlush()}catch(e){}f.remove();setTimeout(()=>{voca();wrong()},600)}
 // 틀린 문제 다시 풀기(12-31): 열린 회차에 틀린 문항이 있는 학생에게만 보인다. 화면 = wrong.html, DB = wrong_items.sql, 여는 때 = exam_items.py
 const wrCall=(k,act,x)=>rpc('wr_go',{p_act:act,...(APP?{p_device:mem.get('device'),p_app:k.id}:{p_key:hash(),p_app:k.id}),...x},act==='save');
 window.wrongRpc=(act,x)=>wrCall(vqWho,act,x);
 async function wrong(){
-  const k=kid;if(!k)return;const r=await wrCall(k,'state').catch(()=>null);if(k!==kid||!r)return;
-  put('wrong',!r.ok||!r.n?null:{h:'틀린 문제 다시 풀기',p:r.left?`다시 풀 문제가 ${r.left}개 있습니다.`:`${r.n}문제를 모두 다시 맞혔습니다.`,b:r.left?'문제 풀기':'문제 보기',act:'wrong'});
+  const k=kid;if(!k)return;const r=await wrCall(k,'load').catch(()=>null);if(k!==kid||!r)return;const L=r.ok&&r.list||[],left=L.filter(o=>!o.ok).length;
+  put('wrong',!L.length?null:{h:'틀린 문제 다시 풀기',p:left?`다시 풀 문제가 ${left}개 있습니다.`:`${L.length}문제를 모두 다시 맞혔습니다.`,b:left?'문제 풀기':'문제 보기',act:'wrong',L});
+}
+// 성적표에 그릴 틀린 문제와 단어(12-31). d = 그 회차의 성적표(없으면 누적 = 모든 회차의 단어만). 단어 = 놓친 단어와 잘못 고른 단어, 짝(pr)이면 그 문항의 단어 모두
+function missOf(d){
+  const L=(BX.wrong&&BX.wrong.L||[]).filter(o=>!d||String(o.s)===String(d.seq)&&(!o.d||!d.date||o.d===d.date)),W=new Map();let v=true;
+  for(const o of d?L:[...L].reverse()){if(!Array.isArray(o.w))continue;const p=+o.pk;for(const x of o.pr?o.w:[o.w[o.an-1],p&&p!==+o.an?o.w[p-1]:null])if(x&&x[0]&&!W.has(x[0])){W.set(x[0],x[1]);if(!/단어|어휘/.test(o.a+o.ty))v=false}}
+  return L.length&&(d||W.size)?{q:d?L.map(({c,s,j,no,ty,m,g,ok})=>({c,s,j,no,ty,m,g,ok})):[],w:[...W],v}:null;
 }
 addEventListener('popstate',e=>{if(!(e.state&&e.state.voca))vocaShut()});
 

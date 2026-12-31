@@ -50,7 +50,7 @@ q(){const o=run.q[run.at],t=(Q[rk(o)]||{})[o.j],top=bar(`${exam(o)} ${no(o)}`,`$
  const opt=a.ans?`<div class="opts${a.c?'':' five'}" role="group" aria-label="답 고르기">${C.map((c,i)=>{const r=a.ans.includes(i+1),p=s.includes(i+1);return`<button class="opt${d?r?' yes':p?' no':'':''}" data-a="pick" data-i="${i+1}" aria-label="${i+1}번" ${a.many&&!d?`aria-pressed="${p}"`:''}${d?' disabled':''}><i>${CIR[i]}</i>${a.c?`<span>${tx(String(c).replace(/^\s*[①-⑤]\s*/,''))}</span>`:''}${d&&(r||p)?`<em>${r?'정답':'고른 답'}</em>`:''}</button>`}).join('')}</div>`:'';
  const old=mine(t.pick),why=d?`<div class="why" role="status">${a.ans?`<h2 class="${win?'o':'x'}">${win?'맞았습니다':'틀렸습니다'}</h2>`:'<h2>정답</h2>'}${a.ans&&win?'':`<p class="k">${a.ans?'정답 ':''}${t.key.map(k=>tx(k).replace(/ \(인정: .*\)$/,m=>`<span>${m}</span>`)).join('<br>')}</p>`}${old?`<h3>${a.ans?'시험 때 고른 답':'시험 때 쓴 답'}</h3><p>${tx(old)}</p>`:''}${t.exp?`<h3>해설</h3><p>${tx(t.exp)}</p>`:''}${t.ko?`<details><summary>해석 보기</summary><p>${tx(t.ko)}</p></details>`:''}</div>`:'';
  const last=run.at+1===run.q.length;
- return top+`<main><div class="q">${t.b?t.b.map(block).join(''):`<p class="qs">시험지에서 ${exam(o)} ${no(o)} 문제를 다시 풀어 보세요.</p><p class="ps">${esc(o.ty)} 문제입니다. ${a.ans?'답을 고르면 해설이 나옵니다.':'답을 쓴 다음 정답과 견주어 보세요.'}</p>`}</div>${opt}${why}</main>`+(d?a.ans?foot(['next',last?'마치기':'다음 문제']):foot(['self0','틀렸음','sub'],['self1','맞았음']):a.ans?a.many?foot(['check',s.length?`${s.map(i=>CIR[i-1]).join(' ')} 확인`:'답을 모두 고르세요',s.length?'':'sub']):'':foot(['show','정답 확인']))}};
+ return top+`<main><div class="q">${t.b?t.b.map(block).join(''):`<p class="qs">시험지에서 ${exam(o)} ${no(o)} 문제를 다시 풀어 보세요.</p><p class="ps">${esc(o.ty)} 문제입니다. ${a.ans?`답을 고르면 ${t.exp?'해설이':'정답이'} 나옵니다.`:'답을 쓴 다음 정답과 견주어 보세요.'}</p>`}</div>${opt}${why}</main>`+(d?a.ans?foot(['next',last?'마치기':'다음 문제']):foot(['self0','틀렸음','sub'],['self1','맞았음']):a.ans?a.many?foot(['check',s.length?`${s.map(i=>CIR[i-1]).join(' ')} 확인`:'답을 모두 고르세요',s.length?'':'sub']):'':foot(['show','정답 확인']))}};
 const draw=()=>{root.innerHTML=(P[view.n]||P.home)()};
 
 // 푼 결과는 바로 보내고, 못 보낸 것은 다음 것과 함께 다시 보낸다
@@ -67,6 +67,9 @@ pick:d=>{if(run.done)return;const i=+d.i,o=run.q[run.at];if(ask(Q[rk(o)][o.j]).m
 check:()=>{if(run.pick.length)judge()},show:()=>{run.done=true;draw();root.querySelector('.why').scrollIntoView({block:'start'});scrollBy(0,-64)},self0:()=>{mark(false);next()},self1:()=>{mark(true);next()},next,again:()=>{run.err=false;draw();load()}};
 root.onclick=e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset)};
 const wait=(t,b)=>{root.innerHTML=`<header class="bar"><button class="bk" data-a="close">${BACK}성적표</button></header><div class="wait" role="status"><p>${t}</p>${b?'<button class="go" data-a="load">다시 불러오기</button>':''}</div>`};
-A.load=async()=>{wait('문제를 불러오는 중입니다.');const r=await RPC('load').catch(()=>null);if(!r||!r.ok){wait('불러오지 못했습니다. 인터넷 연결을 확인해 주세요.',1);return}if(!r.n){wait('다시 풀 문제가 없습니다.');return}L=r.list;view={n:'home'};history.replaceState(view,'');draw()};
+A.load=async()=>{wait('문제를 불러오는 중입니다.');const r=await RPC('load').catch(()=>null);if(!r||!r.ok){wait('불러오지 못했습니다. 인터넷 연결을 확인해 주세요.',1);return}if(!r.n){wait('다시 풀 문제가 없습니다.');return}L=r.list;
+ const m=/^#(-?\d+)\.(\d+)\.(\d+)$/.exec(location.hash),q=m?L.filter(o=>o.c===+m[1]&&o.s===+m[2]):[],at=q.findIndex(o=>o.j===+m[3]);   // 성적표에서 문제를 눌러 왔으면 그 문제부터(그 회차의 틀린 문제를 이어서)
+ if(at>=0){run={q,at};view={n:'q'};history.replaceState(view,'');deal();draw();return}
+ view={n:'home'};history.replaceState(view,'');draw()};
 A.load();
 </script></body></html>
