@@ -38,6 +38,8 @@ h3{font-size:16px;font-weight:700}
 section{margin-top:34px;padding-top:18px;border-top:1px solid var(--ink)}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
 .acts{display:flex;gap:8px;flex-wrap:wrap}
+.gvs{display:flex;gap:24px;align-items:flex-start;margin-top:16px;flex-wrap:wrap}.gvl{flex:1 1 240px;max-width:380px;display:grid;gap:8px}.gvl .btn{display:block;text-align:left;padding:10px 14px;white-space:normal}.gvl .btn b,.gvl .btn span{display:block}.gvl .btn span{font-weight:400;font-size:14px}.gvl .btn[aria-pressed="true"]{background:var(--ink);color:#fff}
+.gvs iframe{width:390px;max-width:100%;height:max(560px,min(780px,calc(100vh - 170px)));border:2px solid var(--ink);background:#fff}.gvs iframe[hidden]{display:none}
 .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:20px}.tabs button{min-height:44px;padding:4px 14px;border:1px solid #98A0AE;border-radius:4px;background:#fff;cursor:pointer;font-size:15px;text-align:left}.tabs button:hover{background:var(--soft)}.tabs small{font-size:14px;color:var(--muted);margin-left:4px}.tabs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}.tabs button[aria-pressed=true] small{color:#CBD1E2;font-weight:400}
 .sub{color:var(--muted);font-size:15px}.sub a{white-space:nowrap}
 .fact{margin-top:14px;font-size:17px}
@@ -316,7 +318,7 @@ function detail(s, H){
   const tb = A ? '' : c.qs.filter(({q}) => q in s.sc || q in s.skip || Object.keys(s.ck[q]).length || s.note[q]).reverse().map(({q, d}) => '<tr><td class="l"><b>' + q + '회</b> <span class="miss">' + dt(d) + '</span></td><td><b>' + (q in s.sc ? f1(s.sc[q]) : q in s.skip ? '뺌' : '–') + '</b></td><td>' + f1(c.ex[q].avg) + '</td><td>' + (q in s.pct ? top100(s.pct[q]) + '%' : '–') + '</td>'
     + c.lists.map(n => { const x = s.ck[q][n]; return '<td class="' + (!x ? 'miss' : x.ok ? 'ok' : 'no') + '">' + (x ? esc(x.t) : '–') + '</td>'; }).join('') + '<td class="memo">' + esc(s.note[q] || '').replace(/\n/g, '<br>') + '</td></tr>').join('');
   const ty = {}; s.area.forEach(a => a.L.forEach(o => { const k = a.name + '|' + o.x.type, y = ty[k] = ty[k] || {a: a.name, t: o.x.type, n: 0, g: 0, r: 0}; y.n++; y.g += o.g / o.x.max; y.r += o.r / 100; }));
-  $('main').innerHTML = warnHtml() + '<button class="btn back" id="back" type="button" style="margin-bottom:12px">학생 목록</button><div class="top"><div><h1>' + esc(s.name) + '</h1><div class="sub">' + esc(s.room) + (s.left ? ', 지금은 이 반에 없음' : '') + '<span id="tel"></span></div></div><div class="acts">' + (put ? '<button class="btn main-b" id="toP" type="button">부모님께 드릴 글</button>' : '') + (s.area.length ? '<button class="btn toW" type="button">틀린 문제 모음</button>' : '') + '<a class="btn" href="' + esc(cHash(s.id)) + '">상담 내역</a>' + (s.url ? '<a class="btn" href="' + esc(s.url) + '" target="_blank" rel="noopener">오다비 성적표</a>' : '') + '<button class="btn" id="all" type="button">모든 학생</button></div></div>' + tabs(s, H)
+  $('main').innerHTML = warnHtml() + '<button class="btn back" id="back" type="button" style="margin-bottom:12px">학생 목록</button><div class="top"><div><h1>' + esc(s.name) + '</h1><div class="sub">' + esc(s.room) + (s.left ? ', 지금은 이 반에 없음' : '') + '<span id="tel"></span></div></div><div class="acts">' + (put ? '<button class="btn main-b" id="toP" type="button">부모님께 드릴 글</button>' : '') + (s.area.length ? '<button class="btn toW" type="button">틀린 문제 모음</button>' : '') + '<a class="btn" href="#s=' + encodeURIComponent(s.key) + '&amp;v=1">받은 성적표 보기</a><a class="btn" href="' + esc(cHash(s.id)) + '">상담 내역</a>' + (s.url ? '<a class="btn" href="' + esc(s.url) + '" target="_blank" rel="noopener">오다비 성적표</a>' : '') + '<button class="btn" id="all" type="button">모든 학생</button></div></div>' + tabs(s, H)
     + (H.miss ?'<div class="warn" style="margin-top:12px">앞선 학기 기록을 불러오지 못해 이번 학기 기록만 보여 드립니다. 새로 고침하면 다시 불러옵니다.</div>' : '')
     + (s.stale ? '<div class="warn" style="margin-top:12px">오다비에서 최신 기록을 받지 못해 예전에 저장한 기록을 보여 드립니다.</div>' : '')
     + (!s.any ? '<div class="load">' + (s.linked ? '이번 학기에 입력된 시험이나 과제 기록이 없습니다.' : '오다비와 연결되지 않은 학생입니다.') + '</div>' : fact
@@ -331,6 +333,24 @@ function detail(s, H){
   $('all').onclick = () => { location.hash = ''; }; $('back').onclick = () => { $('shell').classList.add('pick'); }; if ($('toP')) $('toP').onclick = () => { location.hash = '#s=' + encodeURIComponent(put.key) + '&p=1'; scrollTo(0, 0); };
   document.querySelectorAll('.toW').forEach(b => { b.onclick = () => { location.hash = '#s=' + encodeURIComponent(s.key) + '&w=1'; scrollTo(0, 0); }; });
   extra(s);
+}
+// ---------- 받은 성적표 ----------
+// 2027-01-02: 학생과 학부모님께 나간 성적표를 보낸 내용 그대로(공지, 숙제 포함) 보여 준다. 링크를 열지 않고 보낸 자료를 r.html 의 미리 보기로 그리므로 열어 본 횟수가 늘지 않는다.
+// 기간이 지났거나 새로 보내서 닫힌 성적표는 서버가 내용을 지우므로 볼 수 없다.
+let SENT = null;
+const pushSent = () => { const f = $('gv'); if (f && SENT) f.contentWindow.postMessage({report: SENT}, location.origin); };
+addEventListener('message', e => { if (e.origin === location.origin && $('gv') && e.source === $('gv').contentWindow && e.data && e.data.ready) pushSent(); });
+async function got(s){
+  SENT = null; $('main').innerHTML = '<div class="load">보낸 성적표를 불러오는 중입니다.</div>'; let R;
+  try { R = await rows('report_links?member_id=eq.' + encodeURIComponent(s.id) + '&is_test=eq.false&home_at=is.null&select=id,seq,who,cls,data,created_at,expires_at,first_opened_at,open_count&order=created_at.desc&limit=100'); } catch (e) { if (cur === s.key) $('main').innerHTML = '<div class="load">보낸 성적표를 불러오지 못했습니다. 잠시 뒤 새로 고침해 주세요.</div>'; return; }
+  if (cur !== s.key || !/&v=1/.test(location.hash)) return;
+  const seen = new Set(), L = R.filter(x => { const k = [x.cls, x.seq, x.who].join('|'); return seen.has(k) ? false : seen.add(k); }), who = {student: '학생', parent: '학부모님'}, has = x => x.data && Object.keys(x.data).length > 0;
+  $('main').innerHTML = '<div class="top"><div><h1>받은 성적표</h1><div class="sub">' + esc(s.name) + ', ' + esc(s.room) + '</div></div><div class="acts"><button class="btn" id="bk" type="button">학생 화면</button></div></div>'
+    + (!L.length ? '<div class="load">홈페이지 성적표를 보낸 적이 없습니다.</div>' : '<div class="gvs"><div class="gvl">' + L.map((x, i) => '<button type="button" class="btn" data-i="' + i + '" aria-pressed="false"' + (has(x) ? '' : ' disabled') + '><b>' + esc(x.seq) + '회차 ' + esc(who[x.who] || '') + '</b><span>' + dt(x.created_at) + ' 보냄, ' + (!has(x) ? '기간이 지나 내용이 지워짐' : x.first_opened_at ? dt(x.first_opened_at) + '에 열어 봄' : '아직 열지 않음') + '</span></button>').join('')
+      + '<p class="sub">보낸 내용 그대로입니다. 여기서 보셔도 열어 본 기록은 남지 않습니다. 틀린 문제, 클리닉 신청, 채팅 단추는 휴대폰에서만 나옵니다.</p></div><iframe id="gv" title="받은 성적표" src="r.html#preview"></iframe></div>');
+  $('bk').onclick = () => { location.hash = '#s=' + encodeURIComponent(s.key); scrollTo(0, 0); };
+  const pick = i => { document.querySelectorAll('.gvl [data-i]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i)); SENT = Object.assign({}, L[i].data, {app: 1, nm: given(s.name), kid: L[i].id}); pushSent(); };
+  document.querySelectorAll('.gvl [data-i]').forEach(b => { b.onclick = () => pick(+b.dataset.i); }); const i = L.findIndex(has); if (i >= 0) pick(i); else if ($('gv')) $('gv').hidden = true;
 }
 // 그 학생이 들은 반마다의 기록을 학기와 상관없이 모두, 새 것부터. 앞선 학기는 처음 볼 때만 받는다
 let PAST = {}, HIST = {}, turn = 0, shown = '';
@@ -521,19 +541,19 @@ const lastDay = s => s.took.map(q => (s.cls.qs.find(x => x.q === q) || {}).d || 
 let STU = [];
 const oneRow = L => L.length < 2 ? L[0] : (N => ({id: N[0].id, key: N[0].id, name: N[0].name, cls: N[0].cls, room: N.map(x => x.room).join(', '), any: L.some(x => x.any), avg: (N.find(x => x.avg != null) || N[0]).avg, pos: mean(N.map(x => x.pos).filter(v => v != null)), effort: mean(N.map(x => x.effort).filter(v => v != null))}))([...L].sort(newer));
 // 주소의 학생 = 회원(들은 수업을 모두 합친 기록) 또는 회원~오다비 반(그 수업만). 들은 반이 하나뿐이면 늘 그 반
-async function show(k, p, w){
+async function show(k, p, w, v){
   const my = turn, id = k.split('~')[0]; cur = k; if (shown !== id && !HIST[id] && META.some(x => x.term !== TERM)) $('main').innerHTML = '<div class="load">학생 기록을 불러오는 중입니다.</div>';
   let H; try { H = await history_(id); } catch (e) { H = ALL.filter(x => x.id === id).sort(newer); H.miss = true; }
   if (my !== turn) return; if (!H.length) { cur = null; shown = ''; list(); overview(); return; }
   let s = H.length < 2 ? H[0] : H.find(x => x.key === k) || whole(H); if (p && s.seats) s = H.find(x => x.took.length) || s;
-  cur = s.key; shown = id; if (p && !s.seats && s.took.length) paper(s); else if (w && s.area.length) wrong(s); else detail(s, H);
+  cur = s.key; shown = id; if (v) got(s); else if (p && !s.seats && s.took.length) paper(s); else if (w && s.area.length) wrong(s); else detail(s, H);
 }
 async function route(){ turn++;
-  let id = null, p = false, w = false, cm = null, nn = null; try { const h = new URLSearchParams(location.hash.slice(1)); id = h.get('s'); p = h.get('p') === '1'; w = h.get('w') === '1'; if (h.get('c') === '1') { cm = h.get('m') || ''; nn = h.get('n'); } } catch (e) {}
+  let id = null, p = false, w = false, v = false, cm = null, nn = null; try { const h = new URLSearchParams(location.hash.slice(1)); id = h.get('s'); v = h.get('v') === '1'; p = h.get('p') === '1'; w = h.get('w') === '1'; if (h.get('c') === '1') { cm = h.get('m') || ''; nn = h.get('n'); } } catch (e) {}
   if (dirtyC && !confirm('저장하지 않은 상담 기록이 있습니다. 버리고 나갈까요?')) { history.replaceState(null, '', lastC); return; } dirtyC = false; lastC = location.hash;
   if (cm != null) { cur = cm || null; shown = ''; $('shell').classList.remove('pick'); $('tip').style.display = 'none'; list(); counsel(cm, nn); return; }
   cur = id || null; $('shell').classList.remove('pick'); $('tip').style.display = 'none';
-  const top = $('list').scrollTop; list(); $('list').scrollTop = top; if (id) await show(id, p, w); else { shown = ''; overview(); }
+  const top = $('list').scrollTop; list(); $('list').scrollTop = top; if (id) await show(id, p, w, v); else { shown = ''; overview(); }
 }
 // ---------- 자료 ----------
 const rank = t => { const m = /^(\d{4}) (.+)$/.exec(t) || [0, 0, '']; return m[1] * 10 + Math.max(0, ['겨울방학', '1학기', '여름방학', '2학기'].indexOf(m[2])); };
@@ -555,7 +575,7 @@ async function load(){
 const HOUR = 3600e3;
 async function refresh(force){   // 저장본이 없거나 6시간 넘은 반만 새로 받는다(단추를 누르면 모두). 받은 기록은 서버가 학기별로 보관한다
   if (busy) return; const need = ids.filter(c => { const m = META.find(x => x.class_id === c.id && x.odabi_class_id === c.odabi_class_id); return force || !m || Date.now() - new Date(m.updated_at).getTime() > 6 * HOUR; }); if (!need.length) return;
-  const still = () => !/&[pw]=1|#c=1/.test(location.hash); busy = true; bad = []; if (!cur && still()) overview();
+  const still = () => !/&[pwv]=1|#c=1/.test(location.hash); busy = true; bad = []; if (!cur && still()) overview();
   for (const c of need) { try { const r = await api('/functions/v1/odabi_reports', {method: 'POST', body: JSON.stringify({class_id: c.id})}); if (!r.ok) throw new Error(r.status); await r.json(); } catch (e) { bad.push(c.name); } }
   busy = false; PAST = {}; HIST = {}; if (!still()) return;   // 부모님께 드릴 글을 고치는 중이면 화면을 바꾸지 않는다
   try { await meta(); await open(); } catch (e) {}
