@@ -340,16 +340,28 @@ function detail(s, H){
 let SENT = null;
 const pushSent = () => { const f = $('gv'); if (f && SENT) f.contentWindow.postMessage({report: SENT}, location.origin); };
 addEventListener('message', e => { if (e.origin === location.origin && $('gv') && e.source === $('gv').contentWindow && e.data && e.data.ready) pushSent(); });
+// 단어 연습 단추(app/index.html 의 voca 와 같은 글). 눌러 볼 수 있지만 읽기만 하고, 여기서 푼 것은 학생 기록에 남기지 않는다
+let VQ = null;
+async function vocaOf(id){
+  const t = (await rows('vq_ranges?member_id=eq.' + encodeURIComponent(id) + '&is_test=eq.false&closes_at=gt.' + encodeURIComponent(new Date().toISOString()) + '&select=days&order=created_at.desc&limit=1'))[0]; if (!t) return null;
+  const [D, P, M] = await Promise.all([rows('vq_days?select=d,data&d=in.(' + t.days.join(',') + ')'), rows('vq_people?select=id&member_id=eq.' + encodeURIComponent(id)), rows('vq_days?select=d&order=d.desc&limit=1')]);
+  const W = P[0] ? await rows('vq_words?select=w,ok,d&pid=eq.' + P[0].id + '&d=in.(' + t.days.join(',') + ')&limit=1000') : [], Y = P[0] ? await rows('vq_plays?select=k,ok&k=neq.x&pid=eq.' + P[0].id + '&order=at.desc&limit=1000') : [], sets = {}; Y.forEach(y => { sets[y.k] = Math.max(sets[y.k] || 0, y.ok); });
+  return {ok: true, state: 'open', days: t.days, total: D.reduce((a, x) => a + x.data.ws.length, 0), got: W.filter(w => w.ok).length, n: M[0].d, data: Object.fromEntries(D.map(x => [x.d, x.data])), words: W.map(w => [w.w, w.ok]), sets};
+}
+const vocaBox = r => { const d = r.days, run = d.every((n, i) => !i || n === d[i - 1] + 1); return {h: '다음 시간 단어 시험: DAY ' + (d.length > 1 && run ? d[0] + '~' + d[d.length - 1] : d.join(', ')), p: r.got ? r.total + '단어 가운데 ' + r.got + '단어를 맞혔습니다.' : '시험 볼 ' + r.total + '단어를 휴대폰으로 연습할 수 있습니다.', b: '단어 연습하기', act: 'voca'}; };
+window.vocaRpc = async (act, x) => { if (act === 'save') return {ok: true}; if (act === 'day') { const r = await rows('vq_days?select=data&d=eq.' + Number(x.p_day)); return r[0] ? {ok: true, day: r[0].data, words: []} : {ok: false}; } return VQ; };
+window.vocaClose = () => { const f = $('vqv'); if (f) f.remove(); if ($('gv')) $('gv').hidden = false; };
+window.appAct = a => { if (a !== 'voca' || !VQ || !$('gv') || $('vqv')) return; const f = document.createElement('iframe'); f.id = 'vqv'; f.title = '단어 연습'; f.src = 'app/voca.html'; $('gv').hidden = true; $('gv').after(f); };
 async function got(s){
-  SENT = null; $('main').innerHTML = '<div class="load">보낸 성적표를 불러오는 중입니다.</div>'; let R;
-  try { R = await rows('report_links?member_id=eq.' + encodeURIComponent(s.id) + '&is_test=eq.false&home_at=is.null&select=id,seq,who,cls,data,created_at,expires_at,first_opened_at,open_count&order=created_at.desc&limit=100'); } catch (e) { if (cur === s.key) $('main').innerHTML = '<div class="load">보낸 성적표를 불러오지 못했습니다. 잠시 뒤 새로 고침해 주세요.</div>'; return; }
+  VQ = null; SENT = null; $('main').innerHTML = '<div class="load">보낸 성적표를 불러오는 중입니다.</div>'; let R;
+  try { R = await rows('report_links?member_id=eq.' + encodeURIComponent(s.id) + '&is_test=eq.false&home_at=is.null&select=id,seq,who,cls,data,created_at,expires_at,first_opened_at,open_count&order=created_at.desc&limit=100'); VQ = R.length ? await vocaOf(s.id) : null; } catch (e) { if (cur === s.key) $('main').innerHTML = '<div class="load">보낸 성적표를 불러오지 못했습니다. 잠시 뒤 새로 고침해 주세요.</div>'; return; }
   if (cur !== s.key || !/&v=1/.test(location.hash)) return;
   const seen = new Set(), L = R.filter(x => { const k = [x.cls, x.seq, x.who].join('|'); return seen.has(k) ? false : seen.add(k); }), who = {student: '학생', parent: '학부모님'}, has = x => x.data && Object.keys(x.data).length > 0;
   $('main').innerHTML = '<div class="top"><div><h1>받은 성적표</h1><div class="sub">' + esc(s.name) + ', ' + esc(s.room) + '</div></div><div class="acts"><button class="btn" id="bk" type="button">학생 화면</button></div></div>'
     + (!L.length ? '<div class="load">홈페이지 성적표를 보낸 적이 없습니다.</div>' : '<div class="gvs"><div class="gvl">' + L.map((x, i) => '<button type="button" class="btn" data-i="' + i + '" aria-pressed="false"' + (has(x) ? '' : ' disabled') + '><b>' + esc(x.seq) + '회차 ' + esc(who[x.who] || '') + '</b><span>' + dt(x.created_at) + ' 보냄, ' + (!has(x) ? '기간이 지나 내용이 지워짐' : x.first_opened_at ? dt(x.first_opened_at) + '에 열어 봄' : '아직 열지 않음') + '</span></button>').join('')
-      + '<p class="sub">보낸 내용 그대로입니다. 여기서 보셔도 열어 본 기록은 남지 않습니다. 틀린 문제, 클리닉 신청, 채팅 단추는 휴대폰에서만 나옵니다.</p></div><iframe id="gv" title="받은 성적표" src="r.html#preview"></iframe></div>');
+      + '<p class="sub">보낸 내용 그대로입니다. 여기서 보셔도 열어 본 기록은 남지 않습니다. 틀린 문제, 클리닉 신청, 채팅 단추는 휴대폰에서만 나옵니다. ' + (VQ ? '단어 연습은 성적표 맨 아래에 있고, 여기서 풀어 보신 것은 학생 기록에 들어가지 않습니다.' : '이 학생에게는 단어 연습 범위가 들어 있지 않습니다.') + '</p></div><iframe id="gv" title="받은 성적표" src="r.html#preview"></iframe></div>');
   $('bk').onclick = () => { location.hash = '#s=' + encodeURIComponent(s.key); scrollTo(0, 0); };
-  const pick = i => { document.querySelectorAll('.gvl [data-i]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i)); SENT = Object.assign({}, L[i].data, {app: 1, nm: given(s.name), kid: L[i].id}); pushSent(); };
+  const pick = i => { document.querySelectorAll('.gvl [data-i]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i)); window.vocaClose(); SENT = Object.assign({}, L[i].data, {app: 1, nm: given(s.name), kid: L[i].id, foot: VQ && L[i].cls === L[0].cls && String(L[i].seq) === String(L[0].seq) ? [vocaBox(VQ)] : []}); pushSent(); };
   document.querySelectorAll('.gvl [data-i]').forEach(b => { b.onclick = () => pick(+b.dataset.i); }); const i = L.findIndex(has); if (i >= 0) pick(i); else if ($('gv')) $('gv').hidden = true;
 }
 // 그 학생이 들은 반마다의 기록을 학기와 상관없이 모두, 새 것부터. 앞선 학기는 처음 볼 때만 받는다
