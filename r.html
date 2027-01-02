@@ -149,8 +149,9 @@ function suneung(R){
     A.push(top.length?`${top.map((g,i)=>`<b>${esc(g.name)}</b>(${g.all}문항 중 ${g.all-g.got}문항)${i<top.length-1?(has(g.name)?'과 ':'와 '):''}`).join('')}에서 가장 많이 틀렸습니다.`:'틀린 문항이 한 유형에 몰려 있지 않습니다.');
     if(low.length)A.push(`전국에서 절반 넘게 맞힌 문항 가운데 <b>${low.length}문항(${low.map(w=>w.no+'번').join(', ')})</b>을 틀렸습니다. 이 문항부터 고치면 ${low.reduce((a,w)=>a+w.points,0)}점이 오릅니다.`);
     else if(W.every(w=>(w.rate??0)>=50))A.push('틀린 문항은 모두 전국에서 절반 넘게 틀린 어려운 문항입니다.');
-    if(S.more)A.push(`오답 노트에 소재나 푸는 방법이 비슷한 문제를 <b>${S.more}문제</b> 더 넣었습니다.`);
   }
+  (S.an||[]).forEach(t=>A.push(esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')));   // 반 전체와 견준 문장(1-2, report_types.py more)
+  if(W.length&&S.more)A.push(`오답 노트에 소재나 푸는 방법이 비슷한 문제를 <b>${S.more}문제</b> 더 넣었습니다.`);
   const cu=S.cum&&S.rounds>1?S.cum.map(g=>Math.round(100*g.got/g.all)):null,mn=cu?Math.min(...cu):0;
   // 원 하나 = 유형 하나, 한 칸 = 한 문항(맞은 칸 남색, 틀린 칸 주황). 색만으로 읽지 않게 가운데 개수와 아래 번호를 함께 적는다
   // 부분 점수가 있는 유형(g.part)은 원을 받은 점수만큼 채우고 «18점», 이름 아래에 «27점 만점»을 적는다(12-31)
