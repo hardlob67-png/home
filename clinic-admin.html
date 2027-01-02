@@ -140,7 +140,39 @@
     <button class="tab-btn active" data-tab="schedule">클리닉 일정표</button>
     <button class="tab-btn" data-tab="students">학생 명단</button>
     <button class="tab-btn" data-tab="reservations">클리닉 예약</button>
+    <button class="tab-btn" data-tab="counsel">상담</button>
     <button class="tab-btn" data-tab="templates">메시지 설정</button>
+  </div>
+
+  <div id="tab-counsel" class="tab-panel"><!-- 2027-01-02: 동작은 clinic-counsel.js, 서버 함수는 counsel_2.sql -->
+    <style>
+      #tab-counsel [hidden]{display:none!important}
+      .cs-row{display:flex;gap:8px;margin-bottom:8px}.cs-row>*{flex:1;min-width:0}
+      .cs-count{font-size:15px;color:#444;margin:10px 0 8px}
+      .cs-item{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;width:100%;text-align:left;background:#fff;color:#111;border:2px solid #111;padding:14px 16px;margin-bottom:8px;font-size:16px;cursor:pointer}
+      .cs-item b{font-size:19px}.cs-item span{color:#444;flex:1}.cs-item em{font-style:normal;font-weight:700;color:#1f2a5a}
+      .cs-back,.cs-cancel,.cs-box h4 button{background:#fff;color:#111;border:2px solid #111;padding:10px 14px;font-size:16px;cursor:pointer}
+      .cs-cancel{width:100%;margin-top:8px;padding:14px}
+      .cs-name{font-size:24px;margin:16px 0 10px}.cs-name small{font-size:16px;font-weight:500;color:#444;margin-left:10px}
+      .cs-box{background:#fff;border:2px solid #111;padding:18px;margin-bottom:14px}
+      .cs-box h4{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:19px;margin-bottom:12px}.cs-box h4 small{font-size:15px;font-weight:500;color:#444}
+      .cs-box dl{display:grid;grid-template-columns:minmax(96px,168px) 1fr;gap:8px 14px;font-size:17px;line-height:1.55}
+      .cs-box dt{color:#444}.cs-box dd{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+      @media(max-width:520px){.cs-box dl{grid-template-columns:112px 1fr}}
+      .cs-none{font-size:16px;color:#444}
+      #cs-form label,.cs-lb{display:block;font-size:16px;font-weight:700;margin:14px 0 6px}
+      .cs-who{display:flex;gap:8px}.cs-who button{flex:1;padding:13px 0;background:#fff;color:#111;border:2px solid #111;font-size:17px;cursor:pointer}
+      .cs-who button[aria-pressed="true"]{background:#1f2a5a;color:#fff;font-weight:700}
+      #cs-form .submit-btn{margin-top:16px}#cs-form :disabled{opacity:.55}
+      #cs-say{font-size:16px;margin-top:10px;min-height:1.5em;line-height:1.5}
+    </style>
+    <div id="cs-main">
+      <div class="cs-row"><input id="cs-q" class="form-input" type="search" placeholder="학생 이름" aria-label="학생 이름으로 찾기" autocomplete="off"></div>
+      <div class="cs-row"><select id="cs-show" class="form-select" aria-label="고르기"><option value="sheet">상담표 낸 학생</option><option value="todo">아직 상담 전</option><option value="done">상담한 학생</option><option value="">모든 학생</option></select><select id="cs-class" class="form-select" aria-label="분반"><option value="">전체 분반</option></select></div>
+      <div class="cs-count" id="cs-count"></div>
+      <div id="cs-list"></div>
+    </div>
+    <div id="cs-one" hidden></div>
   </div>
 
   <div id="tab-schedule" class="tab-panel active">
@@ -560,5 +592,6 @@ function idOnly(s){return String(s==null?'':s).replace(/[^0-9A-Za-z-]/g,'')}   /
 function mask(p){return p&&p.length>7?p.slice(0,3)+'-****-'+p.slice(-4):(p||'')}
 function toast(m,e){const el=document.getElementById('toast');el.textContent=m;el.className='toast'+(e?' error':'');setTimeout(()=>el.classList.add('show'),10);setTimeout(()=>el.classList.remove('show'),2500)}
 </script>
+<script src="clinic-counsel.js?v=20270102"></script>
 </body>
 </html>
