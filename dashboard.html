@@ -287,7 +287,7 @@ body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun 
   </div>
 </header>
 
-<!-- 성적표 = 오다비 성적표(2026-11-30 사용자 «오다비 연결로 일단 바꿔두자») — DB 함수 my_odabi_reports(odabi_report_setup.sql). 옛 홈페이지 성적표(showView('grades'))는 코드만 남김 -->
+<!-- 성적표 = 우리 성적표(2027-01-02, DB 함수 my_report_keys = report_home.sql), 우리 것이 없는 반은 오다비(my_odabi_reports = odabi_report_setup.sql). 둘 이상이면 이 창에서 고른다. 옛 홈페이지 성적표(showView('grades'))는 코드만 남김 -->
 <div id="rep-modal" style="display:none;position:fixed;inset:0;z-index:300;background:rgba(13,19,43,.45);align-items:center;justify-content:center;padding:16px">
   <div style="background:#fff;border-radius:14px;padding:24px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px">
     <h3 style="margin:0;font-size:19px;font-weight:800;color:#0D132B">성적표</h3>
@@ -342,7 +342,7 @@ body{font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun 
       </button>
     </div>
     <div class="landing-menu">
-      <button type="button" class="menu-card" onclick="openOdabiReport()">
+      <button type="button" class="menu-card" onclick="openReport()">
         <svg class="mc-svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M4 20V11M10 20V4M16 20v-7M21 20H3"></path></svg>
         <span class="mc-row"><span class="mc-title">성적표</span><span class="mc-arr">→</span></span>
       </button>
@@ -488,23 +488,31 @@ document.getElementById('hero-name').textContent = user.name;
   }catch(e){}
 })();
 
-// ---- 성적표 = 오다비 성적표(2026-11-30) ----
-async function openOdabiReport(){
+// ---- 성적표 = 우리 성적표(2027-01-02). 우리 성적표가 없는 반은 오다비 성적표 ----
+async function openReport(){
   const w = window.open('', '_blank');   // 팝업 차단을 피하려고 누른 순간 창부터 연다
   const box = document.getElementById('rep-body'), modal = document.getElementById('rep-modal');
-  let rows = [];
-  try{
-    const r = await fetch(SUPA_URL + '/rest/v1/rpc/my_odabi_reports', {method:'POST', headers:HDR, body:'{}'});
-    rows = r.ok ? await r.json() : null;   // 12-12: 서버 오류를 «연결 안 됨»으로 안내하지 않게
-  }catch(e){ rows = null; }
-  if(Array.isArray(rows) && rows.length === 1){
+  const call = async fn => {
+    try{
+      const r = await fetch(SUPA_URL + '/rest/v1/rpc/' + fn, {method:'POST', headers:HDR, body:'{}'});
+      const d = r.ok ? await r.json() : null;   // 서버 오류(null)를 «연결 안 됨»(빈 목록)과 구별한다
+      return Array.isArray(d) ? d : null;
+    }catch(e){ return null; }
+  };
+  const [ours, odabi] = await Promise.all([call('my_report_keys'), call('my_odabi_reports')]);
+  // 우리 성적표가 있는 반은 오다비 줄을 뺀다(성적표의 반 이름은 «단1 금요일반»처럼 홈페이지 반 이름으로 시작한다)
+  const mine = ours || [], has = n => mine.some(x => x.cls === n || x.cls.startsWith(n + ' '));
+  const rows = mine.map(x => ({name: x.grp || x.cls, url: '/app/#' + x.key}))
+    .concat((odabi || []).filter(x => !has(x.class_name)).map(x => ({name: x.class_name, url: x.url})));
+  const failed = ours === null || odabi === null;
+  if(rows.length === 1 && !failed){
     if(w){ w.location.href = rows[0].url; } else { location.href = rows[0].url; }
     return;
   }
   if(w) w.close();
-  if(rows === null){ box.innerHTML = '성적표를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'; }
-  else if(!rows.length){ box.innerHTML = '아직 성적표가 연결되지 않았어요. 선생님께 말씀해 주세요.'; }
-  else { box.innerHTML = rows.map(x => '<a href="' + esc(x.url) + '" target="_blank" rel="noopener" style="display:block;padding:12px 14px;border:1.5px solid #D5DAE6;border-radius:10px;color:#0D132B;font-weight:700;text-decoration:none">' + esc(x.class_name) + ' 성적표 →</a>').join(''); }
+  if(rows.length){ box.innerHTML = rows.map(x => '<a href="' + esc(x.url) + '" target="_blank" rel="noopener" style="display:block;padding:12px 14px;border:1.5px solid #D5DAE6;border-radius:10px;color:#0D132B;font-weight:700;text-decoration:none">' + esc(x.name) + ' 성적표 →</a>').join('') + (failed ? '<div>다른 성적표를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.</div>' : ''); }
+  else if(failed){ box.innerHTML = '성적표를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.'; }
+  else { box.innerHTML = '아직 성적표가 연결되지 않았어요. 선생님께 말씀해 주세요.'; }
   modal.style.display = 'flex';
 }
 

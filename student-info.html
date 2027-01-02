@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
 <style>
 /* 학생 정보(2026-12-31): 학기별 성적표 모음, 약한 곳과 보충할 것, 부모님께 드릴 글. 관리자만.
-   자료 = report_archive(오다비 저장본을 학기마다 보관) + exam_items(문항별 결과). 분석은 모두 이 화면의 셈이라 성적이 쌓이면 저절로 바뀐다. */
+   자료 = report_archive(오다비 저장본을 학기마다 보관) + exam_items(문항별 결과). 분석은 모두 이 화면의 셈이라 성적이 쌓이면 저절로 바뀐다.
+   2027-01-01: 학생을 열면 들은 수업을 모두 합친 기록이 먼저, 맨 위 단추로 수업을 고르면 그 수업만. 영역은 맞힌 문제 수로 평균과 견준다. */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
 :root{--ink:#0D132B;--muted:#5A6474;--line:#D5D9E0;--soft:#EEF0F4;--red:#A93213;--green:#1B6B45;--avg:#7A8494}
@@ -342,7 +343,7 @@ async function history_(id){
 async function extra(s){
   const id = encodeURIComponent(s.id), get = p => rows(p).catch(() => null);
   const [m, cl, rl, qz] =await Promise.all([get('members?id=eq.' + id + '&select=phone,student_phone'), get('clinics?member_id=eq.' + id + '&select=clinic_date,clinic_time,location,memo&order=clinic_date.desc&limit=20'),
-    get('report_links?member_id=eq.' + id + '&is_test=eq.false&select=seq,who,first_opened_at,open_count,created_at&order=seq.desc&limit=40'), get('quiz_done?member_id=eq.' + id + '&select=quiz,score,total,at&order=at.desc&limit=200')]);
+    get('report_links?member_id=eq.' + id + '&is_test=eq.false&home_at=is.null&select=seq,who,first_opened_at,open_count,created_at&order=seq.desc&limit=40'), get('quiz_done?member_id=eq.' + id + '&select=quiz,score,total,at&order=at.desc&limit=200')]);
   if (cur !== s.key || !$('etc')) return;   // 그사이 다른 학생을 눌렀으면 덮지 않는다
   const tel = (t, p) => p ? ', ' + t + ' <a href="tel:' + esc(String(p).replace(/[^0-9+]/g, '')) + '">' + esc(p) + '</a>' : '';
   if (m && m[0]) $('tel').innerHTML = tel('보호자', m[0].phone) + tel('학생', m[0].student_phone);
