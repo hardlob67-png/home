@@ -220,7 +220,7 @@ let vqWho=null;const vqCall=(k,act,x)=>rpc('vq_go',{p_act:act,...(APP?{p_device:
 window.vocaRpc=(act,x)=>vqCall(vqWho,act,x);
 async function voca(){
   const k=kid;if(!k)return;const r=await vqCall(k,'state').catch(()=>null);if(k!==kid)return;if(!r)return;
-  const d=r.days||[],run=d.every((n,i)=>!i||n===d[i-1]+1);
+  const d=(r.days||[]).map(n=>n>30?n-30:n)/* 31~58 = 예비고2 단어 DAY 1~28 */,run=d.every((n,i)=>!i||n===d[i-1]+1);
   put('voca',!r.ok||r.state!=='open'||!d.length?null:{h:`다음 시간 단어 시험: DAY ${d.length>1&&run?`${d[0]}~${d[d.length-1]}`:d.join(', ')}`,p:+r.got?`${r.total}단어 가운데 ${r.got}단어를 맞혔습니다.`:`시험 볼 ${r.total}단어를 휴대폰으로 연습할 수 있습니다.`,b:'단어 연습하기',act:'voca'});
 }
 function boxOpen(src,title){if($('#vqbox'))return;vqWho=kid;const f=document.createElement('iframe');f.id='vqbox';f.title=title;f.src=src;history.pushState({voca:1},'');$('#app').append(f)}
